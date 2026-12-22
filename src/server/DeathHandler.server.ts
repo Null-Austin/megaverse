@@ -76,9 +76,22 @@ function ragdollCharacter(character: Model) {
   const rootPart = character.FindFirstChild("HumanoidRootPart") as BasePart;
   if (rootPart) {
     rootPart.SetNetworkOwner(undefined); // fuck the clients
-    const direction = rootPart.CFrame.LookVector;
-    rootPart.AssemblyLinearVelocity = direction.mul(100);
-    print("fling");
+
+    if (math.random() <= .1) {
+      for (const part of character.GetDescendants()) {
+        if (!part.IsA("BasePart")) continue;
+
+        part.AssemblyLinearVelocity = new Vector3(
+          math.random(-500, 500),
+          math.random(500, 1500),
+          math.random(-500, 500),
+        );
+      }
+
+    } else {
+      const direction = rootPart.CFrame.LookVector;
+      rootPart.AssemblyLinearVelocity = direction.mul(100);
+    }
   }
 }
 
