@@ -72,9 +72,14 @@ function ragdollCharacter(character: Model) {
     child.CanCollide = child.Name !== "HumanoidRootPart";
   }
 
-  print(
-    `[Ragdoll] ${character.Name} ragdolled (${upgradedRig ? "upgraded rig" : "Motor6D rig"})`,
-  );
+  // Lets give it some powerr
+  const rootPart = character.FindFirstChild("HumanoidRootPart") as BasePart;
+  if (rootPart) {
+    rootPart.SetNetworkOwner(undefined); // fuck the clients
+    const direction = rootPart.CFrame.LookVector;
+    rootPart.AssemblyLinearVelocity = direction.mul(100);
+    print("fling");
+  }
 }
 
 function setupCharacter(character: Model) {
