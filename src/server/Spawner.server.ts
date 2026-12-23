@@ -8,21 +8,28 @@ function getBundleDescription(): HumanoidDescription {
   if (cachedDescription) return cachedDescription;
 
   const details = AssetService.GetBundleDetailsAsync(BUNDLE_ID);
-  const outfit = details.Items.find((item) => item.Type === "UserOutfit");
+  const outfit = details.Items.find(
+    (item) => item.Type === "UserOutfit"
+  );
+
   assert(outfit, `Bundle ${BUNDLE_ID} has no outfit`);
 
-  cachedDescription = Players.GetHumanoidDescriptionFromOutfitIdAsync(outfit.Id);
+  cachedDescription =
+    Players.GetHumanoidDescriptionFromOutfitIdAsync(outfit.Id);
+
   return cachedDescription;
 }
 
 Players.PlayerAdded.Connect((player) => {
-  player.CharacterAppearanceLoaded.Connect((character) => {
-    const humanoid = character.WaitForChild("Humanoid") as Humanoid;
+  player.CharacterAppearanceLoaded.Connect(async (character) => {
+    const appearance = await Players.GetCharacterAppearanceInfoAsync(
+      player.UserId
+    );
 
-    if (humanoid.RigType !== Enum.HumanoidRigType.R15) {
-      warn("Set the game's Avatar Type to R15 in Studio");
-      return;
-    }
+    // Only apply the bundle to R6 avatars.
+    if (appearance.playerAvatarType !== "R6") return;
+
+    const humanoid = character.WaitForChild("Humanoid") as Humanoid;
 
     const bundle = getBundleDescription();
     const description = humanoid.GetAppliedDescription();
@@ -34,6 +41,6 @@ Players.PlayerAdded.Connect((player) => {
     description.LeftLeg = bundle.LeftLeg;
     description.RightLeg = bundle.RightLeg;
 
-    humanoid.ApplyDescriptionAsync(description);
+    await humanoid.ApplyDescriptionAsync(description);
   });
 });
