@@ -1,54 +1,123 @@
-import { Players } from "@rbxts/services";
+
+import { Players, ReplicatedStorage, Workspace } from "@rbxts/services";
+
+const player = Players.LocalPlayer;
+const remote = ReplicatedStorage.WaitForChild("EmoteSync") as RemoteEvent;
+
+const tracks = new Map<Player, AnimationTrack>();
 
 let currentTrack: AnimationTrack | undefined;
 let movementConnection: RBXScriptConnection | undefined;
 
-export function playAnimation(
+function stopPlayerAnimation(target: Player) {
+  tracks.get(target)?.Stop(0.15);
+  tracks.delete(target);
+
+  if (target === player) {
+    currentTrack = undefined;
+    movementConnection?.Disconnect();
+    movementConnection = undefined;
+  }
+}
+
+function playSyncedAnimation(
+  target: Player,
   animationId: string,
-  looped = false,
-): AnimationTrack {
-  const player = Players.LocalPlayer;
+  startedAt: number,
+) {
+  const character = target.Character;
+  if (!character) return;
 
-  const character =
-    player.Character ?? player.CharacterAdded.Wait()[0];
+  const humanoid = character.FindFirstChildOfClass("Humanoid");
+  if (!humanoid) return;
 
-  const humanoid = character.WaitForChild("Humanoid") as Humanoid;
-  const animator = humanoid.WaitForChild("Animator") as Animator;
+  const root = character.FindFirstChild("HumanoidRootPart") as BasePart;
+  if (!root) return;
 
-  // Stop previous animation and movement listener.
-  currentTrack?.Stop(0.15);
-  movementConnection?.Disconnect();
+  const animator = humanoid.FindFirstChildOfClass("Animator");
+  if (!animator) return;
+
+  stopPlayerAnimation(target);
 
   const animation = new Instance("Animation");
   animation.AnimationId = animationId;
 
   const track = animator.LoadAnimation(animation);
-
   track.Priority = Enum.AnimationPriority.Action;
-  track.Looped = looped;
+  track.Looped = true;
 
-  currentTrack = track;
+  tracks.set(target, track);
 
-  // Stop emote when player moves.
-  movementConnection = humanoid
-    .GetPropertyChangedSignal("MoveDirection")
-    .Connect(() => {
-      if (humanoid.MoveDirection.Magnitude > 0) {
-        stopAnimation();
+  if (target === player) {
+    currentTrack = track;
+
+    movementConnection = humanoid
+      .GetPropertyChangedSignal("MoveDirection")
+      .Connect(() => {
+        if (humanoid.MoveDirection.Magnitude > 0) {
+          stopAnimation();
+        }
+      });
+  }
+
+  const delay = math.max(
+    0,
+    startedAt - Workspace.GetServerTimeNow(),
+  );
+
+  task.delay(delay, () => {
+    if (tracks.get(target) !== track) return;
+
+    track.Play(0.15);
+
+    task.spawn(() => {
+      while (track.Length <= 0 && tracks.get(target) === track) {
+        task.wait();
       }
+
+      if (tracks.get(target) !== track) return;
+
+      track.TimePosition =
+        (Workspace.GetServerTimeNow() - startedAt) % track.Length;
     });
+  });
+}
 
-  track.Play(0.15);
+remote.OnClientEvent.Connect(
+  (action: unknown, target: unknown, animationId: unknown, startedAt: unknown) => {
+    if (!typeIs(target, "Instance") || !target.IsA("Player")) return;
 
-  return track;
+    if (action === "stop") {
+      stopPlayerAnimation(target);
+      return;
+    }
+
+    if (
+      action === "play" &&
+      typeIs(animationId, "string") &&
+      typeIs(startedAt, "number")
+    ) {
+      playSyncedAnimation(target, animationId, startedAt);
+    }
+  },
+);
+
+export function playAnimation(
+  animationId: string,
+  looped = false,
+): AnimationTrack | undefined {
+  if (!looped) {
+    warn("Only looping animations are currently supported.");
+    return undefined;
+  }
+
+  remote.FireServer("play", animationId);
+  return undefined;
 }
 
 export function stopAnimation() {
-  currentTrack?.Stop(0.15);
-  currentTrack = undefined;
-
-  movementConnection?.Disconnect();
-  movementConnection = undefined;
+  remote.FireServer("stop");
+  stopPlayerAnimation(player);
 }
 
 export function isCustomAnimationPlaying(): boolean {
