@@ -1,4 +1,3 @@
-
 import {
   Players,
   RunService,
@@ -19,6 +18,11 @@ const CONFIG = {
   DiveSpeed: 36,
   DiveUp: 38,
   Cooldown: 0.5,
+
+  MaxStamina: 100,
+  SprintDrain: 18,
+  StaminaRegen: 9,
+  SprintResumeThreshold: 55,
 
   FOV: 70,
   SprintFOV: 82,
@@ -140,6 +144,12 @@ let jumpWasEnabled = true;
 
 let sprintToggle = false;
 let wasMoving = false;
+
+let stamina = CONFIG.MaxStamina;
+let staminaExhausted = false;
+let lastMeterPercentage = -1;
+
+player.SetAttribute("StaminaPercentage", 100);
 
 // ============================================================
 // ANIMATION TRACKS
@@ -617,6 +627,22 @@ function startSlide(): void {
     return;
   }
 
+  if (
+    !GROUNDED.has(humanoid.GetState()) ||
+    !wantsSprint() ||
+    dir.Magnitude < 0.1 ||
+    stamina < 40
+  ) {
+    return;
+  }
+
+  // Charge 35 stamina for sliding
+  stamina = math.max(0, stamina - 35);
+
+  if (stamina <= 0) {
+    staminaExhausted = true;
+  }
+
   stopEmote();
 
   action = "slide";
@@ -804,7 +830,45 @@ function update(dt: number): void {
 
   wasMoving = moving;
 
-  const sprinting = wantsSprint();
+  const sprintRequested = wantsSprint();
+  let sprinting = sprintRequested && !staminaExhausted;
+
+  // --------------------------------------------------------
+  // STAMINA
+  // --------------------------------------------------------
+
+  const activelySprinting = sprinting && moving && !action;
+
+  if (activelySprinting) {
+    stamina = math.max(
+      0,
+      stamina - CONFIG.SprintDrain * dt,
+    );
+
+    if (stamina <= 0) {
+      staminaExhausted = true;
+      sprinting = false;
+    }
+  } else {
+    stamina = math.min(
+      CONFIG.MaxStamina,
+      stamina + CONFIG.StaminaRegen * dt,
+    );
+
+    if (stamina >= CONFIG.SprintResumeThreshold) {
+      staminaExhausted = false;
+    }
+  }
+
+  // Update UI only when the displayed percentage changes
+  const meterPercentage = math.floor(
+    (stamina / CONFIG.MaxStamina) * 100,
+  );
+
+  if (meterPercentage !== lastMeterPercentage) {
+    lastMeterPercentage = meterPercentage;
+    player.SetAttribute("StaminaPercentage", meterPercentage);
+  }
 
   // --------------------------------------------------------
   // MOVEMENT

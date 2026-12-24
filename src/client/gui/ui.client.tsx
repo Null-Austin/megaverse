@@ -3,12 +3,14 @@ import { createRoot } from "@rbxts/react-roblox";
 import { Players } from "@rbxts/services";
 import EmoteWheel from "./components/emote-wheel";
 import { VersionGui } from "./components/gui-version";
+import { SprintMeter } from "./components/stamina-meter";
 
 function App() {
   return (
     <>
       <EmoteWheel />
       <VersionGui />
+      <SprintMeter />
     </>
   );
 }
