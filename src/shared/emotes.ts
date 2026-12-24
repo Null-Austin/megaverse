@@ -1,6 +1,6 @@
-export const emotes = {
-  "131026370659346": {
-    "displayName": "Wacky Waveee",
-    "tag": "dev"
-  }
-}
+export const emotes = [
+  "131026370659346",
+  "507776043",
+  "507777268",
+  "507770239"
+]
