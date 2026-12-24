@@ -7,6 +7,9 @@ const ALLOWED_EMOTES = new Set([
   "rbxassetid://131026370659346",
   "rbxassetid://87181199258565",
   "rbxassetid://108703655499958",
+  "rbxassetid://88061279235432",
+  "rbxassetid://103183456307810",
+
 ]);
 
 const remote = new Instance("RemoteEvent");

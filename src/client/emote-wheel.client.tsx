@@ -27,6 +27,18 @@ function App() {
         playAnimation("rbxassetid://108703655499958", true);
       },
     },
+    {
+      text: "Mesmerizer",
+      callback: () => {
+        playAnimation("rbxassetid://88061279235432", true);
+      },
+    },
+    {
+      text: "Gangnam Style",
+      callback: () => {
+        playAnimation("rbxassetid://103183456307810", true);
+      },
+    },
   ];
 
   const totalButtons = selectors.size();
