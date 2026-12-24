@@ -65,8 +65,16 @@ ContextActionService.BindAction(
 
     return Enum.ContextActionResult.Sink;
   },
-  false,
+  true, // Creates a mobile touch button
   Enum.KeyCode.LeftControl,
+  Enum.KeyCode.DPadDown,
+);
+
+ContextActionService.SetTitle("CustomShiftLock", "Shift Lock");
+
+ContextActionService.SetPosition(
+  "CustomShiftLock",
+  UDim2.fromScale(0.8, 0.65),
 );
 
 RunService.RenderStepped.Connect(() => {
