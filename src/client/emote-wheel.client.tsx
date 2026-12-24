@@ -1,4 +1,3 @@
-
 import React from "@rbxts/react";
 import { createRoot } from "@rbxts/react-roblox";
 import { Players, ContextActionService } from "@rbxts/services";

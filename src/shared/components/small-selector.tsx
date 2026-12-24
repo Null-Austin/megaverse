@@ -1,4 +1,3 @@
-
 import React from "@rbxts/react";
 
 interface SmallSelectorProps {

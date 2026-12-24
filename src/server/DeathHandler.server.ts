@@ -1,4 +1,3 @@
-
 import { Players } from "@rbxts/services";
 
 function ragdollCharacter(character: Model) {
