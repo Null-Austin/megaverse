@@ -1,3 +1,4 @@
+
 {
   "name": "roblox-ts-game",
   "globIgnorePaths": [
@@ -6,10 +7,12 @@
   ],
   "tree": {
     "$className": "DataModel",
+
     "ServerScriptService": {
       "$className": "ServerScriptService",
       "$path": "out/server"
     },
+
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
       "rbxts_include": {
@@ -18,11 +21,15 @@
           "$className": "Folder",
           "@rbxts": {
             "$path": "node_modules/@rbxts"
+          },
+          "@rbxts-js": {
+            "$path": "node_modules/@rbxts-js"
           }
         }
       },
       "$path": "out/shared"
     },
+
     "StarterPlayer": {
       "$className": "StarterPlayer",
       "StarterPlayerScripts": {
@@ -34,18 +41,21 @@
         "$path": "out/clientCharacter"
       }
     },
+
     "Workspace": {
       "$className": "Workspace",
       "$properties": {
         "FilteringEnabled": true
       }
     },
+
     "HttpService": {
       "$className": "HttpService",
       "$properties": {
         "HttpEnabled": true
       }
     },
+
     "SoundService": {
       "$className": "SoundService",
       "$properties": {
