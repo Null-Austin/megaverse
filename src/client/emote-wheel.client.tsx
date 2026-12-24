@@ -22,6 +22,12 @@ function App() {
         playAnimation("rbxassetid://87181199258565", true);
       },
     },
+    {
+      text: "🔥Jump",
+      callback: () => {
+        playAnimation("rbxassetid://108703655499958", true);
+      },
+    },
   ];
 
   const totalButtons = selectors.size();
