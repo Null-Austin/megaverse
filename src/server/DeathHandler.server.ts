@@ -77,7 +77,7 @@ function ragdollCharacter(character: Model) {
   if (rootPart) {
     rootPart.SetNetworkOwner(undefined); // fuck the clients
 
-    if (math.random() <= .1) {
+    if (math.random() <= .05) {
       for (const part of character.GetDescendants()) {
         if (!part.IsA("BasePart")) continue;
 
