@@ -7,7 +7,7 @@ import { arrangeButtons } from "shared/lib/cgui";
 
 import { playAnimation } from "shared/lib/animations";
 
-function App() {
+function EmoteWheel() {
   const selectors = [
     {
       text: "Wackyyy",
@@ -144,7 +144,4 @@ function App() {
   );
 }
 
-const playerGui = Players.LocalPlayer.WaitForChild("PlayerGui") as PlayerGui;
-const root = createRoot(playerGui);
-
-root.render(<App />);
+export default EmoteWheel;
