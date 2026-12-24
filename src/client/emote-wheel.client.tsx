@@ -1,7 +1,7 @@
 
 import React from "@rbxts/react";
 import { createRoot } from "@rbxts/react-roblox";
-import { Players } from "@rbxts/services";
+import { Players, ContextActionService } from "@rbxts/services";
 
 import { SmallSelector } from "shared/components/small-selector";
 import { arrangeButtons } from "shared/lib/cgui";
@@ -26,8 +26,69 @@ function App() {
 
   const totalButtons = selectors.size();
 
+  const [enabled, setEnabled] = React.useState(false);
+
+  React.useEffect(() => {
+    const player = Players.LocalPlayer;
+    const actionName = "ToggleEmoteWheel";
+
+    // Keyboard B, gamepad B, D-pad Up, and mobile.
+    ContextActionService.BindAction(
+      actionName,
+      (_, inputState) => {
+        if (inputState === Enum.UserInputState.Begin) {
+          setEnabled((current) => !current);
+        }
+
+        return Enum.ContextActionResult.Sink;
+      },
+      true,
+      Enum.KeyCode.B,
+      Enum.KeyCode.ButtonB,
+      Enum.KeyCode.DPadUp,
+    );
+
+    // Customize the mobile context button.
+    ContextActionService.SetTitle(actionName, "Emotes");
+    ContextActionService.SetPosition(
+      actionName,
+      UDim2.fromScale(0.8, 0.65),
+    );
+
+    // Force the wheel closed when the character dies.
+    let deathConnection: RBXScriptConnection | undefined;
+
+    const watchCharacter = (character: Model) => {
+      deathConnection?.Disconnect();
+
+      const humanoid = character.WaitForChild("Humanoid") as Humanoid;
+
+      deathConnection = humanoid.Died.Connect(() => {
+        setEnabled(false);
+      });
+    };
+
+    if (player.Character) {
+      watchCharacter(player.Character);
+    }
+
+    const characterConnection = player.CharacterAdded.Connect(watchCharacter);
+
+    // Cleanup when React unmounts the component.
+    return () => {
+      ContextActionService.UnbindAction(actionName);
+
+      deathConnection?.Disconnect();
+      characterConnection.Disconnect();
+    };
+  }, []);
+
   return (
-    <screengui ResetOnSpawn={false} IgnoreGuiInset={true}>
+    <screengui
+      ResetOnSpawn={false}
+      IgnoreGuiInset={true}
+      Enabled={enabled}
+    >
       <frame
         Position={UDim2.fromScale(0.5, 0.5)}
         AnchorPoint={new Vector2(0.5, 0.5)}
@@ -36,7 +97,7 @@ function App() {
         BackgroundColor3={new Color3(0, 0, 0)}
         BackgroundTransparency={0.44}
       >
-        <uicorner CornerRadius={new UDim(50)} />
+        <uicorner CornerRadius={new UDim(50, 0)} />
 
         <uiaspectratioconstraint
           AspectRatio={1}
