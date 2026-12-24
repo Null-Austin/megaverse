@@ -13,14 +13,12 @@ function App() {
     {
       text: "Wackyyy",
       callback: () => {
-        print("Wackyyy!");
         playAnimation("rbxassetid://131026370659346", true);
       },
     },
     {
       text: "Give me the spin",
       callback: () => {
-        print("Wackyyy!");
         playAnimation("rbxassetid://87181199258565", true);
       },
     },
