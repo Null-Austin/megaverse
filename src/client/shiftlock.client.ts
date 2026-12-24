@@ -1,13 +1,30 @@
-import { ContextActionService, Players, UserInputService } from "@rbxts/services";
+import {
+  ContextActionService,
+  Players,
+  UserInputService,
+  RunService,
+  Workspace,
+} from "@rbxts/services";
 
 const player = Players.LocalPlayer;
 
 let shiftLockEnabled = false;
+let character: Model | undefined;
+let humanoid: Humanoid | undefined;
+
+function onCharacterAdded(char: Model) {
+  character = char;
+  humanoid = char.WaitForChild("Humanoid") as Humanoid;
+}
+
+if (player.Character) onCharacterAdded(player.Character);
+player.CharacterAdded.Connect(onCharacterAdded);
 
 const screenGui = new Instance("ScreenGui");
 screenGui.Name = "CustomShiftLockCursor";
 screenGui.ResetOnSpawn = false;
 screenGui.IgnoreGuiInset = true;
+screenGui.Parent = player.WaitForChild("PlayerGui");
 
 const dot = new Instance("Frame");
 dot.Name = "CursorDot";
@@ -24,27 +41,51 @@ const corner = new Instance("UICorner");
 corner.CornerRadius = new UDim(0.5, 0);
 corner.Parent = dot;
 
-screenGui.Parent = player.WaitForChild("PlayerGui");
+function setShiftLock(enabled: boolean) {
+  shiftLockEnabled = enabled;
+
+  UserInputService.MouseBehavior = enabled
+    ? Enum.MouseBehavior.LockCenter
+    : Enum.MouseBehavior.Default;
+
+  UserInputService.MouseIconEnabled = !enabled;
+  dot.Visible = enabled;
+
+  if (humanoid) {
+    humanoid.AutoRotate = !enabled;
+  }
+}
 
 ContextActionService.BindAction(
   "CustomShiftLock",
   (_, state) => {
-    if (state !== Enum.UserInputState.Begin) {
-      return Enum.ContextActionResult.Sink;
+    if (state === Enum.UserInputState.Begin) {
+      setShiftLock(!shiftLockEnabled);
     }
-
-    shiftLockEnabled = !shiftLockEnabled;
-
-    UserInputService.MouseBehavior = shiftLockEnabled
-      ? Enum.MouseBehavior.LockCenter
-      : Enum.MouseBehavior.Default;
-
-    UserInputService.MouseIconEnabled = !shiftLockEnabled;
-
-    dot.Visible = shiftLockEnabled;
 
     return Enum.ContextActionResult.Sink;
   },
   false,
   Enum.KeyCode.LeftControl,
 );
+
+RunService.RenderStepped.Connect(() => {
+  if (!shiftLockEnabled || !character || !humanoid) return;
+
+  const root = character.FindFirstChild("HumanoidRootPart") as
+    | BasePart
+    | undefined;
+
+  const camera = Workspace.CurrentCamera;
+  if (!root || !camera) return;
+
+  const look = camera.CFrame.LookVector;
+  const direction = new Vector3(look.X, 0, look.Z);
+
+  if (direction.Magnitude > 0) {
+    root.CFrame = CFrame.lookAt(
+      root.Position,
+      root.Position.add(direction),
+    );
+  }
+});

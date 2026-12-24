@@ -50,3 +50,7 @@ export function stopAnimation() {
   movementConnection?.Disconnect();
   movementConnection = undefined;
 }
+
+export function isCustomAnimationPlaying(): boolean {
+  return currentTrack !== undefined;
+}

@@ -25,7 +25,7 @@ const CONFIG = {
   SlideFOV: 90,
   DiveFOV: 94,
 
-  FaceCamera: true,
+  FaceCamera: false,
 };
 
 const IDS: Record<string, string> = {
