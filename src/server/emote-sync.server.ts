@@ -1,4 +1,5 @@
 
+
 import { Players, ReplicatedStorage, Workspace } from "@rbxts/services";
 import { findEmote } from "shared/animations";
 
@@ -14,6 +15,38 @@ interface ActiveEmote {
 }
 
 const activeEmotes = new Map<Player, ActiveEmote>();
+// Cancels a pending onStart, or runs onEnd if the emote already started
+const cleanups = new Map<Player, () => void>();
+
+function endEmote(player: Player) {
+  activeEmotes.delete(player);
+
+  const cleanup = cleanups.get(player);
+  cleanups.delete(player);
+  cleanup?.();
+}
+
+function runHooks(player: Player, animationId: string, startedAt: number) {
+  const emote = findEmote(animationId);
+  const character = player.Character;
+  if (!emote || !character) return;
+
+  let started = false;
+  const delay = math.max(0, startedAt - Workspace.GetServerTimeNow());
+
+  const pending = task.delay(delay, () => {
+    started = true;
+    if (emote.onStart) task.spawn(emote.onStart, player, character);
+  });
+
+  cleanups.set(player, () => {
+    if (!started) {
+      task.cancel(pending);
+    } else if (emote.onEnd) {
+      task.spawn(emote.onEnd, player, character);
+    }
+  });
+}
 
 function getRoot(player: Player): BasePart | undefined {
   const character = player.Character;
@@ -36,13 +69,16 @@ remote.OnServerEvent.Connect((player, ...args: unknown[]) => {
   const animationId = args[1];
 
   if (typeIs(action, "string") && action === "stop") {
-    activeEmotes.delete(player);
+    endEmote(player);
     remote.FireAllClients("stop", player);
     return;
   }
 
   if (action !== "play" || !typeIs(animationId, "string")) return;
   if (!findEmote(animationId)) return;
+
+  // Replacing an emote ends the old one first
+  endEmote(player);
 
   let startedAt = Workspace.GetServerTimeNow() + 0.35;
 
@@ -60,20 +96,28 @@ remote.OnServerEvent.Connect((player, ...args: unknown[]) => {
     startedAt,
   });
 
+  runHooks(player, animationId, startedAt);
   remote.FireAllClients("play", player, animationId, startedAt);
 });
 
-Players.PlayerRemoving.Connect((player) => {
-  activeEmotes.delete(player);
+function stopEmote(player: Player) {
+  endEmote(player);
   remote.FireAllClients("stop", player);
-});
-
-function watchPlayer(player: Player) {
-  player.CharacterRemoving.Connect(() => {
-    activeEmotes.delete(player);
-    remote.FireAllClients("stop", player);
-  });
 }
 
+function watchCharacter(player: Player, character: Model) {
+  const humanoid = character.WaitForChild("Humanoid") as Humanoid;
+  humanoid.Died.Connect(() => stopEmote(player));
+}
+
+function watchPlayer(player: Player) {
+  player.CharacterAdded.Connect((character) => watchCharacter(player, character));
+  player.CharacterRemoving.Connect(() => stopEmote(player));
+
+  const character = player.Character;
+  if (character) task.spawn(watchCharacter, player, character);
+}
+
+Players.PlayerRemoving.Connect(stopEmote);
 Players.PlayerAdded.Connect(watchPlayer);
 for (const player of Players.GetPlayers()) watchPlayer(player);

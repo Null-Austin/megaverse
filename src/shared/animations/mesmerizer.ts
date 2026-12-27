@@ -8,11 +8,13 @@ const emote: Emote = {
   order: 4,
 
   onStart: (player, character) => {
+    let humanoid = character.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
+    if (!humanoid) return;
     song = new Instance("Sound");
     song.SoundId = "rbxassetid://106334146234143";
     song.Volume = 0.5;
     song.Looped = true;
-    song.Parent = character;
+    song.Parent = humanoid;
     song.Playing = true;
   },
 

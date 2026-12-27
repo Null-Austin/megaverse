@@ -1,13 +1,11 @@
 
+
 import { Players, ReplicatedStorage, Workspace } from "@rbxts/services";
-import { findEmote } from "shared/animations";
 
 const player = Players.LocalPlayer;
 const remote = ReplicatedStorage.WaitForChild("EmoteSync") as RemoteEvent;
 
 const tracks = new Map<Player, AnimationTrack>();
-// onEnd calls still owed, for emotes that have started
-const pendingEnds = new Map<Player, () => void>();
 
 let currentTrack: AnimationTrack | undefined;
 let movementConnection: RBXScriptConnection | undefined;
@@ -21,10 +19,6 @@ function stopPlayerAnimation(target: Player) {
     movementConnection?.Disconnect();
     movementConnection = undefined;
   }
-
-  const onEnd = pendingEnds.get(target);
-  pendingEnds.delete(target);
-  if (onEnd) task.spawn(onEnd);
 }
 
 function playSyncedAnimation(
@@ -77,12 +71,6 @@ function playSyncedAnimation(
 
     track.Play(0.15);
 
-    const emote = findEmote(animationId);
-    if (emote) {
-      pendingEnds.set(target, () => emote.onEnd?.(target, character));
-      if (emote.onStart) task.spawn(emote.onStart, target, character);
-    }
-
     task.spawn(() => {
       while (track.Length <= 0 && tracks.get(target) === track) {
         task.wait();
@@ -114,9 +102,6 @@ remote.OnClientEvent.Connect(
     }
   },
 );
-
-// The server's "stop" can't name a player who has already left.
-Players.PlayerRemoving.Connect(stopPlayerAnimation);
 
 export function playAnimation(
   animationId: string,
