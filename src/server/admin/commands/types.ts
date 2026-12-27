@@ -1,0 +1,53 @@
+import { Players } from "@rbxts/services";
+
+export type RoleName = "user" | "moderator" | "admin" | "buddy" | "developer";
+
+export type LogLevel = "info" | "success" | "warn" | "error";
+
+export interface CommandOptionSpec {
+  type: "players" | "player" | "boolean" | "number" | "string" | "enum";
+  label: string;
+  choices?: string[];
+  required?: boolean;
+  defaultValue?: boolean | number | string;
+}
+
+export interface CommandSpec {
+  id: string;
+  name: string;
+  permission: RoleName;
+  description: string;
+  danger?: boolean;
+  options: Record<string, CommandOptionSpec>;
+}
+
+export interface CommandContext {
+  executor: Player;
+  executorRole: RoleName;
+  args: Record<string, unknown>;
+  log: (message: string, level: LogLevel) => void;
+  setTempRole: (target: Player, role: RoleName, durationSeconds?: number) => void;
+}
+
+export interface AdminCommandModule {
+  spec: CommandSpec;
+  execute: (ctx: CommandContext) => void;
+}
+
+export function resolveTargetPlayers(rawWho: unknown, fallbackSender: Player): Player[] {
+  if (typeIs(rawWho, "table")) {
+    const targets: Player[] = [];
+    for (const [, value] of pairs(rawWho as Record<string, unknown>)) {
+      if (typeIs(value, "string")) {
+        const found = Players.FindFirstChild(value) as Player | undefined;
+        if (found) targets.push(found);
+      }
+    }
+    return targets;
+  }
+  if (typeIs(rawWho, "string")) {
+    const found = Players.FindFirstChild(rawWho) as Player | undefined;
+    return found ? [found] : [];
+  }
+  return [fallbackSender];
+}

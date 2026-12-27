@@ -1,62 +1,20 @@
 import { Players, ReplicatedStorage, RunService } from "@rbxts/services";
-
-type RoleName = "user" | "moderator" | "admin" | "developer";
-
-interface CommandOptionSpec {
-  type: "players" | "player" | "boolean" | "number" | "string";
-  label: string;
-  choices?: string[];
-  required?: boolean;
-  defaultValue?: boolean | number | string;
-}
-
-interface CommandSpec {
-  id: string;
-  name: string;
-  permission: RoleName;
-  description: string;
-  danger?: boolean;
-  options: Record<string, CommandOptionSpec>;
-}
+import {
+  COMMAND_MAP,
+  COMMAND_MODULES,
+  type CommandOptionSpec,
+  type CommandSpec,
+  type LogLevel,
+  type RoleName,
+} from "./commands";
 
 const ROLE_RANK: Record<RoleName, number> = {
   user: 0,
   moderator: 1,
   admin: 2,
-  developer: 3, // Max role
+  buddy: 3,
+  developer: 4, // Max role
 };
-
-const COMMANDS: CommandSpec[] = [
-  {
-    id: "kill",
-    name: "Kill",
-    permission: "admin",
-    danger: true,
-    description: "Kill selected player(s)",
-    options: {
-      who: { type: "players", label: "Target Players", choices: [], required: true },
-    },
-  },
-  {
-    id: "bring",
-    name: "Bring",
-    permission: "moderator",
-    description: "Teleport selected player(s) to you",
-    options: {
-      who: { type: "players", label: "Target Players", choices: [], required: true },
-    },
-  },
-  {
-    id: "invisible",
-    name: "Invisible",
-    permission: "moderator",
-    description: "Toggle character visibility for player(s)",
-    options: {
-      who: { type: "players", label: "Target Players", choices: [], required: true },
-      enabled: { type: "boolean", label: "Invisible", defaultValue: true },
-    },
-  },
-];
 
 // Remotes setup
 const remotesFolder = new Instance("Folder");
@@ -74,6 +32,30 @@ stateEvent.Parent = remotesFolder;
 // Role assignment: in Studio everyone is "developer"; in live servers only place owner defaults to "developer"
 const playerRoles = new Map<number, RoleName>();
 
+const tempRoleTokens = new Map<number, number>();
+
+function setTempRole(target: Player, role: RoleName, durationSeconds?: number) {
+  const userId = target.UserId;
+  const token = (tempRoleTokens.get(userId) ?? 0) + 1;
+  tempRoleTokens.set(userId, token);
+
+  playerRoles.set(userId, role);
+  sendInit(target); // Immediately re-syncs their role and allowed commands
+
+  if (durationSeconds !== undefined && durationSeconds > 0) {
+    task.delay(durationSeconds, () => {
+      // Ignore if player left or a newer temprank replaced this one
+      if (tempRoleTokens.get(userId) !== token) return;
+      if (!target.IsDescendantOf(Players)) return;
+
+      playerRoles.delete(userId);
+      tempRoleTokens.delete(userId);
+      sendInit(target);
+      sendLog(target, "Your temporary rank has expired.", "info");
+    });
+  }
+}
+
 function getRole(player: Player): RoleName {
   if (RunService.IsStudio()) {
     return "developer";
@@ -84,7 +66,6 @@ function getRole(player: Player): RoleName {
   return playerRoles.get(player.UserId) ?? "user";
 }
 
-// Normalize role checks so casing can never break rank lookup
 function getRank(role: string): number {
   return ROLE_RANK[role.lower() as RoleName] ?? 0;
 }
@@ -94,7 +75,7 @@ function hasRole(player: Player, required: RoleName): boolean {
 }
 
 function isStaff(role: RoleName): boolean {
-  return ROLE_RANK[role] >= ROLE_RANK.moderator;
+  return getRank(role) >= getRank("moderator");
 }
 
 function getPlayerNames(): string[] {
@@ -102,12 +83,12 @@ function getPlayerNames(): string[] {
 }
 
 function buildCommandsForRole(role: RoleName): CommandSpec[] {
-  const rank = ROLE_RANK[role];
+  const rank = getRank(role);
   const names = getPlayerNames();
 
-  return COMMANDS.filter((cmd) => rank >= ROLE_RANK[cmd.permission]).map((cmd) => {
+  return COMMAND_MODULES.filter((mod) => rank >= getRank(mod.spec.permission)).map((mod) => {
     const filteredOptions: Record<string, CommandOptionSpec> = {};
-    for (const [key, opt] of pairs(cmd.options)) {
+    for (const [key, opt] of pairs(mod.spec.options)) {
       if (opt.type === "players" || opt.type === "player") {
         filteredOptions[key] = { ...opt, choices: names };
       } else {
@@ -116,11 +97,11 @@ function buildCommandsForRole(role: RoleName): CommandSpec[] {
     }
 
     return {
-      id: cmd.id,
-      name: cmd.name,
-      permission: cmd.permission,
-      description: cmd.description,
-      danger: cmd.danger,
+      id: mod.spec.id,
+      name: mod.spec.name,
+      permission: mod.spec.permission,
+      description: mod.spec.description,
+      danger: mod.spec.danger,
       options: filteredOptions,
     };
   });
@@ -147,40 +128,9 @@ function sendInit(player: Player) {
   });
 }
 
-function sendLog(player: Player, message: string, level: "info" | "success" | "warn" | "error") {
+function sendLog(player: Player, message: string, level: LogLevel) {
   if (!isStaff(getRole(player))) return;
   stateEvent.FireClient(player, "log", { message, level });
-}
-
-function resolveTargets(rawWho: unknown, fallbackSender: Player): Player[] {
-  if (typeIs(rawWho, "table")) {
-    const targets: Player[] = [];
-    for (const [, value] of pairs(rawWho as Record<string, unknown>)) {
-      if (typeIs(value, "string")) {
-        const found = Players.FindFirstChild(value) as Player | undefined;
-        if (found) targets.push(found);
-      }
-    }
-    return targets;
-  }
-  if (typeIs(rawWho, "string")) {
-    const found = Players.FindFirstChild(rawWho) as Player | undefined;
-    return found ? [found] : [];
-  }
-  return [fallbackSender];
-}
-
-function setCharacterInvisible(character: Model, invisible: boolean) {
-  for (const desc of character.GetDescendants()) {
-    if (desc.IsA("BasePart")) {
-      if (desc.Name !== "HumanoidRootPart") {
-        desc.LocalTransparencyModifier = 0;
-        desc.Transparency = invisible ? 1 : 0;
-      }
-    } else if (desc.IsA("Decal") || desc.IsA("Texture")) {
-      desc.Transparency = invisible ? 1 : 0;
-    }
-  }
 }
 
 Players.PlayerAdded.Connect((player) => {
@@ -189,6 +139,7 @@ Players.PlayerAdded.Connect((player) => {
 
 Players.PlayerRemoving.Connect((player) => {
   playerRoles.delete(player.UserId);
+  tempRoleTokens.delete(player.UserId);
 });
 
 adminEvent.OnServerEvent.Connect((player: Player, commandId: unknown, rawArgs: unknown) => {
@@ -202,61 +153,23 @@ adminEvent.OnServerEvent.Connect((player: Player, commandId: unknown, rawArgs: u
     return;
   }
 
-  const spec = COMMANDS.find((c) => c.id === commandId);
-  if (!spec) {
+  const mod = COMMAND_MAP.get(commandId);
+  if (!mod) {
     sendLog(player, `Unknown command: ${commandId}`, "error");
     return;
   }
 
-  if (!hasRole(player, spec.permission)) {
-    sendLog(player, `Denied "${spec.name}" (requires ${spec.permission}).`, "warn");
+  if (!hasRole(player, mod.spec.permission)) {
+    sendLog(player, `Denied "${mod.spec.name}" (requires ${mod.spec.permission}).`, "warn");
     return;
   }
 
   const args = typeIs(rawArgs, "table") ? (rawArgs as Record<string, unknown>) : {};
-  const targets = resolveTargets(args.who, player);
-
-  if (targets.size() === 0) {
-    sendLog(player, `No valid target players found for ${spec.name}.`, "warn");
-    return;
-  }
-
-  if (commandId === "kill") {
-    for (const target of targets) {
-      const humanoid = target.Character?.FindFirstChildOfClass("Humanoid");
-      if (humanoid) humanoid.Health = 0;
-    }
-    sendLog(player, `Killed ${targets.map((p) => p.Name).join(", ")}`, "success");
-    return;
-  }
-
-  if (commandId === "bring") {
-    const senderRoot = player.Character?.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
-    if (!senderRoot) {
-      sendLog(player, "Your character has no HumanoidRootPart.", "error");
-      return;
-    }
-    for (const target of targets) {
-      const targetRoot = target.Character?.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
-      if (targetRoot) {
-        targetRoot.CFrame = senderRoot.CFrame.add(new Vector3(3, 0, 0));
-      }
-    }
-    sendLog(player, `Brought ${targets.map((p) => p.Name).join(", ")}`, "success");
-    return;
-  }
-
-  if (commandId === "invisible") {
-    const enabled = args.enabled === true;
-    for (const target of targets) {
-      if (target.Character) {
-        setCharacterInvisible(target.Character, enabled);
-      }
-    }
-    sendLog(
-      player,
-      `Set invisible=${enabled} for ${targets.map((p) => p.Name).join(", ")}`,
-      "success",
-    );
-  }
+  mod.execute({
+    executor: player,
+    executorRole: role,
+    args,
+    log: (message, level) => sendLog(player, message, level),
+    setTempRole,
+  });
 });

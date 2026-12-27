@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "@rbxts/react";
+import React, { useEffect, useMemo, useRef, useState } from "@rbxts/react";
 
 export type PermissionLevel = "moderator" | "admin" | "superadmin" | string;
 
@@ -57,7 +57,8 @@ const PERMISSION_RANK: Record<string, number> = {
   moderator: 1,
   admin: 2,
   superadmin: 3,
-  developer: 4, // Matches server max role
+  buddy: 3,
+  developer: 4,
 };
 
 function hasPermission(userPerm: PermissionLevel, requiredPerm: PermissionLevel): boolean {
@@ -99,6 +100,9 @@ class AdminUiController {
   private commands: AdminCommandDef[] = [];
   private userPermission: PermissionLevel = "user";
   private visible = false;
+  private selectedCommandId: string | undefined = undefined;
+  private searchQuery = "";
+  private draftArgsByCommand = new Map<string, Record<string, unknown>>();
 
   private logs: AdminLogEntry[] = [];
   private executeHandler?: (payload: CommandExecutionPayload) => void | Promise<string | void>;
@@ -130,8 +134,38 @@ class AdminUiController {
       commands: this.commands,
       userPermission: this.userPermission,
       visible: this.visible,
+      selectedCommandId: this.selectedCommandId,
+      searchQuery: this.searchQuery,
       logs: this.logs,
     };
+  }
+
+  public setSelectedCommand(commandId: string | undefined) {
+    this.selectedCommandId = commandId;
+    this.emitState();
+  }
+
+  public setSearchQuery(query: string) {
+    this.searchQuery = query;
+    this.emitState();
+  }
+
+  public getDraftArgs(commandId: string): Record<string, unknown> | undefined {
+    return this.draftArgsByCommand.get(commandId);
+  }
+
+  public setDraftArgs(commandId: string, args: Record<string, unknown>) {
+    this.draftArgsByCommand.set(commandId, args);
+    this.emitState();
+  }
+
+  public clearDraftArgs(commandId?: string) {
+    if (commandId) {
+      this.draftArgsByCommand.delete(commandId);
+    } else {
+      this.draftArgsByCommand.clear();
+    }
+    this.emitState();
   }
 
   public setVisible(open: boolean) {
@@ -260,14 +294,18 @@ function logColor(level: AdminLogEntry["level"]): Color3 {
 }
 
 export function AdminGui(props: AdminGuiProps) {
-  const [tick, setTick] = useState(0);
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [formValues, setFormValues] = useState<Record<string, unknown>>({});
+  const [tick, setTick] = useState(0);
   const [busy, setBusy] = useState(false);
+  const initializedRef = useRef(false);
 
-  // Sync initial props once into controller if provided
+  // Apply initial props once on first mount only
   useEffect(() => {
+    if (initializedRef.current) return;
+    initializedRef.current = true;
+
     if (props.commands) {
       AdminController.setCommands(props.commands, "replace");
     }
