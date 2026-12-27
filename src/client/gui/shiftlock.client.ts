@@ -1,10 +1,10 @@
 import {
-  ContextActionService,
   Players,
   UserInputService,
   RunService,
   Workspace,
 } from "@rbxts/services";
+import { ContextActionUtility as ContextActionService } from "shared/ContextActionUtility";
 
 const player = Players.LocalPlayer;
 

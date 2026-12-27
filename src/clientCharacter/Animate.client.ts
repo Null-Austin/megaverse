@@ -2,9 +2,10 @@ import {
   Players,
   RunService,
   UserInputService,
-  ContextActionService,
   Workspace,
 } from "@rbxts/services";
+
+import { ContextActionUtility as ContextActionService } from "shared/ContextActionUtility";
 
 // ============================================================
 // CONFIGURATION

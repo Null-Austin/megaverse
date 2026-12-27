@@ -1,6 +1,7 @@
 import React from "@rbxts/react";
 import { createRoot } from "@rbxts/react-roblox";
-import { Players, ContextActionService } from "@rbxts/services";
+import { Players } from "@rbxts/services";
+import { ContextActionUtility as ContextActionService } from "shared/ContextActionUtility";
 
 import { emotes } from "shared/animations";
 import { arrangeButtons } from "shared/lib/cgui";
