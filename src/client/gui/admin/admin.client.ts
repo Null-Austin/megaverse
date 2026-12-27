@@ -1,8 +1,10 @@
-import { Players, ReplicatedStorage, UserInputService } from "@rbxts/services";
+import { Players, ReplicatedStorage, TextChatService, UserInputService } from "@rbxts/services";
 import { AdminController, type AdminCommandDef } from "./admin-gui";
+import { ContextActionUtility as ContextActionService } from "shared/ContextActionUtility";
 
 const TOGGLE_KEY = Enum.KeyCode.F3; // Change to Enum.KeyCode.F2 if you prefer
 const DEBOUNCE_SECONDS = 0.15;
+const ADMIN_PREFIX = "/admin";
 
 const remotesFolder = ReplicatedStorage.WaitForChild("AdminRemotes", 10) as Folder | undefined;
 const adminEvent = remotesFolder?.WaitForChild("AdminCommandEvent", 10) as RemoteEvent | undefined;
@@ -25,6 +27,56 @@ if (!adminEvent || !stateEvent) {
 } else {
   const connections: RBXScriptConnection[] = [];
   let tornDown = false;
+  let lastToggleClock = 0;
+
+  const canToggleNow = () => {
+    if (tornDown) return false;
+    const now = os.clock();
+    if (now - lastToggleClock < DEBOUNCE_SECONDS) return false;
+    lastToggleClock = now;
+    return true;
+  };
+
+  const setAdminGuiVisible = (visible: boolean, source: string) => {
+    if (tornDown) return;
+    AdminController.setVisible(visible);
+    print(`[AdminClient] ${source} -> visible=${AdminController.getSnapshot().visible}`);
+  };
+
+  const toggleAdminGui = (source: string) => {
+    if (!canToggleNow()) return;
+    AdminController.toggle();
+    print(`[AdminClient] ${source} -> visible=${AdminController.getSnapshot().visible}`);
+  };
+
+  const handleChatCommand = (rawMessage: string) => {
+    if (tornDown) return;
+
+    const trimmed = rawMessage.gsub("^%s+", "")[0].gsub("%s+$", "")[0].lower();
+    if (trimmed === "/admingui") {
+      toggleAdminGui("Chat /admingui");
+      return;
+    }
+
+    if (trimmed !== ADMIN_PREFIX && !trimmed.match("^/admin%s+")[0]) {
+      return;
+    }
+
+    const subcommand = trimmed === ADMIN_PREFIX ? "toggle" : trimmed.sub(ADMIN_PREFIX.size() + 1).gsub("^%s+", "")[0];
+
+    if (subcommand === "" || subcommand === "toggle") {
+      toggleAdminGui("Chat /admin");
+    } else if (subcommand === "open" || subcommand === "show") {
+      if (canToggleNow()) setAdminGuiVisible(true, "Chat /admin open");
+    } else if (subcommand === "close" || subcommand === "hide") {
+      if (canToggleNow()) setAdminGuiVisible(false, "Chat /admin close");
+    } else if (subcommand === "sync") {
+      adminEvent.FireServer("__sync");
+      AdminController.log("Requested admin state sync.", "info");
+    } else if (subcommand === "help") {
+      AdminController.log("Commands: /admin, /admin open, /admin close, /admin sync, /admingui", "info");
+    }
+  };
 
   const getPlayerNames = () => Players.GetPlayers().map((p) => p.Name);
 
@@ -75,21 +127,33 @@ if (!adminEvent || !stateEvent) {
     }),
   );
 
+  // Chat command listeners (TextChatService + legacy Chatted fallback)
+  connections.push(
+    TextChatService.SendingMessage.Connect((textChatMessage) => {
+      handleChatCommand(textChatMessage.Text);
+    }),
+  );
+
+  const localPlayer = Players.LocalPlayer;
+  if (localPlayer) {
+    connections.push(
+      localPlayer.Chatted.Connect((message) => {
+        handleChatCommand(message);
+      }),
+    );
+  }
+
+  const screenGui = new Instance("ScreenGui");
+  screenGui.Name = "CustomShiftLockCursor";
+
   connections.push(Players.PlayerAdded.Connect(syncPlayers));
   connections.push(Players.PlayerRemoving.Connect(syncPlayers));
 
-  let lastToggleClock = 0;
   connections.push(
     UserInputService.InputBegan.Connect((input, gameProcessed) => {
       if (gameProcessed || tornDown) return;
       if (input.KeyCode !== TOGGLE_KEY) return;
-
-      const now = os.clock();
-      if (now - lastToggleClock < DEBOUNCE_SECONDS) return;
-      lastToggleClock = now;
-
-      AdminController.toggle();
-      print("[AdminClient] Toggled GUI ->", AdminController.getSnapshot().visible);
+      toggleAdminGui("Keybind");
     }),
   );
 
@@ -103,5 +167,5 @@ if (!adminEvent || !stateEvent) {
 
   // Request initial role + commands after listeners are attached
   adminEvent.FireServer("__sync");
-  AdminController.log(`Connected to admin bridge (${TOGGLE_KEY.Name} to toggle).`, "success");
+  AdminController.log(`Connected to admin bridge (${TOGGLE_KEY.Name} or /admin to toggle).`, "success");
 }
