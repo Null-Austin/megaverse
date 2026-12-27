@@ -43,10 +43,6 @@ export interface Actions {
 	[actionName: string]: Action;
 }
 
-type ToolSignal = <T extends Tool<ToolAttributes, ToolInstance>>(tool: T) => void;
-const ToolAdded = new Signal<ToolSignal>();
-export { ToolAdded };
-
 @Component()
 export abstract class Tool<A extends ToolAttributes = ToolAttributes, I extends ToolInstance = ToolInstance>
 	extends BaseComponent<A, I>
@@ -78,6 +74,8 @@ export abstract class Tool<A extends ToolAttributes = ToolAttributes, I extends 
 	}
 
 	public setState(state: string) {
+		// delayed stun/swing timers must not wake a weapon that was put away
+		if (!this.Player && state !== "Disabled") return;
 		this.state = state;
 		this.stateChanged.Fire(state);
 	}
@@ -89,14 +87,11 @@ export abstract class Tool<A extends ToolAttributes = ToolAttributes, I extends 
 			this.ManageButtons();
 			this.ManageAncestry();
 
-			ToolAdded.Fire(this);
 		});
 	}
 
 	private UpdateMobileInput(state: string) {
-		if (!this.Player) {
-			error(`state updated without a player? : ${state}`);
-		}
+		if (!this.Player) return;
 
 		const InputInfo = this.ButtonedInputInfo;
 		if (!InputInfo) {
@@ -145,25 +140,39 @@ export abstract class Tool<A extends ToolAttributes = ToolAttributes, I extends 
 		this.maid.GiveTask(this.instance.AncestryChanged.Connect(() => this.UpdateAncestry()));
 	}
 
+	/** Combat is live only while the Tool is in a character. */
 	private UpdateAncestry() {
-		if (this.instance.Parent !== this.LastParent) {
-			this.LastParent = this.instance.Parent;
-
-			this.janitor.Cleanup();
-			const Player = Players.GetPlayerFromCharacter(this.instance.Parent);
-			if (Player) {
-				this.InitPlayer();
-			} else {
-				this.InitWorkspace();
+		const parent = this.instance.Parent;
+		if (parent === this.LastParent) {
+			// same parent but out of the game: the character or backpack was destroyed
+			if (!this.instance.IsDescendantOf(game)) {
+				this.Deactivate();
+				this.Destroy();
+				pcall(() => this.instance.Destroy());
 			}
-		} else if (!this.instance.IsDescendantOf(game)) {
-			this.janitor.Cleanup();
-			this.Destroy();
-			pcall(() => {
-				this.instance.Destroy();
-			});
 			return;
 		}
+		this.LastParent = parent;
+		this.Deactivate();
+
+		if (Players.GetPlayerFromCharacter(parent)) {
+			this.InitPlayer();
+		} else if (parent === game.Workspace) {
+			this.WorkspaceInit?.(); // a thrown spear
+		}
+	}
+
+	private Deactivate() {
+		if (!this.Player) return;
+
+		for (const [, action] of pairs(this.Actions as unknown as { [name: string]: Action })) {
+			if (action.Status === "STARTED") pcall(() => action.End());
+		}
+		pcall(() => this.setState("Disabled")); // also clears the touch buttons
+		this.janitor.Cleanup();
+		const [ok, problem] = pcall(() => this.PlayerDestroy?.());
+		if (!ok) warn(problem);
+		this.Player = undefined;
 	}
 
 	private RequirePlayer() {
@@ -177,24 +186,9 @@ export abstract class Tool<A extends ToolAttributes = ToolAttributes, I extends 
 	private InitPlayer() {
 		this.Player = this.RequirePlayer();
 		this.janitor.Add(this.SetupInput());
-		this.Input("INIT", { Input: "None", State: "None" });
 
-		pcall(() => {
-			this.PlayerInit?.(this.Player!);
-		});
-	}
-
-	private InitWorkspace() {
-		if (this.WorkspaceInit) {
-			this.WorkspaceInit();
-		} else {
-			warn("this section // for dropping items // has not yet been implemented, did you mean to do this?");
-			this.instance.Destroy();
-		}
-
-		if (this.PlayerDestroy) {
-			this.PlayerDestroy();
-		}
+		const [ok, problem] = pcall(() => this.PlayerInit?.(this.Player!));
+		if (!ok) warn(`[Combat] could not equip ${this.instance.Name}: ${problem}`);
 	}
 
 	private SetupInput() {

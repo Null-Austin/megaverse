@@ -6,8 +6,6 @@ import { playAnim } from "server/combat/modules/AnimPlayer";
 import { CollectionService } from "@rbxts/services";
 import { Dependency, OnStart } from "server/combat/framework";
 import { BaseComponent } from "server/combat/framework";
-import { DisableIncompatibleTools } from "server/combat/modules/IncompatibleTools";
-import { Events } from "server/combat/events";
 import Object from "@rbxts/object-utils";
 import Signal from "@rbxts/signal";
 
@@ -44,26 +42,14 @@ export abstract class Essential<A extends ToolAttributes = ToolAttributes, I ext
 	public WasEnabled = new Signal();
 	public WasDisabled = new Signal();
 
+	// equipping is Roblox's job (hotbar), so there are no toggle keys here
 	InputInfo = {
-		Disabled: {
-			End: {
-				BUTTON_TOGGLE: {
-					Action: "Enable",
-				},
-			},
-		},
-		Enabled: {
-			End: {
-				BUTTON_TOGGLE: {
-					Action: "Disable",
-				},
-			},
-		},
+		Disabled: {},
+		Enabled: {},
 	} as InputInfo;
 
 	constructor() {
 		super();
-		this.ManageStatusAttribute();
 
 		task.defer(() => {
 			const BodyAttach = this.instance.FindFirstChild(this.AttachName);
@@ -81,8 +67,8 @@ export abstract class Essential<A extends ToolAttributes = ToolAttributes, I ext
 	}
 
 	protected PlayerInit(player: Player) {
-		this.Actions.Disable.Start();
 		this.playerInit(player);
+		this.Actions.Enable.Start();
 		const Character = player.Character;
 		const Humanoid = Character?.FindFirstChildWhichIsA("Humanoid");
 		if (!Humanoid) {
@@ -97,46 +83,6 @@ export abstract class Essential<A extends ToolAttributes = ToolAttributes, I ext
 				}
 			}),
 		);
-	}
-
-	private ManageStatusAttribute() {
-		this.instance.GetAttributeChangedSignal("Status").Connect(() => {
-			const attribute = this.instance.GetAttribute("Status");
-			if (attribute === undefined || !typeIs(attribute, "string")) {
-				error();
-			}
-
-			if (attribute === this.state) {
-				return;
-			}
-
-			const Action = this.Actions[attribute];
-			if (Action && Action.Status === "STARTED") {
-				return;
-			}
-
-			switch (attribute) {
-				case "Disabled": {
-					return this.Actions.Disable.Start();
-				}
-				case "Enabled": {
-					return this.Actions.Enable.Start();
-				}
-			}
-		});
-
-		this.stateChanged.Connect((state: string) => {
-			if (state === "Disabled" || state === "Enabled") {
-				this.instance.SetAttribute("Status", state);
-			} else {
-				this.instance.SetAttribute("Status", "Active");
-			}
-		});
-	}
-
-	private CanEquip(): boolean {
-		const [Player, Character] = this.GetCharPlayer();
-		return DisableIncompatibleTools(Character, this.Incompatible, [this.instance], Essential.Tools);
 	}
 
 	protected GetLimb(limbName: CharacterLimb): BasePart {
@@ -171,48 +117,20 @@ export abstract class Essential<A extends ToolAttributes = ToolAttributes, I ext
 		this.SetMotor6D(Limb);
 	}
 
-	private create(option: "Enable" | "Disable") {
-		return (End: Callback) => {
-			const [Player, Character] = this.GetCharPlayer();
-			let Limb;
-			let Animation;
-			if (option === "Enable") {
-				if (!this.CanEquip()) {
-					return End();
-				}
-
-				this.WasEnabled.Fire();
-
-				Limb = this.EnabledLimb;
-				Animation = this.EnableAnimation;
-				Events.ToolToggled.fire(Player, this.id, "Enabled");
-			} else {
-				this.WasDisabled.Fire();
-				Limb = this.DisabledLimb;
-				Animation = this.DisableAnimation;
-				Events.ToolToggled.fire(Player, this.id, "Disabled");
-			}
-			if (!this.Motor6D || !this.Motor6D.IsDescendantOf(game)) {
-				this.Setup();
-			}
-
-			this.SetMotor6D(this.GetLimb(Limb));
-
-			if (this.EssentialAnimation) {
-				this.EssentialAnimation.Stop();
-			}
-
-			this.EssentialAnimation = playAnim(Player, Animation, { Looped: true });
-			this.setState(option + "d");
-			End();
-		};
+	private Enable(End: Callback) {
+		const [Player] = this.GetCharPlayer();
+		this.WasEnabled.Fire();
+		if (!this.Motor6D || !this.Motor6D.IsDescendantOf(game)) {
+			this.Setup();
+		}
+		this.SetMotor6D(this.GetLimb(this.EnabledLimb));
+		this.EssentialAnimation?.Stop();
+		this.EssentialAnimation = playAnim(Player, this.EnableAnimation, { Looped: true });
+		this.setState("Enabled");
+		End();
 	}
 
 	onStart() {}
-
-	protected Enable = this.create("Enable");
-
-	protected Disable = this.create("Disable");
 
 	PlayerDestroy = () => {
 		if (!this.Player) {
@@ -222,11 +140,9 @@ export abstract class Essential<A extends ToolAttributes = ToolAttributes, I ext
 		this.Motor6D = undefined;
 		this.EssentialAnimation?.Stop();
 		this.EssentialAnimation = undefined;
-		Events.ToolToggled.fire(this.Player, this.id, "Disabled");
 	};
 
 	Actions = {
 		Enable: new Action((End) => this.Enable(End)),
-		Disable: new Action((End) => this.Disable(End)),
 	} as Actions;
 }

@@ -6,8 +6,9 @@
 - `assets/weapons` synced to `ServerStorage.Tools`
 
 # Weapons
-Admin only: hand them out with **Give Tool**. **Combat System** restarts/disables it live.
-A new weapon is a Model with a `CombatType` attribute (Sword, Shield, Spear, Bow), the same
+Weapons are ordinary Tools: admins hand them out with **Give Tool**, and holding one turns combat on.
+**Combat System** restarts or disables it live.
+A new weapon is a Tool (RequiresHandle off) with a `CombatType` attribute (Sword, Shield, Spear, Bow), the same
 attach parts as the existing ones, and optional `MinDamage` / `MaxDamage`.
 
 # Animations (required once)

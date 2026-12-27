@@ -544,5 +544,20 @@ export abstract class Weapon<T extends WeaponInstance = WeaponInstance> extends 
 		// }
 	}
 
+	PlayerDestroy = () => {
+		if (!this.Player) return;
+		Events.ToggleDirectionalArrows.fire(this.Player, false);
+		this.TryDestroyActiveAnimation();
+		this.BlockAnimation?.Stop(0.15);
+		this.BlockAnimation = undefined;
+		this.ReturnToBlock = false;
+		this.Hitbox.Stop();
+		this.Trail.Enabled = false;
+		this.Motor6D?.Destroy();
+		this.Motor6D = undefined;
+		this.EssentialAnimation?.Stop();
+		this.EssentialAnimation = undefined;
+	};
+
 	Destroy() {}
 }

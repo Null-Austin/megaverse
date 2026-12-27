@@ -170,6 +170,15 @@ export class Shield extends Essential<ToolAttributes, ShieldInstance> {
 	}
 
 	WorkspaceInit = undefined;
+
+	PlayerDestroy = () => {
+		this.BlockAnimation?.Stop(0.15);
+		this.TestudoEnabled = false;
+		this.Motor6D?.Destroy();
+		this.Motor6D = undefined;
+		this.EssentialAnimation?.Stop();
+		this.EssentialAnimation = undefined;
+	};
 	playerInit() {
 		const [Player, Char] = this.GetCharPlayer();
 		this.janitor.Add(

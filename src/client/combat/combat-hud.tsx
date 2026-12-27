@@ -15,7 +15,7 @@ import { Directions, MobileInput } from "shared/combat/types";
 
 const ARROW_IMAGE = "rbxassetid://8082484832";
 
-const WATCHED = new Set<Enum.KeyCode | Enum.UserInputType>([
+const HOTBAR_KEYS = new Set<Enum.KeyCode | Enum.UserInputType>([
 	Enum.KeyCode.One,
 	Enum.KeyCode.Two,
 	Enum.KeyCode.Three,
@@ -25,6 +25,9 @@ const WATCHED = new Set<Enum.KeyCode | Enum.UserInputType>([
 	Enum.KeyCode.Seven,
 	Enum.KeyCode.Eight,
 	Enum.KeyCode.Nine,
+]);
+
+const COMBAT_KEYS = new Set<Enum.KeyCode | Enum.UserInputType>([
 	Enum.KeyCode.E,
 	Enum.KeyCode.Q,
 	Enum.UserInputType.MouseButton1,
@@ -44,16 +47,11 @@ function sendInput(payload: InputPayload) {
 	getRemote("Input").FireServer(payload);
 }
 
-/** Sends keys, swing direction and aim to the server while mounted. */
-function useCombatControls(setDirection: (direction: Directions) => void) {
+function useKeys(keys: Set<Enum.KeyCode | Enum.UserInputType>) {
 	useEffect(() => {
-		const connections: RBXScriptConnection[] = [];
-		const directionRemote = getRemote("Direction");
-		const rayRemote = getRemote("MouseRay");
-
 		const forward = (input: InputObject, processed: boolean) => {
 			if (processed) return;
-			if (!WATCHED.has(input.KeyCode) && !WATCHED.has(input.UserInputType)) return;
+			if (!keys.has(input.KeyCode) && !keys.has(input.UserInputType)) return;
 			sendInput({
 				type: "UNPARSED",
 				UserInputState: input.UserInputState,
@@ -61,8 +59,54 @@ function useCombatControls(setDirection: (direction: Directions) => void) {
 				KeyCode: input.KeyCode,
 			});
 		};
-		connections.push(UserInputService.InputBegan.Connect(forward));
-		connections.push(UserInputService.InputEnded.Connect(forward));
+		const began = UserInputService.InputBegan.Connect(forward);
+		const ended = UserInputService.InputEnded.Connect(forward);
+		return () => {
+			began.Disconnect();
+			ended.Disconnect();
+		};
+	}, []);
+}
+
+/** Is the local character holding a Tool with a CombatType? */
+function useArmed() {
+	const [armed, setArmed] = useState(false);
+
+	useEffect(() => {
+		let inside: RBXScriptConnection[] = [];
+		const player = Players.LocalPlayer;
+
+		const watch = (character: Model) => {
+			inside.forEach((connection) => connection.Disconnect());
+			const check = () =>
+				setArmed(
+					character
+						.GetChildren()
+						.some((child) => child.IsA("Tool") && child.GetAttribute("CombatType") !== undefined),
+				);
+			inside = [character.ChildAdded.Connect(check), character.ChildRemoved.Connect(check)];
+			check();
+		};
+
+		const added = player.CharacterAdded.Connect(watch);
+		if (player.Character) watch(player.Character);
+		return () => {
+			added.Disconnect();
+			inside.forEach((connection) => connection.Disconnect());
+		};
+	}, []);
+
+	return armed;
+}
+
+/** Swing direction, aim and attack keys. Mounted only while a weapon is held. */
+function CombatControls({ setDirection }: { setDirection: (direction: Directions) => void }) {
+	useKeys(COMBAT_KEYS);
+
+	useEffect(() => {
+		const connections: RBXScriptConnection[] = [];
+		const directionRemote = getRemote("Direction");
+		const rayRemote = getRemote("MouseRay");
 
 		let current: Directions = "RIGHT";
 		const face = (direction: Directions) => {
@@ -103,6 +147,18 @@ function useCombatControls(setDirection: (direction: Directions) => void) {
 				else if (swipe === Enum.SwipeDirection.Down) face("DOWN");
 			}),
 		);
+
+		return () => {
+			for (const connection of connections) connection.Disconnect();
+		};
+	}, []);
+
+	return undefined;
+}
+
+function useTouchButtons() {
+	useEffect(() => {
+		const connections: RBXScriptConnection[] = [];
 
 		// on-screen buttons for touch devices
 		const bound = new Map<string, string[]>();
@@ -148,25 +204,22 @@ function useCombatControls(setDirection: (direction: Directions) => void) {
 
 function ActiveCombat() {
 	const [items, setItems] = useState<HotbarEntry[]>([]);
-	const [equipped, setEquipped] = useState<{ [id: string]: boolean | undefined }>({});
 	const [arrows, setArrows] = useState(false);
 	const [direction, setDirection] = useState<Directions>("RIGHT");
 
-	useCombatControls(setDirection);
+	const armed = useArmed();
+	useKeys(HOTBAR_KEYS);
+	useTouchButtons();
 
 	useEffect(() => {
 		StarterGui.SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false);
 		const connections = [
 			getRemote("Hotbar").OnClientEvent.Connect((list: unknown) => setItems(list as HotbarEntry[])),
-			getRemote("ToolToggled").OnClientEvent.Connect((id: unknown, state: unknown) => {
-				setEquipped((old) => ({ ...old, [id as string]: state === "Enabled" }));
-			}),
 			getRemote("ToggleDirectionalArrows").OnClientEvent.Connect((shown: unknown) =>
 				setArrows(shown as boolean),
 			),
 			Players.LocalPlayer.CharacterRemoving.Connect(() => {
 				setArrows(false);
-				setEquipped({});
 			}),
 		];
 
@@ -178,7 +231,8 @@ function ActiveCombat() {
 
 	return (
 		<screengui ResetOnSpawn={false} IgnoreGuiInset={true} ZIndexBehavior={Enum.ZIndexBehavior.Sibling}>
-			{arrows && (
+			{armed && <CombatControls key="Controls" setDirection={setDirection} />}
+			{armed && arrows && (
 				<frame
 					key="Arrows"
 					AnchorPoint={new Vector2(0.5, 0.5)}
@@ -220,7 +274,7 @@ function ActiveCombat() {
 						LayoutOrder={item.button}
 						Size={UDim2.fromOffset(60, 60)}
 						BackgroundColor3={new Color3(0, 0, 0)}
-						BackgroundTransparency={equipped[item.id] ? 0.25 : 0.7}
+						BackgroundTransparency={item.equipped ? 0.25 : 0.7}
 						Font={Enum.Font.Fantasy}
 						Text={item.name}
 						TextColor3={new Color3(1, 1, 1)}

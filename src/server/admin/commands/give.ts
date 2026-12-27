@@ -1,5 +1,4 @@
 import { ServerStorage } from "@rbxts/services";
-import { Combat } from "server/combat";
 import { resolveTargetPlayers, type AdminCommandModule } from "./types";
 
 const ALL_TOOLS_TOKEN = "ALL";
@@ -20,7 +19,7 @@ export function getAvailableToolNames(): string[] {
 
   const names: string[] = [];
   for (const child of folder.GetChildren()) {
-    if (child.IsA("Tool") || (Combat.isRunning() && Combat.isWeapon(child))) {
+    if (child.IsA("Tool")) {
       names.push(child.Name);
     }
   }
@@ -101,7 +100,7 @@ export const giveCommand: AdminCommandModule = {
 
       for (const toolName of requestedTools) {
         const template = folder.FindFirstChild(toolName);
-        if (!template || !(template.IsA("Tool") || Combat.isWeapon(template))) {
+        if (!template || !template.IsA("Tool")) {
           log(`Tool "${toolName}" not found in ServerStorage.Tools.`, "warn");
           continue;
         }
@@ -113,11 +112,9 @@ export const giveCommand: AdminCommandModule = {
 
         if (alreadyHas) continue;
 
-        if (template.IsA("Tool")) {
-          const clone = template.Clone();
-          clone.Parent = backpack ?? character;
-          if (clone.Parent) givenCount += 1;
-        } else if (Combat.give(target, toolName)) {
+        const clone = template.Clone();
+        clone.Parent = backpack ?? character;
+        if (clone.Parent) {
           givenCount += 1;
         }
       }

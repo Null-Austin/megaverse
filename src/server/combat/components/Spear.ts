@@ -43,6 +43,7 @@ interface SpearInstance extends WeaponInstance {
 export class Spear extends Weapon<SpearInstance> implements Ranged {
 	className = "Spear" as const;
 	Locked = false;
+	private thrower?: Player;
 	AttachName = "SpearAttach";
 	EnableAnimation = anims.Equip;
 	DisableAnimation = anims.Holster;
@@ -120,7 +121,9 @@ export class Spear extends Weapon<SpearInstance> implements Ranged {
 			if (Char && Char.IsA("Model")) {
 				const Humanoid = Char.FindFirstChild("Humanoid");
 				if (Humanoid && Humanoid.IsA("Humanoid") && Humanoid.Health > 0) {
-					this.instance.Parent = Char;
+					// only whoever threw it gets it back, so weapons stay admin-issued
+					if (player !== this.thrower) return;
+					this.instance.Parent = player.FindFirstChild("Backpack");
 				}
 			}
 		});
@@ -187,6 +190,7 @@ export class Spear extends Weapon<SpearInstance> implements Ranged {
 
 	EndThrow(End: Callback, janitor: Janitor) {
 		this.Actions.StartThrow.End();
+		this.thrower = this.Player;
 		this.setState("Throwing");
 		janitor.Add(() => {
 			this.setState("Enabled");

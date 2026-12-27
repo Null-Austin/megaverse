@@ -26,7 +26,6 @@ export const Events = {
 	MouseRay: new Remote<[Ray]>("MouseRay"),
 	// server -> client
 	Hotbar: new Remote<[HotbarEntry[]]>("Hotbar"),
-	ToolToggled: new Remote<[string, "Enabled" | "Disabled"]>("ToolToggled"),
 	SetMobileInput: new Remote<[string, MobileInput[]]>("SetMobileInput"),
 	ToggleDirectionalArrows: new Remote<[boolean]>("ToggleDirectionalArrows"),
 };

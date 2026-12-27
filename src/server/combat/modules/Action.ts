@@ -45,7 +45,7 @@ export class Action {
 	 */
 	public End() {
 		if (this.Status === "ENDED" || this.Status === undefined) {
-			error("attempted to end an action which hasn't been started or has already ended");
+			return; // unequipping can end an action before its own thread does
 		}
 		this.Status = "ENDED";
 		if (this._end) {

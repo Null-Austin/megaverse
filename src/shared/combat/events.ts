@@ -30,6 +30,7 @@ export interface HotbarEntry {
 	id: string;
 	name: string;
 	button: number;
+	equipped: boolean;
 }
 
 export type InputPayload =
