@@ -18,7 +18,12 @@ function onCharacterAdded(char: Model) {
 }
 
 if (player.Character) onCharacterAdded(player.Character);
-player.CharacterAdded.Connect(onCharacterAdded);
+player.CharacterAdded.Connect((char) => {
+  character = char;
+  humanoid = char.WaitForChild("Humanoid") as Humanoid;
+
+  humanoid.AutoRotate = !shiftLockEnabled;
+});
 
 const screenGui = new Instance("ScreenGui");
 screenGui.Name = "CustomShiftLockCursor";
@@ -65,9 +70,16 @@ ContextActionService.BindAction(
 
     return Enum.ContextActionResult.Sink;
   },
-  true, // Creates a mobile touch button
+  true,
   Enum.KeyCode.LeftControl,
   Enum.KeyCode.DPadDown,
+);
+
+ContextActionService.SetTitle("CustomShiftLock", "Shift Lock");
+
+ContextActionService.SetPosition(
+  "CustomShiftLock",
+  new UDim2(0.72, 0, 0.65, 0),
 );
 
 ContextActionService.SetTitle("CustomShiftLock", "Shift Lock");

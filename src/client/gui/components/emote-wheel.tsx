@@ -42,9 +42,10 @@ function EmoteWheel() {
 
     // Customize the mobile context button.
     ContextActionService.SetTitle(actionName, "Emotes");
+
     ContextActionService.SetPosition(
       actionName,
-      UDim2.fromScale(0.8, 0.65),
+      new UDim2(0.90, 0, 0.50, 0),
     );
 
     // Force the wheel closed when the character dies.
