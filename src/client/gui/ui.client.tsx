@@ -5,7 +5,8 @@ import EmoteWheel from "./components/emote-wheel";
 import { VersionGui } from "./components/gui-version";
 import { SprintMeter } from "./components/stamina-meter";
 import { AdminController, AdminGui } from "./admin/admin-gui";
-import EffectsGui from "shared/poisonEffects";
+import EffectsGui from "./components/poison-effects";
+import { CombatHud } from "../combat/combat-hud";
 
 function App() {
   const [adminState, setAdminState] = useState(() => AdminController.getSnapshot());
@@ -34,6 +35,7 @@ function App() {
       <SprintMeter />
       {showAdmin && <AdminGui title="Admin Console" />}
       <EffectsGui />
+      <CombatHud />
     </>
   );
 

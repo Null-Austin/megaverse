@@ -1,4 +1,5 @@
 import { ServerStorage } from "@rbxts/services";
+import { Combat } from "server/combat";
 import { resolveTargetPlayers, type AdminCommandModule } from "./types";
 
 const ALL_TOOLS_TOKEN = "ALL";
@@ -19,7 +20,7 @@ export function getAvailableToolNames(): string[] {
 
   const names: string[] = [];
   for (const child of folder.GetChildren()) {
-    if (child.IsA("Tool")) {
+    if (child.IsA("Tool") || (Combat.isRunning() && Combat.isWeapon(child))) {
       names.push(child.Name);
     }
   }
@@ -59,7 +60,7 @@ export const giveCommand: AdminCommandModule = {
     id: "give",
     name: "Give Tool",
     permission: "admin",
-    description: "Give one, multiple, or ALL tools from ServerStorage.tools to player(s)",
+    description: "Give one, multiple, or ALL tools from ServerStorage.Tools to player(s)",
     options: {
       who: { type: "players", label: "Target Players", choices: [], required: true },
       tools: { type: "tools", label: "Tools", choices: [], required: true },
@@ -73,7 +74,7 @@ export const giveCommand: AdminCommandModule = {
   execute: ({ executor, args, log }) => {
     const folder = getToolsFolder();
     if (!folder) {
-      log("ServerStorage.tools folder not found.", "error");
+      log("ServerStorage.Tools folder not found.", "error");
       return;
     }
 
@@ -100,8 +101,8 @@ export const giveCommand: AdminCommandModule = {
 
       for (const toolName of requestedTools) {
         const template = folder.FindFirstChild(toolName);
-        if (!template || !template.IsA("Tool")) {
-          log(`Tool "${toolName}" not found in ServerStorage.tools.`, "warn");
+        if (!template || !(template.IsA("Tool") || Combat.isWeapon(template))) {
+          log(`Tool "${toolName}" not found in ServerStorage.Tools.`, "warn");
           continue;
         }
 
@@ -112,9 +113,11 @@ export const giveCommand: AdminCommandModule = {
 
         if (alreadyHas) continue;
 
-        const clone = template.Clone();
-        clone.Parent = backpack ?? character;
-        if (clone.Parent) {
+        if (template.IsA("Tool")) {
+          const clone = template.Clone();
+          clone.Parent = backpack ?? character;
+          if (clone.Parent) givenCount += 1;
+        } else if (Combat.give(target, toolName)) {
           givenCount += 1;
         }
       }

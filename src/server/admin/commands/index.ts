@@ -1,4 +1,5 @@
 import { bringCommand } from "./bring";
+import { combatCommand } from "./combat";
 import { fireworkCommand } from "./firework";
 import { giveCommand } from "./give";
 import { invisibleCommand } from "./invisible";
@@ -14,7 +15,8 @@ export const COMMAND_MODULES: AdminCommandModule[] = [
   tempRankCommand,
   fireworkCommand,
   giveCommand,
-  poisonCommand
+  poisonCommand,
+  combatCommand,
 ];
 
 export const COMMAND_MAP = new Map<string, AdminCommandModule>(

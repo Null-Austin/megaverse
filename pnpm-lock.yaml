@@ -8,9 +8,24 @@ importers:
 
   .:
     dependencies:
+      '@rbxts/clientcast':
+        specifier: ^1.8.5
+        version: 1.8.5
       '@rbxts/falldown':
         specifier: ^1.3.0
         version: 1.3.0
+      '@rbxts/fastcast':
+        specifier: ^13.2.0-ts.2
+        version: 13.2.0-ts.2
+      '@rbxts/janitor':
+        specifier: ^1.18.3-ts.0
+        version: 1.18.3-ts.0
+      '@rbxts/object-utils':
+        specifier: ^1.0.4
+        version: 1.0.4
+      '@rbxts/partcache':
+        specifier: ^1.1.1
+        version: 1.1.1
       '@rbxts/react':
         specifier: ^17.3.13-ts.1
         version: 17.3.13-ts.1
@@ -20,6 +35,9 @@ importers:
       '@rbxts/services':
         specifier: ^1.6.0
         version: 1.6.0
+      '@rbxts/signal':
+        specifier: ^1.1.1
+        version: 1.1.1
     devDependencies:
       '@rbxts/compiler-types':
         specifier: ^3.0.0-types.0
@@ -27,6 +45,9 @@ importers:
       '@rbxts/types':
         specifier: ^1.0.966
         version: 1.0.966
+      '@rotor-rbx/rotor':
+        specifier: ^2.3.0
+        version: 2.3.0
       '@typescript-eslint/eslint-plugin':
         specifier: ^8.76.0
         version: 8.77.0(@typescript-eslint/parser@8.77.0(eslint@10.17.0)(typescript@5.9.3))(eslint@10.17.0)(typescript@5.9.3)
@@ -192,11 +213,29 @@ packages:
   '@rbxts/beacon@2.1.1':
     resolution: {integrity: sha512-QeFMSGj+Iijp+tHcV9eyqVyeKZ/9zp7GqRJ/hecKiHmoTu4yFcyGnUQAaX7OdQKBCgLvWMJ9wK/FXMECjFA2Kg==}
 
+  '@rbxts/clientcast@1.8.5':
+    resolution: {integrity: sha512-wai40kp6SFVN81pfG+jXOhYJaIw/j5juambvS0yYcJ/B6taIW5b/sYqULqYQ7+Jrk+Pk3fJv0MyjN9zAS4UmcA==}
+
+  '@rbxts/compiler-types@1.0.0-types.0':
+    resolution: {integrity: sha512-DMYByLmapF5T04l1Jmg71BZNmR8sFhDt/aq9aV9X8JjnQimnCCBFK+FzdHh9Nx40D/o+k9vYn5aS58g8kISlYQ==}
+
   '@rbxts/compiler-types@3.0.0-types.0':
     resolution: {integrity: sha512-VGOHJPoL7+56NTatMGqQj3K7xWuzEV+aP4QD5vZiHu+bcff3kiTmtoadaF6NkJrmwfFAvbsd4Dg764ZjWNceag==}
 
   '@rbxts/falldown@1.3.0':
     resolution: {integrity: sha512-CG0xQOTEq17bc49sKRBHbohOwgP8dVsCv/13unzfxPZImHJpe8U+TgjBEffueaqYzDS00Qt5Y9sOZ/i6InBj5w==}
+
+  '@rbxts/fastcast@13.2.0-ts.2':
+    resolution: {integrity: sha512-EdrMZTg0pOTwOkxDdcPKMvvdIwPR6WCCsjQYbYNpyB/SgJL9bGDXuBG3Pb+T5NCQc2/nlNh4UGj6DkmuI1B+ng==}
+
+  '@rbxts/janitor@1.18.3-ts.0':
+    resolution: {integrity: sha512-xr6DBJfQ+k0hbkx1pOYteYOBfinYO/otd+NnpiDaVaR78n89cusxBzKrdImNFzBs+GDVG9qnEZb6HbRZyMkz5g==}
+
+  '@rbxts/object-utils@1.0.4':
+    resolution: {integrity: sha512-dLLhf022ipV+9i910sOE7kl9losKHoon0WgeerHqVMQA5EYsLUsVT2AxhJuhk8MiDn5oJ2GiFofE/LadY9TpJQ==}
+
+  '@rbxts/partcache@1.1.1':
+    resolution: {integrity: sha512-EsLQeginnwXdxvLtqerGMQAa8XvOtAnPnW4T5SH6bSXsJjrLMyWXoyrSfNk5CjgFJn8v7rq0nYFsnCTmO18kiA==}
 
   '@rbxts/react-roblox@17.3.13-ts.1':
     resolution: {integrity: sha512-mcl6pcZLFe023ikBIn4BdJDRWENqoaNe1rsTzdQlcXrlxqbqQdbjYZ8D1sHl/KGlUertwDl2qJutLf3TBq3FIQ==}
@@ -208,6 +247,9 @@ packages:
 
   '@rbxts/services@1.6.0':
     resolution: {integrity: sha512-YH02E1/tGHeMXB0Mam8qPdAZa2fjQWdylEscSL4Zn0RIaQeByYImA2qUsXM3nBdhcyKHDwltzSznDKyCGfFEWA==}
+
+  '@rbxts/signal@1.1.1':
+    resolution: {integrity: sha512-WX+ONE+ld4pG9PvRkR8OgDld9NpaV1RfXyUIw+Q2oXP/5rehkYzvt20NWtrLAP3NhMc5inYInLd+hnufey6nFw==}
 
   '@rbxts/types@1.0.966':
     resolution: {integrity: sha512-C3kbPH24sPfDMoLOkmr/Ffah62ymc1Egk/6L39Y7eApKvxqvDkPUnhRmIdiu59EwxL7QEgWX2+c3csE+h0DuMQ==}
@@ -223,6 +265,11 @@ packages:
 
   '@roblox-ts/rojo-resolver@1.1.0':
     resolution: {integrity: sha512-QmvVryu1EeME+3QUoG5j/gHGJoJUaffCgZ92mhlG7cJSd1uyhgpY4CNWriZAwZJYkTlzd5Htkpn+18yDFbOFXA==}
+
+  '@rotor-rbx/rotor@2.3.0':
+    resolution: {integrity: sha512-L0ErmvuFfFbdZ6fAYoMXmiPLv2VVlmNCn58ia1BC4eaqfEttRixA1sIsYqtxCn8drFsE7asx2QbZHjgyfi+REg==}
+    engines: {node: '>=18'}
+    hasBin: true
 
   '@types/estree@1.0.11':
     resolution: {integrity: sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==}
@@ -1009,12 +1056,26 @@ snapshots:
 
   '@rbxts/beacon@2.1.1': {}
 
+  '@rbxts/clientcast@1.8.5': {}
+
+  '@rbxts/compiler-types@1.0.0-types.0': {}
+
   '@rbxts/compiler-types@3.0.0-types.0': {}
 
   '@rbxts/falldown@1.3.0':
     dependencies:
       '@rbxts/beacon': 2.1.1
       '@rbxts/services': 1.6.0
+
+  '@rbxts/fastcast@13.2.0-ts.2':
+    dependencies:
+      '@rbxts/compiler-types': 1.0.0-types.0
+
+  '@rbxts/janitor@1.18.3-ts.0': {}
+
+  '@rbxts/object-utils@1.0.4': {}
+
+  '@rbxts/partcache@1.1.1': {}
 
   '@rbxts/react-roblox@17.3.13-ts.1(@rbxts/react@17.3.13-ts.1)':
     dependencies:
@@ -1026,6 +1087,8 @@ snapshots:
       '@rbxts-js/react': 17.3.13-ts.3
 
   '@rbxts/services@1.6.0': {}
+
+  '@rbxts/signal@1.1.1': {}
 
   '@rbxts/types@1.0.966': {}
 
@@ -1042,6 +1105,8 @@ snapshots:
     dependencies:
       ajv: 8.20.0
       fs-extra: 11.4.1
+
+  '@rotor-rbx/rotor@2.3.0': {}
 
   '@types/estree@1.0.11': {}
 
