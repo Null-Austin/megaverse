@@ -53,9 +53,11 @@ export interface AdminGuiProps {
 type Listener<T> = (value: T) => void;
 
 const PERMISSION_RANK: Record<string, number> = {
+  user: 0,
   moderator: 1,
   admin: 2,
   superadmin: 3,
+  developer: 4, // Matches server max role
 };
 
 function hasPermission(userPerm: PermissionLevel, requiredPerm: PermissionLevel): boolean {
@@ -95,8 +97,9 @@ function normalizeOptions(
 
 class AdminUiController {
   private commands: AdminCommandDef[] = [];
-  private userPermission: PermissionLevel = "admin";
-  private visible = true;
+  private userPermission: PermissionLevel = "user";
+  private visible = false;
+
   private logs: AdminLogEntry[] = [];
   private executeHandler?: (payload: CommandExecutionPayload) => void | Promise<string | void>;
 
@@ -288,7 +291,20 @@ export function AdminGui(props: AdminGuiProps) {
   }, []);
 
   const snap = AdminController.getSnapshot();
-  const visible = snap.visible;
+  const hasAccess =
+    PERMISSION_RANK[snap.userPermission.lower()] !== undefined &&
+    PERMISSION_RANK[snap.userPermission.lower()] >= PERMISSION_RANK.moderator;
+  const visible = snap.visible && hasAccess && snap.commands.size() > 0;
+
+  useEffect(() => {
+    props.onVisibilityChange?.(visible);
+  }, [visible]);
+
+  // ... (keep hooks above this return so hook order never changes)
+
+  if (!visible) {
+    return undefined;
+  }
 
   useEffect(() => {
     props.onVisibilityChange?.(visible);
@@ -340,10 +356,11 @@ export function AdminGui(props: AdminGuiProps) {
 
   const toggleMultiChoice = (key: string, choice: string) => {
     setFormValues((prev) => {
-      const current = (prev[key] as string[] | undefined) ?? [];
+      const raw = prev[key];
+      const current = typeIs(raw, "table") ? (raw as string[]) : [];
       const exists = current.includes(choice);
-      const nextChoices = exists ? current.filter((c) => c !== choice) : [...current, choice];
-      return { ...prev, [key]: next };
+      const updated = exists ? current.filter((c) => c !== choice) : [...current, choice];
+      return { ...prev, [key]: updated };
     });
   };
 
@@ -635,8 +652,9 @@ export function AdminGui(props: AdminGuiProps) {
                               {choices.map((choice) => {
                                 const selected =
                                   spec.type === "players"
-                                    ? ((val as string[]) ?? []).includes(choice)
+                                    ? typeIs(val, "table") && (val as string[]).includes(choice)
                                     : val === choice;
+
                                 return (
                                   <textbutton
                                     key={choice}
