@@ -5,6 +5,7 @@ import EmoteWheel from "./components/emote-wheel";
 import { VersionGui } from "./components/gui-version";
 import { SprintMeter } from "./components/stamina-meter";
 import { AdminController, AdminGui } from "./admin/admin-gui";
+import EffectsGui from "shared/poisonEffects";
 
 function App() {
   const [adminState, setAdminState] = useState(() => AdminController.getSnapshot());
@@ -32,6 +33,7 @@ function App() {
       <VersionGui />
       <SprintMeter />
       {showAdmin && <AdminGui title="Admin Console" />}
+      <EffectsGui />
     </>
   );
 
