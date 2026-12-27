@@ -1,75 +1,73 @@
-const assets = () => ReplicatedStorage.WaitForChild("CombatAssets") as CombatAssets;
 import { Service, OnInit } from "server/combat/framework";
 import { AddBlockedMiddleware } from "server/combat/components/Shield";
 import { AddHitMiddleware, AddSwingMiddleware } from "server/combat/components/Weapon";
 import Config from "shared/combat/config";
-import { ReplicatedStorage } from "@rbxts/services";
+import { Debris, ReplicatedStorage } from "@rbxts/services";
 import {
 	AddRangedDrawMiddleware,
 	AddRangedHitMiddleware,
 	AddRangedReleasedMiddleware,
 } from "server/combat/modules/RangedUtil";
 
-/**
- * Attaches to the hit, blocked, and swing middlewares and plays a sound on these events.
- */
+const assets = () => ReplicatedStorage.WaitForChild("CombatAssets") as CombatAssets;
+
+/** Attaches sound playback to combat middleware without assuming a fixed Tool hierarchy. */
 @Service({})
 export class Sounds implements OnInit {
 	onInit() {
-		if (Config.Elements.Sounds) {
-			AddHitMiddleware((stop, weapon, hit) => {
-				if (hit.IsA("Player")) {
-					this.PlaySound(weapon.instance.DmgPart, "Hit");
-				}
-			});
+		if (!Config.Elements.Sounds) return;
 
-			AddRangedHitMiddleware((stop, weapon, hit, instance, specificLimb) => {
-				if (hit.IsA("Player")) {
-					if (specificLimb !== undefined) {
-						this.PlaySound(specificLimb, "Hit");
-					}
-				} else if (hit.IsA("BasePart") && hit.Name === "Blocker") {
-					this.PlaySound(hit, "Blocked");
-				}
-			});
+		AddHitMiddleware((stop, weapon, hit) => {
+			if (hit.IsA("Player")) this.PlaySound(weapon.getDamagePart(), "Hit");
+		});
 
-			AddRangedDrawMiddleware((stop, rangedTool) => {
-				if (rangedTool.className === "Spear") {
-					return;
-				} else {
-					this.PlaySound(rangedTool.MainPart, "BowDraw");
-				}
-			});
+		AddRangedHitMiddleware((stop, weapon, hit, instance, specificLimb) => {
+			if (hit.IsA("Player")) {
+				if (specificLimb) this.PlaySound(specificLimb, "Hit");
+			} else if (hit.IsA("BasePart") && hit.Name === "Blocker") {
+				this.PlaySound(hit, "Blocked");
+			}
+		});
 
-			AddRangedReleasedMiddleware((stop, rangedTool) => {
-				if (rangedTool.className === "Spear") {
-					this.PlaySound(rangedTool.MainPart, "Swing");
-				} else {
-					this.PlaySound(rangedTool.MainPart, "BowFire");
-				}
-			});
+		AddRangedDrawMiddleware((stop, rangedTool) => {
+			if (rangedTool.className !== "Spear") this.PlaySound(rangedTool.MainPart, "BowDraw");
+		});
 
-			AddBlockedMiddleware((stop, weapon, shield) => {
-				this.PlaySound(weapon.instance.DmgPart, "Blocked");
-			});
+		AddRangedReleasedMiddleware((stop, rangedTool) => {
+			this.PlaySound(rangedTool.MainPart, rangedTool.className === "Spear" ? "Swing" : "BowFire");
+		});
 
-			AddSwingMiddleware((stop, weapon) => {
-				this.PlaySound(weapon.instance.DmgPart, "Swing");
-			});
-		}
+		AddBlockedMiddleware((stop, weapon, shield) => {
+			this.PlaySound(weapon.getDamagePart(), "Blocked");
+		});
+
+		AddSwingMiddleware((stop, weapon) => {
+			this.PlaySound(weapon.getDamagePart(), "Swing");
+		});
 	}
 
-	PlaySound(part: BasePart, soundType: string) {
-		const SoundFolder = assets().Sounds.FindFirstChild(soundType) as Folder;
-		const Sounds = SoundFolder.GetChildren();
-		const Sound = Sounds[math.random(0, Sounds.size() - 1)].Clone();
-		if (!Sound.IsA("Sound")) {
-			error();
+	PlaySound(part: BasePart | undefined, soundType: string) {
+		if (!part || !part.IsDescendantOf(game)) return;
+
+		const soundFolder = assets().FindFirstChild("Sounds");
+		const folder = soundFolder?.FindFirstChild(soundType);
+		if (!folder?.IsA("Folder")) {
+			warn(`[Combat] Missing sound folder: CombatAssets.Sounds.${soundType}`);
+			return;
 		}
-		Sound.Parent = part;
-		Sound.Play();
-		Promise.delay(Sound.TimeLength).then(() => {
-			Sound.Destroy();
-		});
+
+		const sounds: Sound[] = [];
+		for (const child of folder.GetChildren()) {
+			if (child.IsA("Sound")) sounds.push(child);
+		}
+		if (sounds.size() === 0) {
+			warn(`[Combat] No Sound instances found in CombatAssets.Sounds.${soundType}`);
+			return;
+		}
+
+		const sound = sounds[math.random(0, sounds.size() - 1)].Clone();
+		sound.Parent = part;
+		sound.Play();
+		Debris.AddItem(sound, math.max(sound.TimeLength + 0.5, 2));
 	}
 }

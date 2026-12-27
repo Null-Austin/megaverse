@@ -24,35 +24,31 @@ export class Stun implements OnInit {
 					const Character = hit.Character as Model;
 
 					for (const child of Character.GetChildren()) {
-						if (child.IsA("Model") && child.FindFirstChild("DmgPart")) {
-							const weapon = Weapon.Weapons.get(child as never);
-							if (!weapon) {
-								continue;
+						// Roblox Tools are Tool instances, not Models. Use the component registry
+						// instead of relying on an incorrect class/name check.
+						const weapon = Weapon.Weapons.get(child);
+						if (!weapon) continue;
+
+						if (weapon.state === "Disabled") {
+							continue;
+						} else if (weapon.state === "Stunned") {
+							return; // already stunned
+						} else if (IsAttacking(weapon) || weapon.state === "Enabled") {
+							weapon.ShouldEnableArrows = false;
+
+							if (weapon.state === "Enabled") {
+								Events.ToggleDirectionalArrows.fire(hit, false);
+							} else if (IsAttacking(weapon)) {
+								CancelAttack(weapon);
 							}
 
-							if (weapon) {
-								if (weapon.state === "Disabled") {
-									continue;
-								} else if (weapon.state === "Stunned") {
-									return; // already stunned
-								} else if (IsAttacking(weapon) || weapon.state === "Enabled") {
-									weapon.ShouldEnableArrows = false;
-
-									if (weapon.state === "Enabled") {
-										Events.ToggleDirectionalArrows.fire(hit, false);
-									} else if (IsAttacking(weapon)) {
-										CancelAttack(weapon);
-									}
-
-									weapon.setState("Stunned");
-									Promise.delay(RegularStunTime - 0.05).then(() => {
-										Events.ToggleDirectionalArrows.fire(hit, true);
-										Promise.delay(0.05).then(() => {
-											weapon.setState("Enabled");
-										});
-									});
-								}
-							}
+							weapon.setState("Stunned");
+							Promise.delay(RegularStunTime - 0.05).then(() => {
+								Events.ToggleDirectionalArrows.fire(hit, true);
+								Promise.delay(0.05).then(() => {
+									weapon.setState("Enabled");
+								});
+							});
 						}
 					}
 

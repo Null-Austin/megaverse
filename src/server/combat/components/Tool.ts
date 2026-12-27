@@ -33,7 +33,7 @@ export type InputInfo = {
 	};
 };
 
-export interface ToolInstance extends Model {}
+export type ToolInstance = Instance;
 
 export interface ToolAttributes {
 	BUTTON_TOGGLE: string;

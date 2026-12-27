@@ -15,7 +15,7 @@ export class Particles implements OnInit {
 		if (Config.Elements.Gore) {
 			AddHitMiddleware((stop, weapon, hit, db) => {
 				if (hit.IsA("Player")) {
-					this.EmitGore(weapon.instance.DmgPart);
+					this.EmitGore(weapon.getDamagePart());
 				}
 			});
 
@@ -29,7 +29,7 @@ export class Particles implements OnInit {
 		}
 		if (Config.Elements.Sparks) {
 			AddBlockedMiddleware((stop, weapon, shield) => {
-				this.EmitSparks(weapon.instance.DmgPart);
+				this.EmitSparks(weapon.getDamagePart());
 			});
 
 			AddRangedHitMiddleware((stop, weapon, hit, instance) => {
@@ -40,7 +40,8 @@ export class Particles implements OnInit {
 		}
 	}
 
-	EmitGore(part: BasePart) {
+	EmitGore(part: BasePart | undefined) {
+		if (!part || !part.IsDescendantOf(game)) return;
 		let Blood1 = part.FindFirstChild("Blood1");
 		let Blood2 = part.FindFirstChild("Blood2");
 		let Blood3 = part.FindFirstChild("Blood3");
@@ -64,7 +65,8 @@ export class Particles implements OnInit {
 		Blood3.Emit(math.random(5, 30));
 	}
 
-	EmitSparks(part: BasePart) {
+	EmitSparks(part: BasePart | undefined) {
+		if (!part || !part.IsDescendantOf(game)) return;
 		let SparkEmitter = part.FindFirstChild("SparkEmitter");
 		if (!SparkEmitter) {
 			SparkEmitter = assets().Particles.SparkEmitter.Clone();

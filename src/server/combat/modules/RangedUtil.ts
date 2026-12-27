@@ -6,7 +6,7 @@ import { Bow } from "server/combat/components/Bow";
 import { Spear } from "server/combat/components/Spear";
 import { GenerateMiddleware, RunMiddleware } from "./Middleware";
 import { Janitor } from "@rbxts/janitor";
-import { Events } from "server/combat/events";
+import { getLatestMouseRay } from "server/combat/events";
 import { PartCache } from "@rbxts/partcache/out/class";
 import { playAnim } from "./AnimPlayer";
 import Config from "shared/combat/config";
@@ -33,7 +33,7 @@ export interface Ranged {
 	AnimationShootPosition: number;
 	MaxDamage: number;
 	Gravity: Vector3;
-	instance: Model;
+	instance: Instance;
 	WalkEffect: boolean;
 	
 	Damage: number;
@@ -45,6 +45,8 @@ export interface Ranged {
 }
 
 export function GetMousePos(Tool: Ranged): Vector3 {
+	const [player] = Tool.GetCharPlayer();
+	Tool.Ray = getLatestMouseRay(player) ?? Tool.Ray;
 	const [ori, dir] = [Tool.Ray.Origin, Tool.Ray.Direction.mul(Tool.MAX_DIST)];
 	const result = game.Workspace.Raycast(ori, dir, Tool.CastParams);
 	return (result && result.Position) || ori.add(dir);
@@ -226,14 +228,10 @@ export function ReleaseShot(Tool: Ranged, End: Callback) {
 
 export function ManageRay(Tool: Ranged) {
 	const [Player, Char] = Tool.GetCharPlayer();
-
-	Tool.janitor.Add(
-		Events.MouseRay.connect((player, ray) => {
-			if (player === Tool.Player) {
-				Tool.Ray = ray;
-			}
-		}),
+	const head = Char.FindFirstChild("Head");
+	Tool.Ray = getLatestMouseRay(Player) ?? new Ray(
+		head?.IsA("BasePart") ? head.Position : Tool.MainPart.Position,
+		head?.IsA("BasePart") ? head.CFrame.LookVector : Tool.MainPart.CFrame.LookVector,
 	);
-
 	Tool.CastParams.FilterDescendantsInstances = [Char, Tool.instance];
 }

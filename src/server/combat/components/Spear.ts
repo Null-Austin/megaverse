@@ -25,14 +25,7 @@ FastCast.VisualizeCasts = false;
 
 import { WeaponInstance } from "./Weapon";
 
-interface SpearInstance extends WeaponInstance {
-	DmgPart: BasePart & {
-		End: Attachment;
-		Start: Attachment;
-		RangedEnd: Attachment;
-		RangedStart: Attachment;
-	};
-}
+type SpearInstance = WeaponInstance;
 
 @Component({
 	tag: "Spear",
@@ -129,9 +122,18 @@ export class Spear extends Weapon<SpearInstance> implements Ranged {
 		});
 
 		this.Prompt.RequiresLineOfSight = false;
+		const damagePart = this.getDamagePart();
+		if (!damagePart) {
+			error(`[Combat] ${this.instance.GetFullName()} is missing a BasePart named DmgPart.`);
+		}
+		const rangedStart = damagePart.FindFirstChild("RangedStart");
+		const rangedEnd = damagePart.FindFirstChild("RangedEnd");
+		if (!rangedStart?.IsA("Attachment") || !rangedEnd?.IsA("Attachment")) {
+			error(`[Combat] ${damagePart.GetFullName()} must contain Attachment children named RangedStart and RangedEnd.`);
+		}
 		const RangedTrail = new Instance("Trail");
-		RangedTrail.Attachment0 = this.instance.DmgPart.RangedStart;
-		RangedTrail.Attachment1 = this.instance.DmgPart.RangedEnd;
+		RangedTrail.Attachment0 = rangedStart;
+		RangedTrail.Attachment1 = rangedEnd;
 		RangedTrail.Enabled = false;
 		RangedTrail.Transparency = new NumberSequence([
 			new NumberSequenceKeypoint(0, 0.6),
@@ -141,7 +143,7 @@ export class Spear extends Weapon<SpearInstance> implements Ranged {
 			new NumberSequenceKeypoint(1, 0.95),
 		]);
 		RangedTrail.Lifetime = 3;
-		RangedTrail.Parent = this.instance.DmgPart;
+		RangedTrail.Parent = damagePart;
 
 		this.RangedTrail = RangedTrail;
 	}

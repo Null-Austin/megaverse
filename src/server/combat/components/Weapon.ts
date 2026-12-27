@@ -23,6 +23,12 @@ const [DrawMiddleware, AddDrawMiddleware] = GenerateMiddleware<[Weapon]>();
 
 export { AddHitMiddleware, AddDamageMiddleware, AddSwingMiddleware, AddDrawMiddleware };
 
+/** Finds the weapon hitbox even when a Tool stores it below a nested Model. */
+export function findDamagePart(instance: Instance): BasePart | undefined {
+	const candidate = instance.FindFirstChild("DmgPart", true);
+	return candidate?.IsA("BasePart") ? candidate : undefined;
+}
+
 const ReleasePosition = 3;
 const secToMax = 2;
 
@@ -45,13 +51,7 @@ const Limbs = [
 	"HumanoidRootPart",
 ];
 
-export interface WeaponInstance extends ToolInstance {
-	DmgPart: BasePart & {
-		End: Attachment;
-		Start: Attachment;
-	};
-	Blocker: BasePart;
-}
+export type WeaponInstance = ToolInstance;
 
 @Component()
 export abstract class Weapon<T extends WeaponInstance = WeaponInstance> extends Essential<ToolAttributes, T> {
@@ -88,6 +88,10 @@ export abstract class Weapon<T extends WeaponInstance = WeaponInstance> extends 
 		new NumberSequenceKeypoint(1, 1),
 	]);
 	readonly Speed = 1.4;
+
+	getDamagePart(): BasePart | undefined {
+		return findDamagePart(this.instance);
+	}
 
 	BaseDamage = damageOf(this.instance, 0);
 	MaxDamage = damageOf(this.instance, 1);
@@ -239,8 +243,17 @@ export abstract class Weapon<T extends WeaponInstance = WeaponInstance> extends 
 		this.Actions.Block = new Action((End, janitor) => this.Block(End, janitor));
 		this.Actions.EndBlock = new Action((End, janitor) => this.EndBlock(End, janitor));
 
-		let Start = this.instance.DmgPart.Start;
-		let End = this.instance.DmgPart.End;
+		const damagePart = this.getDamagePart();
+		if (!damagePart) {
+			error(`[Combat] ${this.instance.GetFullName()} is missing a BasePart named DmgPart (directly or nested).`);
+		}
+		const startAttachment = damagePart.FindFirstChild("Start");
+		const endAttachment = damagePart.FindFirstChild("End");
+		if (!startAttachment?.IsA("Attachment") || !endAttachment?.IsA("Attachment")) {
+			error(`[Combat] ${damagePart.GetFullName()} must contain Attachment children named Start and End.`);
+		}
+		let Start = startAttachment;
+		let End = endAttachment;
 
 		Start.Name = AttachmentName;
 		End.Name = AttachmentName;
@@ -253,19 +266,19 @@ export abstract class Weapon<T extends WeaponInstance = WeaponInstance> extends 
 		for (let i: number = Start.Position.Y + inc; i < End.Position.Y; i += inc) {
 			const Attachment = new Instance("Attachment");
 			Attachment.Position = new Vector3(0, i, 0);
-			Attachment.Parent = this.instance.DmgPart;
+			Attachment.Parent = damagePart;
 			Attachment.Name = AttachmentName;
 		}
 
 		const Trail = new Instance("Trail");
 		this.Trail = Trail;
-		Trail.Parent = this.instance.DmgPart;
+		Trail.Parent = damagePart;
 		Trail.Attachment0 = Start;
 		Trail.Attachment1 = End;
 		Trail.Transparency = this.TrailTransparency;
 		Trail.Lifetime = this.TrailLifetime;
 
-		this.Hitbox = new ClientCast(this.instance.DmgPart, new RaycastParams());
+		this.Hitbox = new ClientCast(damagePart, new RaycastParams());
 		Trail.Enabled = false;
 
 		this.Hitbox.Collided.Connect((collision) => {
@@ -277,7 +290,7 @@ export abstract class Weapon<T extends WeaponInstance = WeaponInstance> extends 
 			if (!hit.IsA("BasePart")) {
 				error("Expected basepart.");
 			}
-			const Amount = hit.Position.sub(this.instance.DmgPart.Position).Magnitude;
+			const Amount = hit.Position.sub(damagePart.Position).Magnitude;
 
 			if (Amount > 15) {
 				if (Players.GetPlayerFromCharacter(hit.Parent)) {
