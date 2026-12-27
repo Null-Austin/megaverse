@@ -5,7 +5,7 @@ export type RoleName = "user" | "moderator" | "admin" | "buddy" | "developer";
 export type LogLevel = "info" | "success" | "warn" | "error";
 
 export interface CommandOptionSpec {
-  type: "players" | "player" | "boolean" | "number" | "string" | "enum";
+  type: "players" | "player" | "boolean" | "number" | "string" | "enum" | "tools";
   label: string;
   choices?: string[];
   required?: boolean;

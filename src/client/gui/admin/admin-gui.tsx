@@ -1,8 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from "@rbxts/react";
+import React, { useEffect, useMemo, useState } from "@rbxts/react";
+import { UserInputService } from "@rbxts/services";
 
 export type PermissionLevel = "moderator" | "admin" | "superadmin" | string;
 
-export type CommandOptionType = "players" | "player" | "string" | "number" | "boolean" | "enum";
+export type CommandOptionType =
+  | "players"
+  | "player"
+  | "tools"
+  | "string"
+  | "number"
+  | "boolean"
+  | "enum";
 
 export interface CommandOptionSpec {
   type: CommandOptionType;
@@ -23,7 +31,7 @@ export interface AdminCommandDef {
   description: string;
   category?: string;
   danger?: boolean;
-  /** Supports shorthand `{ who: ["Alice", "Bob"] }` or rich specs `{ who: { type: "players", required: true } } */
+  /** Supports shorthand `{ who: ["Alice", "Bob"] }` or rich specs `{ who: { type: "players", required: true } }` */
   options?: Record<string, string[] | CommandOptionSpec>;
 }
 
@@ -83,9 +91,10 @@ function normalizeOptions(
       entries.push({
         key,
         spec: {
-          type: key.lower().find("who")[0] !== undefined || key.lower().find("player")[0] !== undefined
-            ? "players"
-            : "enum",
+          type:
+            key.lower().find("who")[0] !== undefined || key.lower().find("player")[0] !== undefined
+              ? "players"
+              : "enum",
           label: key,
           choices,
           required: true,
@@ -96,13 +105,42 @@ function normalizeOptions(
   return entries;
 }
 
+function buildDefaults(cmd: AdminCommandDef): Record<string, unknown> {
+  const defaults: Record<string, unknown> = {};
+  for (const { key, spec } of normalizeOptions(cmd.options)) {
+    if (spec.defaultValue !== undefined) {
+      defaults[key] = spec.defaultValue;
+    } else if (spec.type === "boolean") {
+      defaults[key] = false;
+    } else if (spec.type === "players" || spec.type === "tools") {
+      defaults[key] = [];
+    } else if (spec.type === "enum" && spec.choices && spec.choices.size() > 0) {
+      defaults[key] = spec.choices[0];
+    } else {
+      defaults[key] = "";
+    }
+  }
+  return defaults;
+}
+
+interface DragSession {
+  mode: "drag" | "resize";
+  startInputPos: Vector2;
+  startFramePos: Vector2;
+  startFrameSize: Vector2;
+}
+
 class AdminUiController {
   private commands: AdminCommandDef[] = [];
   private userPermission: PermissionLevel = "user";
   private visible = false;
+  private initialized = false;
+
   private selectedCommandId: string | undefined = undefined;
   private searchQuery = "";
   private draftArgsByCommand = new Map<string, Record<string, unknown>>();
+  private windowPosition = UDim2.fromScale(0.5, 0.5);
+  private windowSize = UDim2.fromOffset(860, 560);
 
   private logs: AdminLogEntry[] = [];
   private executeHandler?: (payload: CommandExecutionPayload) => void | Promise<string | void>;
@@ -110,6 +148,12 @@ class AdminUiController {
   private stateListeners = new Set<Listener<void>>();
   private execListeners = new Set<Listener<CommandExecutionPayload>>();
   private logSeq = 0;
+
+  public consumeInitFlag(): boolean {
+    if (this.initialized) return false;
+    this.initialized = true;
+    return true;
+  }
 
   public subscribeState(listener: Listener<void>): () => void {
     this.stateListeners.add(listener);
@@ -140,6 +184,15 @@ class AdminUiController {
     };
   }
 
+  public getWindowGeometry() {
+    return { position: this.windowPosition, size: this.windowSize };
+  }
+
+  public setWindowGeometry(position: UDim2, size: UDim2) {
+    this.windowPosition = position;
+    this.windowSize = size;
+  }
+
   public setSelectedCommand(commandId: string | undefined) {
     this.selectedCommandId = commandId;
     this.emitState();
@@ -159,15 +212,6 @@ class AdminUiController {
     this.emitState();
   }
 
-  public clearDraftArgs(commandId?: string) {
-    if (commandId) {
-      this.draftArgsByCommand.delete(commandId);
-    } else {
-      this.draftArgsByCommand.clear();
-    }
-    this.emitState();
-  }
-
   public setVisible(open: boolean) {
     this.visible = open;
     this.emitState();
@@ -182,7 +226,6 @@ class AdminUiController {
     this.emitState();
   }
 
-  /** Replace or merge commands from JSON/config (e.g. from a RemoteEvent or DataStore). */
   public setCommands(defs: AdminCommandDef[], mode: "replace" | "merge" = "replace") {
     if (mode === "replace") {
       this.commands = [...defs];
@@ -196,15 +239,17 @@ class AdminUiController {
     this.emitState();
   }
 
-  /** Update a single option's choices (e.g., live player list) without wiping other commands. */
+  /** Update a single option's choices (e.g., live player list or tools) without wiping other commands. */
   public setCommandOptionChoices(commandId: string, optionKey: string, choices: string[]) {
     this.commands = this.commands.map((cmd) => {
       if (cmd.id !== commandId || !cmd.options) return cmd;
+
       const current = cmd.options[optionKey];
       const nextOpt: CommandOptionSpec =
         current && typeIs(current, "table") && "type" in current
           ? { ...(current as CommandOptionSpec), choices }
           : { type: "players", label: optionKey, choices, required: true };
+
       return {
         ...cmd,
         options: {
@@ -218,12 +263,11 @@ class AdminUiController {
 
   public log(message: string, level: AdminLogEntry["level"] = "info") {
     this.logSeq += 1;
-    const now = os.date("%H:%M:%S");
     const entry: AdminLogEntry = {
       id: `log_${this.logSeq}`,
       level,
       message,
-      timestamp: tostring(now),
+      timestamp: tostring(os.date("%H:%M:%S")),
     };
     this.logs = [entry, ...this.logs];
     if (this.logs.size() > 50) {
@@ -269,8 +313,88 @@ class AdminUiController {
   }
 }
 
-/** Singleton controller so other scripts can push commands, update player lists, or listen to executions. */
 export const AdminController = new AdminUiController();
+
+let activeDrag: DragSession | undefined;
+let boundWindowFrame: Frame | undefined;
+let windowListenersConnected = false;
+
+function ensureWindowDragListeners() {
+  if (windowListenersConnected) return;
+  windowListenersConnected = true;
+
+  UserInputService.InputChanged.Connect((input) => {
+    const target = boundWindowFrame;
+    if (!activeDrag || !target || !target.Parent) return;
+    if (
+      input.UserInputType !== Enum.UserInputType.MouseMovement &&
+      input.UserInputType !== Enum.UserInputType.Touch
+    ) {
+      return;
+    }
+
+    const delta = new Vector2(
+      input.Position.X - activeDrag.startInputPos.X,
+      input.Position.Y - activeDrag.startInputPos.Y,
+    );
+
+    if (activeDrag.mode === "drag") {
+      target.Position = UDim2.fromOffset(
+        activeDrag.startFramePos.X + delta.X,
+        activeDrag.startFramePos.Y + delta.Y,
+      );
+    } else {
+      const parent = target.Parent as GuiObject;
+      const maxW = math.max(520, parent.AbsoluteSize.X - 24);
+      const maxH = math.max(360, parent.AbsoluteSize.Y - 24);
+      target.Size = UDim2.fromOffset(
+        math.clamp(activeDrag.startFrameSize.X + delta.X, 520, maxW),
+        math.clamp(activeDrag.startFrameSize.Y + delta.Y, 360, maxH),
+      );
+    }
+  });
+
+  UserInputService.InputEnded.Connect((input) => {
+    const target = boundWindowFrame;
+    if (!activeDrag || !target) return;
+    if (
+      input.UserInputType === Enum.UserInputType.MouseButton1 ||
+      input.UserInputType === Enum.UserInputType.Touch
+    ) {
+      activeDrag = undefined;
+      AdminController.setWindowGeometry(target.Position, target.Size);
+    }
+  });
+}
+
+function beginWindowAction(mode: "drag" | "resize", input: InputObject) {
+  const target = boundWindowFrame;
+  if (!target || !target.Parent) return;
+  if (
+    input.UserInputType !== Enum.UserInputType.MouseButton1 &&
+    input.UserInputType !== Enum.UserInputType.Touch
+  ) {
+    return;
+  }
+
+  ensureWindowDragListeners();
+
+  const parent = target.Parent as GuiObject;
+  const startFramePos =
+    mode === "drag"
+      ? new Vector2(
+        target.AbsolutePosition.X - parent.AbsolutePosition.X + target.AnchorPoint.X * target.AbsoluteSize.X,
+        target.AbsolutePosition.Y - parent.AbsolutePosition.Y + target.AnchorPoint.Y * target.AbsoluteSize.Y,
+      )
+      : target.AbsolutePosition;
+
+  activeDrag = {
+    mode,
+    startInputPos: new Vector2(input.Position.X, input.Position.Y),
+    startFramePos,
+    startFrameSize: target.AbsoluteSize,
+  };
+}
 
 const THEME = {
   bg: Color3.fromRGB(15, 18, 24),
@@ -294,27 +418,14 @@ function logColor(level: AdminLogEntry["level"]): Color3 {
 }
 
 export function AdminGui(props: AdminGuiProps) {
-  const [search, setSearch] = useState("");
-  const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
-  const [formValues, setFormValues] = useState<Record<string, unknown>>({});
   const [tick, setTick] = useState(0);
   const [busy, setBusy] = useState(false);
-  const initializedRef = useRef(false);
 
-  // Apply initial props once on first mount only
   useEffect(() => {
-    if (initializedRef.current) return;
-    initializedRef.current = true;
-
-    if (props.commands) {
-      AdminController.setCommands(props.commands, "replace");
-    }
-    if (props.userPermission) {
-      AdminController.setPermission(props.userPermission);
-    }
-    if (props.initialOpen !== undefined) {
-      AdminController.setVisible(props.initialOpen);
-    }
+    if (!AdminController.consumeInitFlag()) return;
+    if (props.commands) AdminController.setCommands(props.commands, "replace");
+    if (props.userPermission) AdminController.setPermission(props.userPermission);
+    if (props.initialOpen !== undefined) AdminController.setVisible(props.initialOpen);
     AdminController.setExecuteHandler(props.onExecute);
   }, []);
 
@@ -323,9 +434,7 @@ export function AdminGui(props: AdminGuiProps) {
   }, [props.onExecute]);
 
   useEffect(() => {
-    return AdminController.subscribeState(() => {
-      setTick((t) => t + 1);
-    });
+    return AdminController.subscribeState(() => setTick((t) => t + 1));
   }, []);
 
   const snap = AdminController.getSnapshot();
@@ -338,18 +447,8 @@ export function AdminGui(props: AdminGuiProps) {
     props.onVisibilityChange?.(visible);
   }, [visible]);
 
-  // ... (keep hooks above this return so hook order never changes)
-
-  if (!visible) {
-    return undefined;
-  }
-
-  useEffect(() => {
-    props.onVisibilityChange?.(visible);
-  }, [visible]);
-
   const filteredCommands = useMemo(() => {
-    const q = search.lower().gsub("^%s+", "")[0].gsub("%s+$", "")[0];
+    const q = snap.searchQuery.lower().gsub("^%s+", "")[0].gsub("%s+$", "")[0];
     return snap.commands.filter((cmd) => {
       if (q === "") return true;
       return (
@@ -358,42 +457,30 @@ export function AdminGui(props: AdminGuiProps) {
         cmd.description.lower().find(q)[0] !== undefined
       );
     });
-  }, [snap.commands, search, tick]);
+  }, [snap.commands, snap.searchQuery, tick]);
 
   const selectedCommand = useMemo(() => {
     if (filteredCommands.size() === 0) return undefined;
-    return filteredCommands.find((c) => c.id === selectedId) ?? filteredCommands[0];
-  }, [filteredCommands, selectedId]);
+    return filteredCommands.find((c) => c.id === snap.selectedCommandId) ?? filteredCommands[0];
+  }, [filteredCommands, snap.selectedCommandId]);
 
-  // Reset form defaults when switching commands
-  useEffect(() => {
-    if (!selectedCommand) {
-      setFormValues({});
-      return;
-    }
-    const defaults: Record<string, unknown> = {};
-    for (const { key, spec } of normalizeOptions(selectedCommand.options)) {
-      if (spec.defaultValue !== undefined) {
-        defaults[key] = spec.defaultValue;
-      } else if (spec.type === "boolean") {
-        defaults[key] = false;
-      } else if (spec.type === "players") {
-        defaults[key] = [];
-      } else if (spec.type === "enum" && spec.choices && spec.choices.size() > 0) {
-        defaults[key] = spec.choices[0];
-      } else {
-        defaults[key] = "";
-      }
-    }
-    setFormValues(defaults);
-  }, [selectedCommand?.id]);
+  if (!visible) {
+    return undefined;
+  }
 
-  const canRunSelected = selectedCommand
-    ? hasPermission(snap.userPermission, selectedCommand.permission)
-    : false;
+  const geometry = AdminController.getWindowGeometry();
+  const formValues = selectedCommand
+    ? AdminController.getDraftArgs(selectedCommand.id) ?? buildDefaults(selectedCommand)
+    : {};
+
+  const updateDraft = (updater: (prev: Record<string, unknown>) => Record<string, unknown>) => {
+    if (!selectedCommand) return;
+    const current = AdminController.getDraftArgs(selectedCommand.id) ?? buildDefaults(selectedCommand);
+    AdminController.setDraftArgs(selectedCommand.id, updater(current));
+  };
 
   const toggleMultiChoice = (key: string, choice: string) => {
-    setFormValues((prev) => {
+    updateDraft((prev) => {
       const raw = prev[key];
       const current = typeIs(raw, "table") ? (raw as string[]) : [];
       const exists = current.includes(choice);
@@ -401,6 +488,27 @@ export function AdminGui(props: AdminGuiProps) {
       return { ...prev, [key]: updated };
     });
   };
+
+  const toggleToolChoice = (key: string, choice: string, allChoices: string[]) => {
+    const realTools = allChoices.filter((c) => c.lower() !== "all");
+    updateDraft((prev) => {
+      const raw = prev[key];
+      const current = typeIs(raw, "table")
+        ? (raw as string[]).filter((c) => c.lower() !== "all")
+        : [];
+      if (choice.lower() === "all") {
+        const allSelected = realTools.size() > 0 && realTools.every((name) => current.includes(name));
+        return { ...prev, [key]: allSelected ? [] : [...realTools] };
+      }
+      const exists = current.includes(choice);
+      const updated = exists ? current.filter((c) => c !== choice) : [...current, choice];
+      return { ...prev, [key]: updated };
+    });
+  };
+
+  const canRunSelected = selectedCommand
+    ? hasPermission(snap.userPermission, selectedCommand.permission)
+    : false;
 
   const handleRun = async () => {
     if (!selectedCommand || !canRunSelected || busy) return;
@@ -415,14 +523,13 @@ export function AdminGui(props: AdminGuiProps) {
   const optionEntries = normalizeOptions(selectedCommand?.options);
 
   return (
-    <screengui
-      ResetOnSpawn={false}
-      ZIndexBehavior={Enum.ZIndexBehavior.Sibling}
-      Enabled={visible}
-    >
+    <screengui ResetOnSpawn={false} ZIndexBehavior={Enum.ZIndexBehavior.Sibling} Enabled={visible}>
       <frame
-        Size={UDim2.fromScale(0.8, 0.82)}
-        Position={UDim2.fromScale(0.5, 0.5)}
+        ref={(rbx) => {
+          boundWindowFrame = rbx;
+        }}
+        Size={geometry.size}
+        Position={geometry.position}
         AnchorPoint={new Vector2(0.5, 0.5)}
         BackgroundColor3={THEME.bg}
         BorderSizePixel={0}
@@ -430,11 +537,13 @@ export function AdminGui(props: AdminGuiProps) {
         <uicorner CornerRadius={new UDim(0, 12)} />
         <uistroke Color={THEME.border} Thickness={1} />
 
-        {/* Top Bar */}
+        {/* Top Bar (Draggable) */}
         <frame
           Size={new UDim2(1, 0, 0, 48)}
           BackgroundColor3={THEME.panel}
           BorderSizePixel={0}
+          Active={true}
+          Event={{ InputBegan: (_rbx, input) => beginWindowAction("drag", input) }}
         >
           <uipadding PaddingLeft={new UDim(0, 16)} PaddingRight={new UDim(0, 16)} />
           <textlabel
@@ -474,15 +583,8 @@ export function AdminGui(props: AdminGuiProps) {
         </frame>
 
         {/* Body */}
-        <frame
-          Position={new UDim2(0, 0, 0, 48)}
-          Size={new UDim2(1, 0, 1, -48)}
-          BackgroundTransparency={1}
-        >
-          <uilistlayout
-            FillDirection={Enum.FillDirection.Horizontal}
-            Padding={new UDim(0, 12)}
-          />
+        <frame Position={new UDim2(0, 0, 0, 48)} Size={new UDim2(1, 0, 1, -48)} BackgroundTransparency={1}>
+          <uilistlayout FillDirection={Enum.FillDirection.Horizontal} Padding={new UDim(0, 12)} />
           <uipadding
             PaddingTop={new UDim(0, 12)}
             PaddingBottom={new UDim(0, 12)}
@@ -491,11 +593,7 @@ export function AdminGui(props: AdminGuiProps) {
           />
 
           {/* Left: Search + Command List */}
-          <frame
-            Size={new UDim2(0.36, -6, 1, 0)}
-            BackgroundColor3={THEME.panel}
-            BorderSizePixel={0}
-          >
+          <frame Size={new UDim2(0.36, -6, 1, 0)} BackgroundColor3={THEME.panel} BorderSizePixel={0}>
             <uicorner CornerRadius={new UDim(0, 10)} />
             <uistroke Color={THEME.border} Thickness={1} />
             <uipadding
@@ -510,14 +608,11 @@ export function AdminGui(props: AdminGuiProps) {
               BackgroundColor3={THEME.card}
               PlaceholderText="Search commands..."
               PlaceholderColor3={THEME.muted}
-              Text={search}
+              Text={snap.searchQuery}
               TextColor3={THEME.text}
               TextSize={14}
-              Change={{
-                Text: (rbx) => setSearch(rbx.Text),
-              }}
-
               ClearTextOnFocus={false}
+              Change={{ Text: (rbx) => AdminController.setSearchQuery(rbx.Text) }}
             >
               <uicorner CornerRadius={new UDim(0, 8)} />
               <uipadding PaddingLeft={new UDim(0, 10)} PaddingRight={new UDim(0, 10)} />
@@ -543,13 +638,10 @@ export function AdminGui(props: AdminGuiProps) {
                     BackgroundColor3={active ? THEME.cardActive : THEME.card}
                     AutoButtonColor={true}
                     Text=""
-                    Event={{ MouseButton1Click: () => setSelectedId(cmd.id) }}
+                    Event={{ MouseButton1Click: () => AdminController.setSelectedCommand(cmd.id) }}
                   >
                     <uicorner CornerRadius={new UDim(0, 8)} />
-                    <uistroke
-                      Color={active ? THEME.accent : THEME.border}
-                      Thickness={active ? 1.5 : 1}
-                    />
+                    <uistroke Color={active ? THEME.accent : THEME.border} Thickness={active ? 1.5 : 1} />
                     <uipadding PaddingLeft={new UDim(0, 10)} PaddingRight={new UDim(0, 10)} />
                     <textlabel
                       Position={new UDim2(0, 0, 0, 8)}
@@ -590,22 +682,11 @@ export function AdminGui(props: AdminGuiProps) {
           </frame>
 
           {/* Right: Command Inspector + Console Log */}
-          <frame
-            LayoutOrder={1}
-            Size={new UDim2(0.64, -6, 1, 0)}
-            BackgroundTransparency={1}
-          >
-            <uilistlayout
-              FillDirection={Enum.FillDirection.Vertical}
-              Padding={new UDim(0, 12)}
-            />
+          <frame LayoutOrder={1} Size={new UDim2(0.64, -6, 1, 0)} BackgroundTransparency={1}>
+            <uilistlayout FillDirection={Enum.FillDirection.Vertical} Padding={new UDim(0, 12)} />
 
             {/* Inspector */}
-            <frame
-              Size={new UDim2(1, 0, 0.65, -6)}
-              BackgroundColor3={THEME.panel}
-              BorderSizePixel={0}
-            >
+            <frame Size={new UDim2(1, 0, 0.65, -6)} BackgroundColor3={THEME.panel} BorderSizePixel={0}>
               <uicorner CornerRadius={new UDim(0, 10)} />
               <uistroke Color={THEME.border} Thickness={1} />
               <uipadding
@@ -650,6 +731,10 @@ export function AdminGui(props: AdminGuiProps) {
                     {optionEntries.map(({ key, spec }) => {
                       const val = formValues[key];
                       const choices = spec.choices ?? [];
+                      const isMultiSelect = spec.type === "players" || spec.type === "tools";
+                      const isToolPicker = spec.type === "tools" || key === "tools";
+                      const realTools = choices.filter((c) => c.lower() !== "all");
+                      const selectedValues = typeIs(val, "table") ? (val as string[]) : [];
 
                       return (
                         <frame
@@ -677,21 +762,19 @@ export function AdminGui(props: AdminGuiProps) {
                             TextXAlignment={Enum.TextXAlignment.Left}
                           />
 
-                          {(spec.type === "players" || spec.type === "enum") && choices.size() > 0 ? (
-                            <frame
-                              Size={new UDim2(1, 0, 0, 0)}
-                              AutomaticSize={Enum.AutomaticSize.Y}
-                              BackgroundTransparency={1}
-                            >
-                              <uigridlayout
-                                CellSize={UDim2.fromOffset(120, 30)}
-                                CellPadding={UDim2.fromOffset(6, 6)}
-                              />
+                          {(spec.type === "players" || spec.type === "tools" || spec.type === "enum") && choices.size() > 0 ? (
+                            <frame Size={new UDim2(1, 0, 0, 0)} AutomaticSize={Enum.AutomaticSize.Y} BackgroundTransparency={1}>
+                              <uigridlayout CellSize={UDim2.fromOffset(120, 30)} CellPadding={UDim2.fromOffset(6, 6)} />
                               {choices.map((choice) => {
-                                const selected =
-                                  spec.type === "players"
-                                    ? typeIs(val, "table") && (val as string[]).includes(choice)
+                                const isAllChip = choice.lower() === "all";
+                                const selected = isToolPicker
+                                  ? isAllChip
+                                    ? realTools.size() > 0 && realTools.every((name) => selectedValues.includes(name))
+                                    : selectedValues.includes(choice)
+                                  : isMultiSelect
+                                    ? selectedValues.includes(choice)
                                     : val === choice;
+
 
                                 return (
                                   <textbutton
@@ -703,10 +786,12 @@ export function AdminGui(props: AdminGuiProps) {
                                     Font={Enum.Font.GothamMedium}
                                     Event={{
                                       MouseButton1Click: () => {
-                                        if (spec.type === "players") {
+                                        if (key === "tools") {
+                                          toggleToolChoice(key, choice, choices);
+                                        } else if (isMultiSelect) {
                                           toggleMultiChoice(key, choice);
                                         } else {
-                                          setFormValues((prev) => ({ ...prev, [key]: choice }));
+                                          updateDraft((prev) => ({ ...prev, [key]: choice }));
                                         }
                                       },
                                     }}
@@ -724,10 +809,7 @@ export function AdminGui(props: AdminGuiProps) {
                               TextColor3={val ? THEME.bg : THEME.text}
                               TextSize={12}
                               Font={Enum.Font.GothamBold}
-                              Event={{
-                                MouseButton1Click: () =>
-                                  setFormValues((prev) => ({ ...prev, [key]: !val })),
-                              }}
+                              Event={{ MouseButton1Click: () => updateDraft((prev) => ({ ...prev, [key]: !val })) }}
                             >
                               <uicorner CornerRadius={new UDim(0, 6)} />
                             </textbutton>
@@ -738,21 +820,17 @@ export function AdminGui(props: AdminGuiProps) {
                               PlaceholderText={spec.placeholder ?? `Enter ${key}...`}
                               PlaceholderColor3={THEME.muted}
                               Text={tostring(val ?? "")}
-                              Change={{
-                                Text: (rbx) => {
-                                  const rawText = rbx.Text;
-                                  const parsed =
-                                    spec.type === "number"
-                                      ? tonumber(rawText) ?? rawText
-                                      : rawText;
-                                  setFormValues((prev) => ({ ...prev, [key]: parsed }));
-                                },
-                              }}
-
                               TextColor3={THEME.text}
                               TextSize={13}
                               Font={Enum.Font.Gotham}
                               ClearTextOnFocus={false}
+                              Change={{
+                                Text: (rbx) => {
+                                  const rawText = rbx.Text;
+                                  const parsed = spec.type === "number" ? tonumber(rawText) ?? rawText : rawText;
+                                  updateDraft((prev) => ({ ...prev, [key]: parsed }));
+                                },
+                              }}
                             >
                               <uicorner CornerRadius={new UDim(0, 6)} />
                               <uipadding PaddingLeft={new UDim(0, 8)} PaddingRight={new UDim(0, 8)} />
@@ -767,20 +845,8 @@ export function AdminGui(props: AdminGuiProps) {
                     Position={new UDim2(1, 0, 1, 0)}
                     AnchorPoint={new Vector2(1, 1)}
                     Size={new UDim2(0, 180, 0, 40)}
-                    BackgroundColor3={
-                      !canRunSelected
-                        ? THEME.card
-                        : selectedCommand.danger
-                          ? THEME.danger
-                          : THEME.accent
-                    }
-                    Text={
-                      !canRunSelected
-                        ? `Requires ${selectedCommand.permission}`
-                        : busy
-                          ? "Executing..."
-                          : `Execute ${selectedCommand.name}`
-                    }
+                    BackgroundColor3={!canRunSelected ? THEME.card : selectedCommand.danger ? THEME.danger : THEME.accent}
+                    Text={!canRunSelected ? `Requires ${selectedCommand.permission}` : busy ? "Executing..." : `Execute ${selectedCommand.name}`}
                     TextColor3={!canRunSelected ? THEME.muted : THEME.bg}
                     TextSize={14}
                     Font={Enum.Font.GothamBold}
@@ -790,42 +856,16 @@ export function AdminGui(props: AdminGuiProps) {
                   </textbutton>
                 </>
               ) : (
-                <textlabel
-                  Size={new UDim2(1, 0, 1, 0)}
-                  BackgroundTransparency={1}
-                  Text="No matching commands."
-                  TextColor3={THEME.muted}
-                  TextSize={15}
-                  Font={Enum.Font.Gotham}
-                />
+                <textlabel Size={new UDim2(1, 0, 1, 0)} BackgroundTransparency={1} Text="No matching commands." TextColor3={THEME.muted} TextSize={15} Font={Enum.Font.Gotham} />
               )}
             </frame>
 
             {/* Output Log */}
-            <frame
-              LayoutOrder={1}
-              Size={new UDim2(1, 0, 0.35, -6)}
-              BackgroundColor3={THEME.panel}
-              BorderSizePixel={0}
-            >
+            <frame LayoutOrder={1} Size={new UDim2(1, 0, 0.35, -6)} BackgroundColor3={THEME.panel} BorderSizePixel={0}>
               <uicorner CornerRadius={new UDim(0, 10)} />
               <uistroke Color={THEME.border} Thickness={1} />
-              <uipadding
-                PaddingTop={new UDim(0, 10)}
-                PaddingBottom={new UDim(0, 10)}
-                PaddingLeft={new UDim(0, 12)}
-                PaddingRight={new UDim(0, 12)}
-              />
-
-              <textlabel
-                Size={new UDim2(0.7, 0, 0, 20)}
-                BackgroundTransparency={1}
-                Text="Activity Log"
-                TextColor3={THEME.text}
-                TextSize={13}
-                Font={Enum.Font.GothamBold}
-                TextXAlignment={Enum.TextXAlignment.Left}
-              />
+              <uipadding PaddingTop={new UDim(0, 10)} PaddingBottom={new UDim(0, 10)} PaddingLeft={new UDim(0, 12)} PaddingRight={new UDim(0, 12)} />
+              <textlabel Size={new UDim2(0.7, 0, 0, 20)} BackgroundTransparency={1} Text="Activity Log" TextColor3={THEME.text} TextSize={13} Font={Enum.Font.GothamBold} TextXAlignment={Enum.TextXAlignment.Left} />
               <textbutton
                 Position={new UDim2(1, 0, 0, 0)}
                 AnchorPoint={new Vector2(1, 0)}
@@ -839,7 +879,6 @@ export function AdminGui(props: AdminGuiProps) {
               >
                 <uicorner CornerRadius={new UDim(0, 5)} />
               </textbutton>
-
               <scrollingframe
                 Position={new UDim2(0, 0, 0, 26)}
                 Size={new UDim2(1, 0, 1, -26)}
@@ -866,6 +905,21 @@ export function AdminGui(props: AdminGuiProps) {
             </frame>
           </frame>
         </frame>
+
+        {/* Bottom-Right Resize Handle */}
+        <textbutton
+          Position={new UDim2(1, -4, 1, -4)}
+          AnchorPoint={new Vector2(1, 1)}
+          Size={new UDim2(0, 18, 0, 18)}
+          BackgroundColor3={THEME.card}
+          Text="↘"
+          TextColor3={THEME.muted}
+          TextSize={12}
+          ZIndex={10}
+          Event={{ InputBegan: (_rbx, input) => beginWindowAction("resize", input) }}
+        >
+          <uicorner CornerRadius={new UDim(0, 4)} />
+        </textbutton>
       </frame>
     </screengui>
   );

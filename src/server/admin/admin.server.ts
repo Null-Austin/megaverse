@@ -7,6 +7,7 @@ import {
   type LogLevel,
   type RoleName,
 } from "./commands";
+import { getAvailableToolNames } from "./commands/give";
 
 const ROLE_RANK: Record<RoleName, number> = {
   user: 0,
@@ -83,14 +84,19 @@ function getPlayerNames(): string[] {
 }
 
 function buildCommandsForRole(role: RoleName): CommandSpec[] {
+  const rawToolNames = getAvailableToolNames();
+  const toolChoices = rawToolNames.size() > 0 ? ["All", ...rawToolNames] : [];
   const rank = getRank(role);
-  const names = getPlayerNames();
+  const playerNames = getPlayerNames();
+  const toolNames = getAvailableToolNames();
 
   return COMMAND_MODULES.filter((mod) => rank >= getRank(mod.spec.permission)).map((mod) => {
     const filteredOptions: Record<string, CommandOptionSpec> = {};
     for (const [key, opt] of pairs(mod.spec.options)) {
       if (opt.type === "players" || opt.type === "player") {
-        filteredOptions[key] = { ...opt, choices: names };
+        filteredOptions[key] = { ...opt, choices: playerNames };
+      } else if (key === "tool" || key === "tools") {
+        filteredOptions[key] = { ...opt, choices: toolChoices };
       } else {
         filteredOptions[key] = { ...opt };
       }
