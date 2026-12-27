@@ -737,6 +737,7 @@ export function AdminGui(props: AdminGuiProps) {
                               BackgroundColor3={THEME.panel}
                               PlaceholderText={spec.placeholder ?? `Enter ${key}...`}
                               PlaceholderColor3={THEME.muted}
+                              Text={tostring(val ?? "")}
                               Change={{
                                 Text: (rbx) => {
                                   const rawText = rbx.Text;
