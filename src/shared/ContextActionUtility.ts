@@ -10,7 +10,7 @@ export type ActionCallback = (
   actionName: string,
   inputState: Enum.UserInputState,
   inputObject: InputObject,
-) => void;
+) => Enum.ContextActionResult | void;
 
 export type InputBinding = Enum.KeyCode | Enum.UserInputType;
 
@@ -34,19 +34,6 @@ const playerGui = player.WaitForChild("PlayerGui") as PlayerGui;
 
 const isMobile = UserInputService.TouchEnabled;
 
-let jumpButton: ImageButton | undefined;
-
-if (isMobile) {
-  const touchGui = playerGui.WaitForChild("TouchGui") as ScreenGui;
-  const touchControlFrame = touchGui.WaitForChild("TouchControlFrame") as Frame;
-  jumpButton = touchControlFrame.WaitForChild("JumpButton") as ImageButton;
-
-  // Fix default jump button hitbox locking
-  const uiCorner = new Instance("UICorner");
-  uiCorner.CornerRadius = new UDim(0.5, 0);
-  uiCorner.Parent = jumpButton;
-}
-
 // 1.1x fill priority slots (1 = highest)
 const BUTTON_POSITIONS: ReadonlyArray<UDim2> = [
   new UDim2(-0.4169, 0, 0.715, 0),
@@ -58,6 +45,37 @@ const BUTTON_POSITIONS: ReadonlyArray<UDim2> = [
 ];
 
 const buttons = new Map<string, ButtonData>();
+
+// An action that returns nothing would sink the input, which blocks movement and jumping
+// when it is bound to those inputs. Pass it on unless the callback says otherwise.
+function passByDefault(functionToBind: ActionCallback): ActionCallback {
+  return (actionName, inputState, inputObject) => {
+    const result = functionToBind(actionName, inputState, inputObject) as Enum.ContextActionResult | undefined;
+    return result ?? Enum.ContextActionResult.Pass;
+  };
+}
+
+// Waits for the jump button in its own thread, so nothing else is held up
+// if TouchGui is late or never appears (e.g. a PC with a touchscreen).
+function attachToJumpButton(actionName: string, button: ImageButton): void {
+  task.spawn(() => {
+    const touchGui = playerGui.WaitForChild("TouchGui");
+    const touchControlFrame = touchGui.WaitForChild("TouchControlFrame");
+    const jumpButton = touchControlFrame.WaitForChild("JumpButton") as ImageButton;
+
+    // The action may have been unbound while we were waiting
+    if (buttons.get(actionName)?.Button !== button) return;
+
+    // Fix default jump button hitbox locking
+    if (!jumpButton.FindFirstChildOfClass("UICorner")) {
+      const uiCorner = new Instance("UICorner");
+      uiCorner.CornerRadius = new UDim(0.5, 0);
+      uiCorner.Parent = jumpButton;
+    }
+
+    button.Parent = jumpButton;
+  });
+}
 
 function getTitleLabel(button: ImageButton): TextLabel | undefined {
   const child = button.FindFirstChild("title");
@@ -173,8 +191,6 @@ function newDefaultButton(actionName: string, slot: number | undefined): ImageBu
 }
 
 function bindButton(actionName: string, functionToBind: ActionCallback): void {
-  if (!jumpButton) return;
-
   let button: ImageButton;
   let slot: number | undefined;
 
@@ -198,8 +214,6 @@ function bindButton(actionName: string, functionToBind: ActionCallback): void {
     button = newDefaultButton(actionName, slot);
   }
 
-  button.Parent = jumpButton;
-
   buttons.set(actionName, {
     Name: actionName,
     Button: button,
@@ -208,6 +222,7 @@ function bindButton(actionName: string, functionToBind: ActionCallback): void {
   });
 
   connectButton(actionName, functionToBind);
+  attachToJumpButton(actionName, button);
 }
 
 function unbindButton(actionName: string): void {
@@ -249,7 +264,7 @@ export namespace ContextActionUtility {
     createTouchButton: boolean,
     ...inputTypes: InputBinding[]
   ): void {
-    ContextActionService.BindAction(actionName, functionToBind, false, ...inputTypes);
+    ContextActionService.BindAction(actionName, passByDefault(functionToBind), false, ...inputTypes);
     if (createTouchButton && isMobile) {
       bindButton(actionName, functionToBind);
     }
@@ -262,7 +277,13 @@ export namespace ContextActionUtility {
     priorityLevel: number,
     ...inputTypes: InputBinding[]
   ): void {
-    ContextActionService.BindActionAtPriority(actionName, functionToBind, false, priorityLevel, ...inputTypes);
+    ContextActionService.BindActionAtPriority(
+      actionName,
+      passByDefault(functionToBind),
+      false,
+      priorityLevel,
+      ...inputTypes,
+    );
     if (createTouchButton && isMobile) {
       bindButton(actionName, functionToBind);
     }
