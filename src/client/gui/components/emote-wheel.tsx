@@ -2,44 +2,19 @@ import React from "@rbxts/react";
 import { createRoot } from "@rbxts/react-roblox";
 import { Players, ContextActionService } from "@rbxts/services";
 
-import { SmallSelector } from "shared/components/small-selector";
+import { emotes } from "shared/animations";
 import { arrangeButtons } from "shared/lib/cgui";
 
 import { playAnimation } from "shared/lib/animations";
+import { SmallSelector } from "./small-selector";
 
 function EmoteWheel() {
-  const selectors = [
-    {
-      text: "Wackyyy",
-      callback: () => {
-        playAnimation("rbxassetid://131026370659346", true);
-      },
+  const selectors = emotes.map((emote) => ({
+    text: emote.text,
+    callback: () => {
+      playAnimation(emote.animationId, true);
     },
-    {
-      text: "Give me the spin",
-      callback: () => {
-        playAnimation("rbxassetid://87181199258565", true);
-      },
-    },
-    {
-      text: "🔥Jump",
-      callback: () => {
-        playAnimation("rbxassetid://108703655499958", true);
-      },
-    },
-    {
-      text: "Mesmerizer",
-      callback: () => {
-        playAnimation("rbxassetid://88061279235432", true);
-      },
-    },
-    {
-      text: "Gangnam Style",
-      callback: () => {
-        playAnimation("rbxassetid://103183456307810", true);
-      },
-    },
-  ];
+  }));
 
   const totalButtons = selectors.size();
 

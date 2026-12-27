@@ -1,16 +1,8 @@
 
 import { Players, ReplicatedStorage, Workspace } from "@rbxts/services";
+import { findEmote } from "shared/animations";
 
 const MAX_DISTANCE = 10;
-
-const ALLOWED_EMOTES = new Set([
-  "rbxassetid://131026370659346",
-  "rbxassetid://87181199258565",
-  "rbxassetid://108703655499958",
-  "rbxassetid://88061279235432",
-  "rbxassetid://103183456307810",
-
-]);
 
 const remote = new Instance("RemoteEvent");
 remote.Name = "EmoteSync";
@@ -50,7 +42,7 @@ remote.OnServerEvent.Connect((player, ...args: unknown[]) => {
   }
 
   if (action !== "play" || !typeIs(animationId, "string")) return;
-  if (!ALLOWED_EMOTES.has(animationId)) return;
+  if (!findEmote(animationId)) return;
 
   let startedAt = Workspace.GetServerTimeNow() + 0.35;
 
@@ -76,9 +68,12 @@ Players.PlayerRemoving.Connect((player) => {
   remote.FireAllClients("stop", player);
 });
 
-Players.PlayerAdded.Connect((player) => {
+function watchPlayer(player: Player) {
   player.CharacterRemoving.Connect(() => {
     activeEmotes.delete(player);
     remote.FireAllClients("stop", player);
   });
-});
+}
+
+Players.PlayerAdded.Connect(watchPlayer);
+for (const player of Players.GetPlayers()) watchPlayer(player);
