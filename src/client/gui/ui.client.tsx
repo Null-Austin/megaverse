@@ -4,6 +4,7 @@ import { Players } from "@rbxts/services";
 import EmoteWheel from "./components/emote-wheel";
 import { VersionGui } from "./components/gui-version";
 import { SprintMeter } from "./components/stamina-meter";
+import { AdminGui } from "./components/admin-gui";
 
 function App() {
   return (
@@ -11,6 +12,7 @@ function App() {
       <EmoteWheel />
       <VersionGui />
       <SprintMeter />
+      <AdminGui />
     </>
   );
 }
