@@ -1,103 +1,103 @@
 // CONFIG:
 const Config = {
-	Animations: {
-		Walk: 6492892050,
+  Animations: {
+    Walk: 92023306946765,
 
-		Stunned: {
-			Stab: 7129179801,
-			Left: 7129183472,
-			Right: 7129034287,
-		},
+    Stunned: {
+      Stab: 70496354371564,
+      Left: 117572798565423,
+      Right: 110149482774880,
+    },
 
-		Bow: {
-			Shoot: 8000240237,
-			Holster: 7873723148,
-			Equip: 8000339022,
-		},
+    Bow: {
+      Shoot: 130647236673743,
+      Holster: 119421203587957,
+      Equip: 98660985004793,
+    },
 
-		Sword: {
-			Attack: {
-				Left: 8119288171,
-				Right: 8119284412,
-				Stab: 8120332970,
-				Overhead: 8126848339,
-			},
+    Sword: {
+      Attack: {
+        Left: 117572798565423,
+        Right: 110149482774880,
+        Stab: 8120332970,
+        Overhead: 8126848339,
+      },
 
-			Block: {
-				Up: 8080168777,
-				Down: 8086282564,
-				Right: 8126388129,
-				Left: 8126424778,
-			},
+      Block: {
+        Up: 8080168777,
+        Down: 8086282564,
+        Right: 110149482774880,
+        Left: 117572798565423,
+      },
 
-			Holster: 7872920456,
-			Equip: 8000323371,
-		},
+      Holster: 91860907675207,
+      Equip: 91701898472638,
+    },
 
-		Spear: {
-			Attack: {
-				Left: 8081419189,
-				Right: 8081414401,
-				Upper: 8081434481,
-				Lower: 7921656531,
-			},
+    Spear: {
+      Attack: {
+        Left: 76197044942639,
+        Right: 86497558759082,
+        Upper: 87172386107955,
+        Lower: 117090494892019,
+      },
 
-			Block: {
-				Up: 8081174155,
-				Down: 8081183780,
-				Left: 8081193234,
-				Right: 8081394152,
-			},
+      Block: {
+        Up: 87172386107955,
+        Down: 117090494892019,
+        Left: 76197044942639,
+        Right: 86497558759082,
+      },
 
-			Holster: 7881452961,
-			Equip: 8072356978,
-		},
+      Holster: 125790980276779,
+      Equip: 105994391634552,
+    },
 
-		Shield: {
-			Block: 8081494360,
-			Testudo: 8082262094,
-			Holster: 7872995363,
-			Equip: 8000387589,
-		},
-	},
+    Shield: {
+      Block: 127655920533732,
+      Testudo: 8082262094,
+      Holster: 99736717233201,
+      Equip: 107803054826027,
+    },
+  },
 
-	Elements: {
-		TeamKill: true,
-		ClientHitValidation: false,
-		ClientTrackedCollisions: true,
-		DirectionalArrows: true,
-		DisableCameraShake: true,
-		DisableSpringCamera: true,
-		EnhancedFOV: true,
-		FirstPerson: true,
-		Gore: true,
-		Sparks: true,
-		Sounds: true,
-		Rotation: true,
-		Direction: true,
-		Ragdoll: true,
-		ToolSelector: true,
-		StunOnBlock: true,
-		StunOnHit: true,
-		DontBlockWhenAttacking: true,
-		DontBlockWhenEnabled: true,
-		DontBlockWhenDisabled: true,
-		HigherCamera: true,
-	},
+  Elements: {
+    TeamKill: true,
+    ClientHitValidation: false,
+    ClientTrackedCollisions: true,
+    DirectionalArrows: true,
+    DisableCameraShake: true,
+    DisableSpringCamera: true,
+    EnhancedFOV: true,
+    FirstPerson: true,
+    Gore: true,
+    Sparks: true,
+    Sounds: true,
+    Rotation: true,
+    Direction: true,
+    Ragdoll: true,
+    ToolSelector: true,
+    StunOnBlock: true,
+    StunOnHit: true,
+    DontBlockWhenAttacking: true,
+    DontBlockWhenEnabled: true,
+    DontBlockWhenDisabled: true,
+    HigherCamera: true,
+  },
 
-	Attributes: {
-		WalkSpeed: 15,
-		CameraOffset: new Vector3(0, 2, 0),
-		ShieldHitboxSize: new Vector3(5, 4, 1),
-		MaxGetTools: 2,
-	},
+  Attributes: {
+    WalkSpeed: 15,
+    CameraOffset: new Vector3(0, 2, 0),
+    ShieldHitboxSize: new Vector3(5, 4, 1),
+    MaxGetTools: 2,
+  },
 
-	ToolDamage: {
-		// ToolName: [MinDamage, MaxDamage]
-		Kopis: [20, 40],
-		Bow: [0, 40],
-		Dory: [20, 40],
-	}  as { [index: string]: [number, number] },
+  ToolDamage: {
+    // ToolName: [MinDamage, MaxDamage]
+    Kopis: [20, 40],
+    Bow: [0, 40],
+    Dory: [20, 40],
+  } as { [index: string]: [number, number] },
 };
 
 export default Config;
