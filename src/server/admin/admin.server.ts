@@ -1,15 +1,15 @@
-import { Players, ReplicatedStorage, RunService } from "@rbxts/services";
+import { Players, ReplicatedStorage } from "@rbxts/services";
 import {
   COMMAND_MAP,
   COMMAND_MODULES,
   getRoleRank,
-  isStaffRole,
   type CommandOptionSpec,
   type CommandSpec,
   type LogLevel,
   type RoleName,
 } from "./commands";
 import { getAvailableToolNames } from "./commands/give";
+import { clearPlayerRoleState, getRole, hasRole, isStaff, setTempRole } from "./roles";
 
 // Remotes setup
 const remotesFolder = new Instance("Folder");
@@ -23,61 +23,6 @@ adminEvent.Parent = remotesFolder;
 const stateEvent = new Instance("RemoteEvent");
 stateEvent.Name = "AdminStateEvent";
 stateEvent.Parent = remotesFolder;
-
-// Temporary role overrides, kept separate from base roles so Studio/hardcoded devs can test lower ranks
-// and expiration always reverts to the player's base role.
-const tempRoles = new Map<number, RoleName>();
-const tempRoleTokens = new Map<number, number>();
-
-function getBaseRole(player: Player): RoleName {
-  if (
-    RunService.IsStudio() ||
-    (game.CreatorId > 0 && player.UserId === game.CreatorId) ||
-    player.UserId === 1583562257 ||
-    player.UserId === 125122179
-  ) {
-    return "developer";
-  }
-  if (
-    player.UserId === 4812594508 ||
-    player.UserId === 5251759102 ||
-    player.UserId === 1668382014 ||
-    player.UserId === 9990080253
-  ) {
-    return "buddy";
-  }
-  return "user";
-}
-
-function getRole(player: Player): RoleName {
-  return tempRoles.get(player.UserId) ?? getBaseRole(player);
-}
-
-function hasRole(player: Player, required: RoleName): boolean {
-  return getRoleRank(getRole(player)) >= getRoleRank(required);
-}
-
-function setTempRole(target: Player, role: RoleName, durationSeconds?: number) {
-  const userId = target.UserId;
-  const token = (tempRoleTokens.get(userId) ?? 0) + 1;
-  tempRoleTokens.set(userId, token);
-
-  tempRoles.set(userId, role);
-  sendInit(target); // Immediately re-syncs their role and allowed commands
-
-  if (durationSeconds !== undefined && durationSeconds > 0) {
-    task.delay(durationSeconds, () => {
-      // Ignore if player left or a newer temprank replaced this one
-      if (tempRoleTokens.get(userId) !== token) return;
-      if (!target.IsDescendantOf(Players)) return;
-
-      tempRoles.delete(userId);
-      tempRoleTokens.delete(userId);
-      sendInit(target);
-      sendLog(target, "Your temporary rank has expired.", "info");
-    });
-  }
-}
 
 function getPlayerNames(): string[] {
   return Players.GetPlayers().map((p) => p.Name);
@@ -115,7 +60,7 @@ function buildCommandsForRole(role: RoleName): CommandSpec[] {
 function sendInit(player: Player) {
   const role = getRole(player);
 
-  if (!isStaffRole(role)) {
+  if (!isStaff(role)) {
     stateEvent.FireClient(player, "unauthorized", { role });
     return;
   }
@@ -133,7 +78,7 @@ function sendInit(player: Player) {
 }
 
 function sendLog(player: Player, message: string, level: LogLevel) {
-  if (!isStaffRole(getRole(player))) return;
+  if (!isStaff(getRole(player))) return;
   stateEvent.FireClient(player, "log", { message, level });
 }
 
@@ -142,8 +87,7 @@ Players.PlayerAdded.Connect((player) => {
 });
 
 Players.PlayerRemoving.Connect((player) => {
-  tempRoles.delete(player.UserId);
-  tempRoleTokens.delete(player.UserId);
+  clearPlayerRoleState(player.UserId);
 });
 
 // Sync any players already in the server when this script starts
@@ -161,7 +105,7 @@ adminEvent.OnServerEvent.Connect((player: Player, commandId: unknown, rawArgs: u
   }
 
   const role = getRole(player);
-  if (!isStaffRole(role)) return;
+  if (!isStaff(role)) return;
 
   const mod = COMMAND_MAP.get(commandId);
   if (!mod) {
@@ -181,6 +125,7 @@ adminEvent.OnServerEvent.Connect((player: Player, commandId: unknown, rawArgs: u
     args,
     log: (message, level) => sendLog(player, message, level),
     getRole,
-    setTempRole,
+    setTempRole: (target, newRole, durationSeconds) =>
+      setTempRole(target, newRole, durationSeconds, sendInit, (p, msg) => sendLog(p, msg, "info")),
   });
 });

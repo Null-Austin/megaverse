@@ -9,6 +9,7 @@ const ADMIN_PREFIX = "/admin";
 const remotesFolder = ReplicatedStorage.WaitForChild("AdminRemotes", 10) as Folder | undefined;
 const adminEvent = remotesFolder?.WaitForChild("AdminCommandEvent", 10) as RemoteEvent | undefined;
 const stateEvent = remotesFolder?.WaitForChild("AdminStateEvent", 10) as RemoteEvent | undefined;
+const tagToggleEvent = ReplicatedStorage.WaitForChild("TagToggleEvent", 10) as RemoteEvent | undefined;
 
 function tearDownBridge(connections: RBXScriptConnection[], unsubExec?: () => void) {
   for (const conn of connections) {
@@ -63,6 +64,11 @@ if (!adminEvent || !stateEvent) {
     if (tornDown) return;
 
     const trimmed = rawMessage.gsub("^%s+", "")[0].gsub("%s+$", "")[0].lower();
+    if (trimmed === "!tag" || trimmed === "/tag") {
+      tagToggleEvent?.FireServer();
+      return;
+    }
+
     if (trimmed === "/admingui") {
       toggleAdminGui("Chat /admingui");
       return;
