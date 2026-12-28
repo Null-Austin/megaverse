@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "build": "node scripts/update-version.mjs && rbxtsc build ",
-    "watch": "rbxtsc build -w"
+    "watch": "rbxtsc build -w",
+    "version": "npm run build && git add src/shared/version.ts"
   },
   "keywords": [],
   "author": "",
