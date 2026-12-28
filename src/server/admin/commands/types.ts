@@ -2,6 +2,22 @@ import { Players } from "@rbxts/services";
 
 export type RoleName = "user" | "moderator" | "admin" | "buddy" | "developer";
 
+export const ROLE_RANK: Record<RoleName, number> = {
+  user: 0,
+  moderator: 1,
+  admin: 2,
+  buddy: 3,
+  developer: 4, // Max role
+};
+
+export function getRoleRank(role: string): number {
+  return ROLE_RANK[role.lower() as RoleName] ?? 0;
+}
+
+export function isStaffRole(role: RoleName): boolean {
+  return getRoleRank(role) >= getRoleRank("moderator");
+}
+
 export type LogLevel = "info" | "success" | "warn" | "error";
 
 export interface CommandOptionSpec {
@@ -26,6 +42,7 @@ export interface CommandContext {
   executorRole: RoleName;
   args: Record<string, unknown>;
   log: (message: string, level: LogLevel) => void;
+  getRole: (player: Player) => RoleName;
   setTempRole: (target: Player, role: RoleName, durationSeconds?: number) => void;
 }
 

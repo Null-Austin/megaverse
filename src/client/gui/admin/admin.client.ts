@@ -15,6 +15,8 @@ function tearDownBridge(connections: RBXScriptConnection[], unsubExec?: () => vo
     conn.Disconnect();
   }
   unsubExec?.();
+  AdminController.setPermission("user");
+  AdminController.setSelectedCommand(undefined);
   AdminController.setVisible(false);
   AdminController.setCommands([], "replace");
   script.Destroy();
@@ -29,6 +31,11 @@ if (!adminEvent || !stateEvent) {
   let tornDown = false;
   let lastToggleClock = 0;
 
+  const isAuthorized = () => {
+    const snap = AdminController.getSnapshot();
+    return snap.commands.size() > 0 && snap.userPermission.lower() !== "user";
+  };
+
   const canToggleNow = () => {
     if (tornDown) return false;
     const now = os.clock();
@@ -39,12 +46,15 @@ if (!adminEvent || !stateEvent) {
 
   const setAdminGuiVisible = (visible: boolean, source: string) => {
     if (tornDown) return;
+    if (visible && !isAuthorized()) return;
     AdminController.setVisible(visible);
     print(`[AdminClient] ${source} -> visible=${AdminController.getSnapshot().visible}`);
   };
 
   const toggleAdminGui = (source: string) => {
     if (!canToggleNow()) return;
+    const currentlyVisible = AdminController.getSnapshot().visible;
+    if (!currentlyVisible && !isAuthorized()) return;
     AdminController.toggle();
     print(`[AdminClient] ${source} -> visible=${AdminController.getSnapshot().visible}`);
   };
@@ -121,8 +131,12 @@ if (!adminEvent || !stateEvent) {
         const entry = data as { message?: string; level?: "info" | "success" | "warn" | "error" };
         if (entry.message) AdminController.log(entry.message, entry.level ?? "info");
       } else if (action === "unauthorized") {
-        tornDown = true;
-        tearDownBridge(connections, unsubExec);
+        // Keep listeners alive so a later Temp Rank promotion immediately enables the GUI
+        const payload = typeIs(data, "table") ? (data as { role?: string }) : undefined;
+        AdminController.setPermission(payload?.role ?? "user");
+        AdminController.setSelectedCommand(undefined);
+        AdminController.setVisible(false);
+        AdminController.setCommands([], "replace");
       }
     }),
   );

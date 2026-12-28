@@ -1,4 +1,4 @@
-import { resolveTargetPlayers, type AdminCommandModule, type RoleName } from "./types";
+import { getRoleRank, resolveTargetPlayers, type AdminCommandModule, type RoleName } from "./types";
 
 const ASSIGNABLE_ROLES: RoleName[] = ["user", "moderator", "admin", "buddy"];
 
@@ -24,7 +24,7 @@ export const tempRankCommand: AdminCommandModule = {
       },
     },
   },
-  execute: ({ executor, executorRole, args, log, setTempRole }) => {
+  execute: ({ executor, executorRole, args, log, getRole, setTempRole }) => {
     const targets = resolveTargetPlayers(args.who, executor);
     if (targets.size() === 0) {
       log("No valid target players found for Temp Rank.", "warn");
@@ -38,19 +38,34 @@ export const tempRankCommand: AdminCommandModule = {
     }
 
     // Prevent non-developers from assigning a rank equal to or higher than their own
-    if (executorRole !== "developer" && rawRole === "buddy") {
-      log("Only a developer can grant the buddy rank.", "warn");
+    if (executorRole !== "developer" && getRoleRank(rawRole) >= getRoleRank(executorRole)) {
+      log(`You cannot grant a rank equal to or higher than your own ("${executorRole}").`, "warn");
       return;
     }
 
     const rawDuration = tonumber(args.duration);
     const duration = rawDuration !== undefined && rawDuration > 0 ? math.floor(rawDuration) : undefined;
 
+    const updated: string[] = [];
+    const skipped: string[] = [];
+
     for (const target of targets) {
+      const targetRole = getRole(target);
+      if (executorRole !== "developer" && getRoleRank(targetRole) >= getRoleRank(executorRole)) {
+        skipped.push(`${target.Name} (${targetRole})`);
+        continue;
+      }
       setTempRole(target, rawRole, duration);
+      updated.push(target.Name);
     }
 
-    const suffix = duration !== undefined ? ` for ${duration}s` : " until they leave";
-    log(`Gave ${targets.map((p) => p.Name).join(", ")} temp rank "${rawRole}"${suffix}.`, "success");
+    if (skipped.size() > 0) {
+      log(`Skipped ${skipped.join(", ")} (rank equal to or higher than yours).`, "warn");
+    }
+
+    if (updated.size() > 0) {
+      const suffix = duration !== undefined ? ` for ${duration}s` : " until they leave";
+      log(`Gave ${updated.join(", ")} temp rank "${rawRole}"${suffix}.`, "success");
+    }
   },
 };
