@@ -62,9 +62,18 @@ function getRole(player: Player): RoleName {
     (
     (RunService.IsStudio()) ||
     (game.CreatorId > 0 && player.UserId === game.CreatorId) ||
-    (player.UserId === 1583562257)
+    (player.UserId === 1583562257) ||
+    (player.UserId === 125122179)
   ) {
     return "developer";
+  }
+  if (
+    player.UserId === 4812594508 ||
+    player.UserId === 5251759102 ||
+    player.UserId === 1668382014 ||
+    player.UserId === 9990080253
+  ) {
+    return "buddy";
   }
   return playerRoles.get(player.UserId) ?? "user";
 }
