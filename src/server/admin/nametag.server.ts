@@ -1,12 +1,12 @@
 import { Players, ReplicatedStorage, Workspace } from "@rbxts/services";
 import { getRoleTag, type RoleName } from "./roles";
 
-const nametagModel = Workspace.WaitForChild("nametag") as Model;
-const nametagTemplate = nametagModel.WaitForChild("Nametag") as BillboardGui;
-
 const tagToggleEvent = new Instance("RemoteEvent");
 tagToggleEvent.Name = "TagToggleEvent";
 tagToggleEvent.Parent = ReplicatedStorage;
+
+const nametagModel = Workspace.WaitForChild("nametag") as Model;
+const nametagTemplate = nametagModel.WaitForChild("Nametag") as BillboardGui;
 
 const TOGGLE_DEBOUNCE_SECONDS = 0.25;
 const lastToggleByUser = new Map<number, number>();
@@ -66,13 +66,6 @@ function hookPlayer(player: Player) {
   if (player.Character) {
     applyNametag(player, player.Character);
   }
-
-  player.Chatted.Connect((message) => {
-    const trimmed = message.lower().gsub("^%s*(.-)%s*$", "%1")[0];
-    if (trimmed === "!tag" || trimmed === "/tag") {
-      toggleTag(player);
-    }
-  });
 }
 
 Players.PlayerAdded.Connect(hookPlayer);

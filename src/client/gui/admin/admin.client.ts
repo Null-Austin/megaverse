@@ -94,10 +94,13 @@ if (!adminEvent || !stateEvent) {
     }
   };
 
-  const getPlayerNames = () => Players.GetPlayers().map((p) => p.Name);
+  const getPlayerNames = (leaving?: Player) =>
+    Players.GetPlayers()
+      .filter((p) => p !== leaving)
+      .map((p) => p.Name);
 
-  const syncPlayers = () => {
-    const names = getPlayerNames();
+  const syncPlayers = (leaving?: Player) => {
+    const names = getPlayerNames(leaving);
     const snap = AdminController.getSnapshot();
     for (const cmd of snap.commands) {
       if (!cmd.options) continue;
@@ -147,27 +150,19 @@ if (!adminEvent || !stateEvent) {
     }),
   );
 
-  // Chat command listeners (TextChatService + legacy Chatted fallback)
-  connections.push(
-    TextChatService.SendingMessage.Connect((textChatMessage) => {
-      handleChatCommand(textChatMessage.Text);
-    }),
-  );
-
-  const localPlayer = Players.LocalPlayer;
-  if (localPlayer) {
+  // Listen to one chat system only, or each command runs twice
+  if (TextChatService.ChatVersion === Enum.ChatVersion.TextChatService) {
     connections.push(
-      localPlayer.Chatted.Connect((message) => {
-        handleChatCommand(message);
+      TextChatService.SendingMessage.Connect((textChatMessage) => {
+        handleChatCommand(textChatMessage.Text);
       }),
     );
+  } else {
+    connections.push(Players.LocalPlayer.Chatted.Connect(handleChatCommand));
   }
 
-  const screenGui = new Instance("ScreenGui");
-  screenGui.Name = "CustomShiftLockCursor";
-
-  connections.push(Players.PlayerAdded.Connect(syncPlayers));
-  connections.push(Players.PlayerRemoving.Connect(syncPlayers));
+  connections.push(Players.PlayerAdded.Connect(() => syncPlayers()));
+  connections.push(Players.PlayerRemoving.Connect((p) => syncPlayers(p)));
 
   connections.push(
     UserInputService.InputBegan.Connect((input, gameProcessed) => {

@@ -77,20 +77,11 @@ ContextActionService.BindAction(
 
 ContextActionService.SetTitle("CustomShiftLock", "Shift Lock");
 
-ContextActionService.SetPosition(
-  "CustomShiftLock",
-  new UDim2(0.72, 0, 0.65, 0),
-);
-
-ContextActionService.SetTitle("CustomShiftLock", "Shift Lock");
-
-ContextActionService.SetPosition(
-  "CustomShiftLock",
-  UDim2.fromScale(0.8, 0.65),
-);
-
 RunService.RenderStepped.Connect(() => {
   if (!shiftLockEnabled || !character || !humanoid) return;
+
+  // Don't fight ragdolls, fireworks or seats
+  if (humanoid.Health <= 0 || humanoid.Sit || humanoid.PlatformStand) return;
 
   const root = character.FindFirstChild("HumanoidRootPart") as
     | BasePart

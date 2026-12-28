@@ -347,9 +347,14 @@ function ensureWindowDragListeners() {
       const parent = target.Parent as GuiObject;
       const maxW = math.max(520, parent.AbsoluteSize.X - 24);
       const maxH = math.max(360, parent.AbsoluteSize.Y - 24);
-      target.Size = UDim2.fromOffset(
-        math.clamp(activeDrag.startFrameSize.X + delta.X, 520, maxW),
-        math.clamp(activeDrag.startFrameSize.Y + delta.Y, 360, maxH),
+      const width = math.clamp(activeDrag.startFrameSize.X + delta.X, 520, maxW);
+      const height = math.clamp(activeDrag.startFrameSize.Y + delta.Y, 360, maxH);
+      target.Size = UDim2.fromOffset(width, height);
+
+      // The window is anchored at its centre, so shift it to keep the top-left corner still
+      target.Position = UDim2.fromOffset(
+        activeDrag.startFramePos.X + (width - activeDrag.startFrameSize.X) * target.AnchorPoint.X,
+        activeDrag.startFramePos.Y + (height - activeDrag.startFrameSize.Y) * target.AnchorPoint.Y,
       );
     }
   });
@@ -380,13 +385,10 @@ function beginWindowAction(mode: "drag" | "resize", input: InputObject) {
   ensureWindowDragListeners();
 
   const parent = target.Parent as GuiObject;
-  const startFramePos =
-    mode === "drag"
-      ? new Vector2(
-        target.AbsolutePosition.X - parent.AbsolutePosition.X + target.AnchorPoint.X * target.AbsoluteSize.X,
-        target.AbsolutePosition.Y - parent.AbsolutePosition.Y + target.AnchorPoint.Y * target.AbsoluteSize.Y,
-      )
-      : target.AbsolutePosition;
+  const startFramePos = new Vector2(
+    target.AbsolutePosition.X - parent.AbsolutePosition.X + target.AnchorPoint.X * target.AbsoluteSize.X,
+    target.AbsolutePosition.Y - parent.AbsolutePosition.Y + target.AnchorPoint.Y * target.AbsoluteSize.Y,
+  );
 
   activeDrag = {
     mode,
@@ -826,9 +828,9 @@ export function AdminGui(props: AdminGuiProps) {
                               ClearTextOnFocus={false}
                               Change={{
                                 Text: (rbx) => {
+                                  // Keep the raw text so decimals like "1.6" can be typed; the server parses it
                                   const rawText = rbx.Text;
-                                  const parsed = spec.type === "number" ? tonumber(rawText) ?? rawText : rawText;
-                                  updateDraft((prev) => ({ ...prev, [key]: parsed }));
+                                  updateDraft((prev) => ({ ...prev, [key]: rawText }));
                                 },
                               }}
                             >

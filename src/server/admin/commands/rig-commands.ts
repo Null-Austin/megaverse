@@ -1,5 +1,5 @@
 
-import { Players, Workspace } from "@rbxts/services";
+import { Players, StarterPlayer, Workspace } from "@rbxts/services";
 import { resolveTargetPlayers, type AdminCommandModule } from "./types";
 
 function createRigCommand(rigType: Enum.HumanoidRigType): AdminCommandModule {
@@ -49,10 +49,17 @@ function createRigCommand(rigType: Enum.HumanoidRigType): AdminCommandModule {
           );
 
           newCharacter.Name = target.Name;
-          newCharacter.Parent = Workspace;
           newCharacter.PivotTo(pivot);
 
+          // Roblox doesn't add StarterCharacterScripts to a character assigned by hand
+          const scripts = StarterPlayer.FindFirstChildOfClass("StarterCharacterScripts");
+          for (const starter of scripts?.GetChildren() ?? []) {
+            newCharacter.FindFirstChild(starter.Name)?.Destroy();
+            starter.Clone().Parent = newCharacter;
+          }
+
           target.Character = newCharacter;
+          newCharacter.Parent = Workspace;
 
           oldCharacter.Destroy();
         });

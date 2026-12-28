@@ -20,7 +20,8 @@ export const poisonCommand: AdminCommandModule = {
     }
 
     for (const target of targets) {
-      applyPoison(target.Character?.FindFirstChildOfClass("Humanoid") as Humanoid);
+      const humanoid = target.Character?.FindFirstChildOfClass("Humanoid");
+      if (humanoid) applyPoison(humanoid);
     }
 
     log(`Poisoned ${targets.map((p) => p.Name).join(", ")}`, "success");

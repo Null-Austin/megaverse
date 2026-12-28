@@ -1,14 +1,20 @@
 import { resolveTargetPlayers, type AdminCommandModule } from "./types";
 
+const ORIGINAL = "OriginalTransparency";
+
 function setCharacterInvisible(character: Model, invisible: boolean) {
   for (const desc of character.GetDescendants()) {
-    if (desc.IsA("BasePart")) {
-      if (desc.Name !== "HumanoidRootPart") {
-        desc.LocalTransparencyModifier = 0;
-        desc.Transparency = invisible ? 1 : 0;
-      }
-    } else if (desc.IsA("Decal") || desc.IsA("Texture")) {
-      desc.Transparency = invisible ? 1 : 0;
+    if (!desc.IsA("BasePart") && !desc.IsA("Decal")) continue;
+    if (desc.Name === "HumanoidRootPart") continue;
+
+    const original = desc.GetAttribute(ORIGINAL) as number | undefined;
+
+    if (invisible) {
+      if (original === undefined) desc.SetAttribute(ORIGINAL, desc.Transparency);
+      desc.Transparency = 1;
+    } else if (original !== undefined) {
+      desc.Transparency = original;
+      desc.SetAttribute(ORIGINAL, undefined);
     }
   }
 }

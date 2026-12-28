@@ -25,7 +25,7 @@ function EmoteWheel() {
     const player = Players.LocalPlayer;
     const actionName = "ToggleEmoteWheel";
 
-    // Keyboard B, gamepad B, D-pad Up, and mobile.
+    // Keyboard B, D-pad Up, and mobile. Gamepad B is slide.
     ContextActionService.BindAction(
       actionName,
       (_, inputState) => {
@@ -37,17 +37,11 @@ function EmoteWheel() {
       },
       true,
       Enum.KeyCode.B,
-      Enum.KeyCode.ButtonB,
       Enum.KeyCode.DPadUp,
     );
 
     // Customize the mobile context button.
     ContextActionService.SetTitle(actionName, "Emotes");
-
-    ContextActionService.SetPosition(
-      actionName,
-      new UDim2(0.90, 0, 0.50, 0),
-    );
 
     // Force the wheel closed when the character dies.
     let deathConnection: RBXScriptConnection | undefined;

@@ -111,8 +111,16 @@ local function hookTool(tool)
 	end)
 end
 
--- Makes a big red button tool if you don't already have one
-if not StarterPack:FindFirstChild(TOOL_NAME) then
+-- Makes a big red button tool if you don't already have one. Hand it out with the admin "give" command.
+local ServerStorage = game:GetService("ServerStorage")
+local toolsFolder = ServerStorage:FindFirstChild("tools") or ServerStorage:FindFirstChild("Tools")
+if not toolsFolder then
+	toolsFolder = Instance.new("Folder")
+	toolsFolder.Name = "Tools"
+	toolsFolder.Parent = ServerStorage
+end
+
+if not StarterPack:FindFirstChild(TOOL_NAME) and not toolsFolder:FindFirstChild(TOOL_NAME) then
 	local tool = Instance.new("Tool")
 	tool.Name = TOOL_NAME
 	tool.CanBeDropped = false
@@ -124,13 +132,7 @@ if not StarterPack:FindFirstChild(TOOL_NAME) then
 	handle.Material = Enum.Material.Neon
 	handle.Parent = tool
 
-	tool.Parent = game:GetService("ServerStorage").Tools
-	for _, player in Players:GetPlayers() do
-		local backpack = player:FindFirstChildOfClass("Backpack")
-		if backpack then
-			tool:Clone().Parent = backpack
-		end
-	end
+	tool.Parent = toolsFolder
 end
 
 local function onPlayer(player)

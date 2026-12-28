@@ -623,14 +623,6 @@ function startSlide(): void {
   if (
     !GROUNDED.has(humanoid.GetState()) ||
     !wantsSprint() ||
-    dir.Magnitude < 0.1
-  ) {
-    return;
-  }
-
-  if (
-    !GROUNDED.has(humanoid.GetState()) ||
-    !wantsSprint() ||
     dir.Magnitude < 0.1 ||
     stamina < 40
   ) {
@@ -690,14 +682,14 @@ function startDive(): void {
 function bindButton(
   name: string,
   title: string,
-  callback: () => void,
+  callback: (inputObject: InputObject) => void,
   ...keys: Enum.KeyCode[]
 ): void {
   ContextActionService.BindAction(
     name,
-    (_actionName, inputState) => {
+    (_actionName, inputState, inputObject) => {
       if (inputState === Enum.UserInputState.Begin) {
-        callback();
+        callback(inputObject);
       }
 
       return Enum.ContextActionResult.Sink;
@@ -712,7 +704,10 @@ function bindButton(
 bindButton(
   "OmniSprint",
   "Sprint",
-  () => {
+  (inputObject) => {
+    // Shift is hold-to-sprint (see wantsSprint); only the gamepad and touch buttons toggle
+    if (inputObject.KeyCode === Enum.KeyCode.LeftShift) return;
+
     sprintToggle = !sprintToggle;
   },
   Enum.KeyCode.LeftShift,
@@ -1084,7 +1079,11 @@ function update(dt: number): void {
   }
 
   align.Enabled = face;
-  humanoid.AutoRotate = !face;
+
+  // Only take over AutoRotate when facing the camera, otherwise shift lock gets overridden
+  if (CONFIG.FaceCamera) {
+    humanoid.AutoRotate = !face;
+  }
 }
 
 // ============================================================
