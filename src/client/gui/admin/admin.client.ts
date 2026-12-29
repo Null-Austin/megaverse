@@ -1,5 +1,6 @@
 import { Players, ReplicatedStorage, TextChatService, UserInputService } from "@rbxts/services";
 import { AdminController, type AdminCommandDef } from "./admin-gui";
+import { CommandConsoleController } from "./command-console";
 import { ContextActionUtility as ContextActionService } from "shared/ContextActionUtility";
 
 const TOGGLE_KEY = Enum.KeyCode.F3; // Change to Enum.KeyCode.F2 if you prefer
@@ -63,7 +64,14 @@ if (!adminEvent || !stateEvent) {
   const handleChatCommand = (rawMessage: string) => {
     if (tornDown) return;
 
-    const trimmed = rawMessage.gsub("^%s+", "")[0].gsub("%s+$", "")[0].lower();
+    const rawTrimmed = rawMessage.gsub("^%s+", "")[0].gsub("%s+$", "")[0];
+    // Override all ';...' commands for authorized staff (MDRT-style commands-only flow)
+    if (rawTrimmed.sub(1, 1) === ";" && isAuthorized()) {
+      CommandConsoleController.executeRaw(rawTrimmed);
+      return;
+    }
+
+    const trimmed = rawTrimmed.lower();
     if (trimmed.match("^/role%s+")[0]) {
       const requested = trimmed.sub(7).gsub("^%s+", "")[0];
       const devEvent = remotesFolder?.FindFirstChild("DevSwitchRole") as RemoteEvent | undefined;
@@ -173,6 +181,10 @@ if (!adminEvent || !stateEvent) {
   connections.push(
     UserInputService.InputBegan.Connect((input, gameProcessed) => {
       if (gameProcessed || tornDown) return;
+      if (input.KeyCode === Enum.KeyCode.Semicolon) {
+        if (isAuthorized()) CommandConsoleController.toggleBar();
+        return;
+      }
       if (input.KeyCode !== TOGGLE_KEY) return;
       toggleAdminGui("Keybind");
     }),

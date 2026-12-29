@@ -12,6 +12,8 @@ import {
   CORNER_CARD,
   CORNER_CTRL,
   CORNER_PANEL,
+  DEFAULT_PREVIEW_IMAGE,
+  FONT_BLACK,
   FONT_BODY,
   FONT_DISPLAY,
   FONT_MONO,
@@ -22,6 +24,106 @@ import {
   TWEEN_PANEL,
   WHITE,
 } from "./theme";
+
+// Subtle top-down metallic color sheen (keeps Transparency at 0 so text/surfaces stay 100% opaque!)
+export function Sheen({ top = 1, bottom = 0.78 }: { top?: number; bottom?: number }) {
+  const hi = math.round(235 + 20 * math.clamp(top, 0, 1));
+  const lo = math.round(188 + 30 * math.clamp(bottom, 0, 1));
+  return (
+    <uigradient
+      Rotation={90}
+      Color={new ColorSequence(Color3.fromRGB(hi, hi, 255), Color3.fromRGB(lo, math.min(255, lo + 6), math.min(255, lo + 24)))}
+      Transparency={new NumberSequence(0, 0)}
+    />
+  );
+}
+
+// Signature Megaverse L-bracket corner reticles
+export function CornerTicks({ color = BLUE, size = 10, thickness = 2 }: { color?: Color3; size?: number; thickness?: number }) {
+  return (
+    <>
+      <frame Size={UDim2.fromOffset(size, thickness)} Position={UDim2.fromOffset(-1, -1)} BackgroundColor3={color} BorderSizePixel={0} ZIndex={4} />
+      <frame Size={UDim2.fromOffset(thickness, size)} Position={UDim2.fromOffset(-1, -1)} BackgroundColor3={color} BorderSizePixel={0} ZIndex={4} />
+      <frame AnchorPoint={new Vector2(1, 0)} Size={UDim2.fromOffset(size, thickness)} Position={new UDim2(1, 1, 0, -1)} BackgroundColor3={color} BorderSizePixel={0} ZIndex={4} />
+      <frame AnchorPoint={new Vector2(1, 0)} Size={UDim2.fromOffset(thickness, size)} Position={new UDim2(1, 1, 0, -1)} BackgroundColor3={color} BorderSizePixel={0} ZIndex={4} />
+      <frame AnchorPoint={new Vector2(0, 1)} Size={UDim2.fromOffset(size, thickness)} Position={new UDim2(0, -1, 1, 1)} BackgroundColor3={color} BorderSizePixel={0} ZIndex={4} />
+      <frame AnchorPoint={new Vector2(0, 1)} Size={UDim2.fromOffset(thickness, size)} Position={new UDim2(0, -1, 1, 1)} BackgroundColor3={color} BorderSizePixel={0} ZIndex={4} />
+      <frame AnchorPoint={new Vector2(1, 1)} Size={UDim2.fromOffset(size, thickness)} Position={new UDim2(1, 1, 1, 1)} BackgroundColor3={color} BorderSizePixel={0} ZIndex={4} />
+      <frame AnchorPoint={new Vector2(1, 1)} Size={UDim2.fromOffset(thickness, size)} Position={new UDim2(1, 1, 1, 1)} BackgroundColor3={color} BorderSizePixel={0} ZIndex={4} />
+    </>
+  );
+}
+
+// Reusable framed preview portrait with default placeholder photo
+export function PreviewImage({
+  image,
+  size,
+  position,
+  anchor,
+  accent = BLUE,
+  overlayText,
+}: {
+  image?: string;
+  size: UDim2;
+  position?: UDim2;
+  anchor?: Vector2;
+  accent?: Color3;
+  overlayText?: string;
+}) {
+  const src = image && image.size() > 0 ? image : DEFAULT_PREVIEW_IMAGE;
+  return (
+    <frame
+      Size={size}
+      Position={position}
+      AnchorPoint={anchor}
+      BackgroundColor3={BG_VOID}
+      BorderSizePixel={0}
+      ClipsDescendants={true}
+    >
+      <uicorner CornerRadius={CORNER_CTRL} />
+      <uistroke Color={BORDER} Thickness={1} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
+      <imagelabel
+        Size={UDim2.fromScale(1, 1)}
+        BackgroundTransparency={1}
+        Image={src}
+        ScaleType={Enum.ScaleType.Crop}
+      />
+      {/* Subtle bottom scrim so overlaid labels always stay legible */}
+      <frame
+        AnchorPoint={new Vector2(0, 1)}
+        Position={UDim2.fromScale(0, 1)}
+        Size={new UDim2(1, 0, 0.48, 0)}
+        BackgroundColor3={BG_VOID}
+        BorderSizePixel={0}
+      >
+        <uigradient
+          Rotation={90}
+          Transparency={new NumberSequence(1, 0.18)}
+        />
+      </frame>
+      <frame
+        AnchorPoint={new Vector2(0, 1)}
+        Position={UDim2.fromScale(0, 1)}
+        Size={new UDim2(1, 0, 0, 2)}
+        BackgroundColor3={accent}
+        BorderSizePixel={0}
+      />
+      {overlayText !== undefined && (
+        <textlabel
+          AnchorPoint={new Vector2(0, 1)}
+          Position={new UDim2(0, 6, 1, -4)}
+          Size={new UDim2(1, -12, 0, 14)}
+          BackgroundTransparency={1}
+          Font={FONT_MONO}
+          Text={overlayText}
+          TextSize={9}
+          TextColor3={WHITE}
+          TextXAlignment={Enum.TextXAlignment.Left}
+        />
+      )}
+    </frame>
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Label
@@ -68,7 +170,7 @@ export function Label(props: LabelProps) {
 }
 
 // ---------------------------------------------------------------------------
-// Button (crisp detent + subtle hover tint + optional left accent pip)
+// Button
 // ---------------------------------------------------------------------------
 interface ButtonProps {
   text: string;
@@ -132,41 +234,31 @@ export function Button(props: ButtonProps) {
       }}
     >
       <uicorner CornerRadius={CORNER_CTRL} />
-      <uistroke
-        Color={props.borderColor ?? BORDER}
-        Thickness={1}
-        ApplyStrokeMode={Enum.ApplyStrokeMode.Border}
-      />
+      <uistroke Color={props.borderColor ?? BORDER} Thickness={1} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
+      <Sheen top={0.9} bottom={0.3} />
       {props.accentBar && (
-        <frame
-          Size={new UDim2(0, 2, 1, -6)}
-          Position={UDim2.fromOffset(0, 3)}
-          BackgroundColor3={props.accentBar}
-          BorderSizePixel={0}
-        />
+        <frame Size={new UDim2(0, 3, 1, -4)} Position={UDim2.fromOffset(0, 2)} BackgroundColor3={props.accentBar} BorderSizePixel={0} />
       )}
     </textbutton>
   );
 }
 
 // ---------------------------------------------------------------------------
-// PopIn (crisp hardware scale entrance)
+// PopIn
 // ---------------------------------------------------------------------------
 export function PopIn({ scale }: { scale: number }) {
   const ref = useRef<UIScale>();
-
   useEffect(() => {
     const ui = ref.current;
     if (!ui) return;
     ui.Scale = scale * 0.94;
     TweenService.Create(ui, TWEEN_PANEL, { Scale: scale }).Play();
   }, [scale]);
-
   return <uiscale ref={ref} />;
 }
 
 // ---------------------------------------------------------------------------
-// Panel (consistent bordered container with optional accent strip)
+// Panel
 // ---------------------------------------------------------------------------
 export function Panel(
   props: React.PropsWithChildren<{
@@ -191,16 +283,13 @@ export function Panel(
       BorderSizePixel={0}
     >
       <uicorner CornerRadius={CORNER_CARD} />
-      <uistroke
-        Color={props.borderColor ?? BORDER}
-        Thickness={1}
-        ApplyStrokeMode={Enum.ApplyStrokeMode.Border}
-      />
+      <uistroke Color={props.borderColor ?? BORDER} Thickness={1} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
+      <Sheen />
       {props.accentTop && (
         <frame Size={new UDim2(1, 0, 0, 2)} BackgroundColor3={props.accentTop} BorderSizePixel={0} />
       )}
       {props.accentLeft && (
-        <frame Size={new UDim2(0, 2, 1, 0)} BackgroundColor3={props.accentLeft} BorderSizePixel={0} />
+        <frame Size={new UDim2(0, 3, 1, 0)} BackgroundColor3={props.accentLeft} BorderSizePixel={0} />
       )}
       {props.padding !== undefined && (
         <uipadding
@@ -216,21 +305,14 @@ export function Panel(
 }
 
 // ---------------------------------------------------------------------------
-// Divider (1px subtle horizontal hairline)
+// Divider
 // ---------------------------------------------------------------------------
 export function Divider({ order, color }: { order?: number; color?: Color3 }) {
-  return (
-    <frame
-      LayoutOrder={order}
-      Size={new UDim2(1, 0, 0, 1)}
-      BackgroundColor3={color ?? BORDER_SUBTLE}
-      BorderSizePixel={0}
-    />
-  );
+  return <frame LayoutOrder={order} Size={new UDim2(1, 0, 0, 1)} BackgroundColor3={color ?? BORDER_SUBTLE} BorderSizePixel={0} />;
 }
 
 // ---------------------------------------------------------------------------
-// Badge (compact uppercase pill for status, role, slot counts)
+// Badge
 // ---------------------------------------------------------------------------
 export function Badge({
   text,
@@ -259,21 +341,14 @@ export function Badge({
       BorderSizePixel={0}
     >
       <uicorner CornerRadius={CORNER_CTRL} />
-      <uistroke Color={color} Thickness={1} Transparency={0.45} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
-      <textlabel
-        Size={UDim2.fromScale(1, 1)}
-        BackgroundTransparency={1}
-        Font={FONT_MONO}
-        Text={text}
-        TextSize={9}
-        TextColor3={color}
-      />
+      <uistroke Color={color} Thickness={1} Transparency={0.4} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
+      <textlabel Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1} Font={FONT_MONO} Text={text} TextSize={9} TextColor3={color} />
     </frame>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Keycap (crisp key glyph badge)
+// Keycap
 // ---------------------------------------------------------------------------
 export function Keycap({ glyph, color = PUTTY, position, anchor }: { glyph: string; color?: Color3; position?: UDim2; anchor?: Vector2 }) {
   return (
@@ -286,20 +361,13 @@ export function Keycap({ glyph, color = PUTTY, position, anchor }: { glyph: stri
     >
       <uicorner CornerRadius={CORNER_CTRL} />
       <uistroke Color={BORDER} Thickness={1} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
-      <textlabel
-        Size={UDim2.fromScale(1, 1)}
-        BackgroundTransparency={1}
-        Font={FONT_MONO}
-        Text={glyph}
-        TextSize={10}
-        TextColor3={color}
-      />
+      <textlabel Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1} Font={FONT_MONO} Text={glyph} TextSize={10} TextColor3={color} />
     </frame>
   );
 }
 
 // ---------------------------------------------------------------------------
-// TabBar (underlined horizontal tab strip with animated accent indicator)
+// TabBar
 // ---------------------------------------------------------------------------
 export interface TabItem<T extends string> {
   id: T;
@@ -312,7 +380,7 @@ export function TabBar<T extends string>({
   current,
   onSelect,
   order,
-  tabWidth = 112,
+  tabWidth = 114,
 }: {
   tabs: TabItem<T>[];
   current: T;
@@ -321,7 +389,7 @@ export function TabBar<T extends string>({
   tabWidth?: number;
 }) {
   return (
-    <frame LayoutOrder={order} Size={new UDim2(1, 0, 0, 30)} BackgroundTransparency={1}>
+    <frame LayoutOrder={order} Size={new UDim2(1, 0, 0, 32)} BackgroundTransparency={1}>
       <frame
         AnchorPoint={new Vector2(0, 1)}
         Position={UDim2.fromScale(0, 1)}
@@ -330,11 +398,7 @@ export function TabBar<T extends string>({
         BorderSizePixel={0}
       />
       <frame Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1}>
-        <uilistlayout
-          FillDirection={Enum.FillDirection.Horizontal}
-          Padding={new UDim(0, 4)}
-          SortOrder={Enum.SortOrder.LayoutOrder}
-        />
+        <uilistlayout FillDirection={Enum.FillDirection.Horizontal} Padding={new UDim(0, 4)} SortOrder={Enum.SortOrder.LayoutOrder} />
         {tabs.map((tab, i) => {
           const active = tab.id === current;
           const accent = tab.accent ?? BLUE;
@@ -342,13 +406,13 @@ export function TabBar<T extends string>({
             <textbutton
               key={tab.id}
               LayoutOrder={i}
-              Size={UDim2.fromOffset(tabWidth, 30)}
+              Size={UDim2.fromOffset(tabWidth, 32)}
               BackgroundColor3={active ? BG_ELEVATED : BG_BASE}
-              BackgroundTransparency={active ? 0 : 0.4}
+              BackgroundTransparency={active ? 0 : 0.45}
               BorderSizePixel={0}
-              Text={tab.label}
+              Text={tab.label.upper()}
               Font={FONT_DISPLAY}
-              TextSize={12}
+              TextSize={11}
               TextColor3={active ? WHITE : GREY}
               AutoButtonColor={false}
               Event={{
@@ -359,6 +423,7 @@ export function TabBar<T extends string>({
               }}
             >
               <uicorner CornerRadius={CORNER_CTRL} />
+              {active && <Sheen top={0.9} bottom={0.2} />}
               {active && (
                 <frame
                   AnchorPoint={new Vector2(0, 1)}
@@ -377,7 +442,7 @@ export function TabBar<T extends string>({
 }
 
 // ---------------------------------------------------------------------------
-// ToggleSwitch (Valley Prison-inspired crisp sliding pill toggle)
+// ToggleSwitch
 // ---------------------------------------------------------------------------
 export function ToggleSwitch({
   on,
@@ -393,7 +458,6 @@ export function ToggleSwitch({
   onToggle: () => void;
 }) {
   const knobRef = useRef<Frame>();
-
   useEffect(() => {
     const knob = knobRef.current;
     if (!knob) return;
@@ -434,7 +498,7 @@ export function ToggleSwitch({
 }
 
 // ---------------------------------------------------------------------------
-// SliderBar (stepped control with progress fill and % readout)
+// SliderBar
 // ---------------------------------------------------------------------------
 export function SliderBar({
   value,
@@ -459,22 +523,14 @@ export function SliderBar({
           <uicorner CornerRadius={CORNER_CTRL} />
         </frame>
       </frame>
-      <Label
-        text={`${math.round(value * 100)}%`}
-        position={UDim2.fromOffset(148, 0)}
-        size={UDim2.fromOffset(34, 26)}
-        textSize={10}
-        color={PUTTY}
-        mono
-        center
-      />
+      <Label text={`${math.round(value * 100)}%`} position={UDim2.fromOffset(148, 0)} size={UDim2.fromOffset(34, 26)} textSize={10} color={PUTTY} mono center />
       <Button text="+" size={UDim2.fromOffset(26, 26)} position={UDim2.fromOffset(184, 0)} color={BG_BASE} onClick={() => onStep(0.1)} />
     </frame>
   );
 }
 
 // ---------------------------------------------------------------------------
-// TextInput (consistent dark bordered input)
+// TextInput
 // ---------------------------------------------------------------------------
 export function TextInput({
   value,
@@ -525,7 +581,7 @@ export function TextInput({
 }
 
 // ---------------------------------------------------------------------------
-// ScrollList (clean thin scrollbar wrapper)
+// ScrollList
 // ---------------------------------------------------------------------------
 export function ScrollList({
   position,
@@ -549,7 +605,7 @@ export function ScrollList({
 }
 
 // ---------------------------------------------------------------------------
-// ModalShell (unified window chrome with optional scrim + header + close)
+// ModalShell (distinct corner-tick hardware window with sheen & eyebrow)
 // ---------------------------------------------------------------------------
 export function ModalShell(
   props: React.PropsWithChildren<{
@@ -564,66 +620,61 @@ export function ModalShell(
     onClose: () => void;
   }>,
 ) {
+  const accent = props.accent ?? BLUE;
   return (
     <>
       {props.scrim && (
-        <frame
-          Size={UDim2.fromScale(1, 1)}
-          BackgroundColor3={BG_VOID}
-          BackgroundTransparency={0.55}
-          BorderSizePixel={0}
-          Active={true}
-        />
+        <frame Size={UDim2.fromScale(1, 1)} BackgroundColor3={BG_VOID} BackgroundTransparency={0.48} BorderSizePixel={0} Active={true} />
       )}
       <frame
         AnchorPoint={new Vector2(0.5, 0.5)}
         Position={props.position ?? UDim2.fromScale(0.5, 0.52)}
         Size={props.size}
         BackgroundColor3={BG_BASE}
-        BackgroundTransparency={0.03}
+        BackgroundTransparency={0.02}
         BorderSizePixel={0}
         Active={true}
       >
         <PopIn scale={props.scale} />
         <uicorner CornerRadius={CORNER_PANEL} />
         <uistroke Color={BORDER} Thickness={1} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
+        <CornerTicks color={accent} size={12} thickness={2} />
 
-        {/* Window header bar */}
-        <frame Size={new UDim2(1, 0, 0, 36)} BackgroundColor3={BG_SURFACE} BorderSizePixel={0}>
+        {/* Header bar with sheen + bold display title */}
+        <frame Size={new UDim2(1, 0, 0, 42)} BackgroundColor3={BG_SURFACE} BorderSizePixel={0}>
           <uicorner CornerRadius={CORNER_PANEL} />
-          <frame
-            AnchorPoint={new Vector2(0, 1)}
-            Position={UDim2.fromScale(0, 1)}
-            Size={new UDim2(1, 0, 0, 1)}
-            BackgroundColor3={BORDER_SUBTLE}
-            BorderSizePixel={0}
+          <Sheen top={1} bottom={0.5} />
+          <frame AnchorPoint={new Vector2(0, 1)} Position={UDim2.fromScale(0, 1)} Size={new UDim2(1, 0, 0, 1)} BackgroundColor3={BORDER_SUBTLE} BorderSizePixel={0} />
+          <frame Size={new UDim2(0, 4, 1, 0)} BackgroundColor3={accent} BorderSizePixel={0} />
+          <textlabel
+            BackgroundTransparency={1}
+            Size={new UDim2(0, 260, 0, 11)}
+            Position={UDim2.fromOffset(14, 6)}
+            Font={FONT_MONO}
+            Text="MEGAVERSE // INTERFACE"
+            TextSize={8}
+            TextColor3={accent}
+            TextXAlignment={Enum.TextXAlignment.Left}
           />
-          {props.accent && (
-            <frame Size={new UDim2(0, 3, 1, 0)} BackgroundColor3={props.accent} BorderSizePixel={0} />
-          )}
-          <Label
-            text={props.title}
-            size={new UDim2(0, 220, 1, 0)}
-            position={UDim2.fromOffset(14, 0)}
-            textSize={13}
-            mono
+          <textlabel
+            BackgroundTransparency={1}
+            Size={new UDim2(0, 260, 0, 20)}
+            Position={UDim2.fromOffset(14, 16)}
+            Font={FONT_BLACK}
+            Text={props.title}
+            TextSize={16}
+            TextColor3={WHITE}
+            TextXAlignment={Enum.TextXAlignment.Left}
           />
           {props.subtitle !== undefined && (
-            <Label
-              text={props.subtitle}
-              size={new UDim2(0, 200, 1, 0)}
-              position={UDim2.fromOffset(140, 0)}
-              textSize={10}
-              color={GREY}
-              mono
-            />
+            <Label text={props.subtitle} size={new UDim2(0, 200, 1, 0)} position={UDim2.fromOffset(180, 0)} textSize={10} color={GREY} mono />
           )}
           {props.rightSlot}
           <Button
             text="X"
-            size={UDim2.fromOffset(24, 24)}
+            size={UDim2.fromOffset(26, 26)}
             anchor={new Vector2(1, 0.5)}
-            position={new UDim2(1, -8, 0.5, 0)}
+            position={new UDim2(1, -10, 0.5, 0)}
             color={BG_ELEVATED}
             textSize={11}
             mono
@@ -631,12 +682,8 @@ export function ModalShell(
           />
         </frame>
 
-        {/* Window body */}
-        <frame
-          BackgroundTransparency={1}
-          Position={UDim2.fromOffset(12, 46)}
-          Size={new UDim2(1, -24, 1, -58)}
-        >
+        {/* Body */}
+        <frame BackgroundTransparency={1} Position={UDim2.fromOffset(14, 52)} Size={new UDim2(1, -28, 1, -66)}>
           {props.children}
         </frame>
       </frame>

@@ -5,6 +5,8 @@ import EmoteWheel from "./components/emote-wheel";
 import { VersionGui } from "./components/gui-version";
 import { SprintMeter } from "./components/stamina-meter";
 import { AdminController, AdminGui } from "./admin/admin-gui";
+import { CommandConsole, CommandConsoleController } from "./admin/command-console";
+import { UtgGui } from "./admin/utg-gui";
 import { DevRoleBar } from "./admin/dev-role-bar";
 import { ModerationPanel } from "./admin/moderation-panel";
 import EffectsGui from "shared/poisonEffects";
@@ -13,7 +15,7 @@ import { Menu } from "./menu/menu";
 import { Results } from "./match/results";
 import { TokenGame } from "./match/token-game";
 import { useScale } from "./components/use-scale";
-import { BG_BASE, BG_ELEVATED, BORDER, GOLD, WHITE } from "./common/theme";
+import { BG_BASE, BG_ELEVATED, BLUE, BORDER, GOLD, WHITE } from "./common/theme";
 import { Button } from "./common/widgets";
 
 const localPlayer = Players.LocalPlayer;
@@ -26,7 +28,7 @@ function StaffButtons({ modOpen, toggleMod }: { modOpen: boolean; toggleMod: () 
       <frame
         AnchorPoint={new Vector2(1, 0)}
         Position={new UDim2(1, -12, 0, 12)}
-        Size={UDim2.fromOffset(172, 28)}
+        Size={UDim2.fromOffset(214, 28)}
         BackgroundTransparency={1}
       >
         <uiscale Scale={scale} />
@@ -34,6 +36,16 @@ function StaffButtons({ modOpen, toggleMod }: { modOpen: boolean; toggleMod: () 
           FillDirection={Enum.FillDirection.Horizontal}
           HorizontalAlignment={Enum.HorizontalAlignment.Right}
           Padding={new UDim(0, 5)}
+        />
+        <Button
+          text=";"
+          size={UDim2.fromOffset(32, 28)}
+          color={BG_BASE}
+          borderColor={BLUE}
+          textColor={BLUE}
+          textSize={14}
+          mono
+          onClick={() => CommandConsoleController.toggleBar()}
         />
         <Button
           text={modOpen ? "Close Desk" : "Staff Desk"}
@@ -92,6 +104,8 @@ function App() {
       <EmoteWheel />
       <VersionGui />
       <SprintMeter />
+      <CommandConsole />
+      <UtgGui />
       {showAdmin && <AdminGui title="Admin Console" />}
       {modOpen && hasCommands && <ModerationPanel onClose={() => setModOpen(false)} />}
       {hasCommands && <StaffButtons modOpen={modOpen} toggleMod={() => setModOpen((v) => !v)} />}
