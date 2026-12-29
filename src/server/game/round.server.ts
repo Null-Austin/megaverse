@@ -1,10 +1,10 @@
-import { Players, ReplicatedStorage, StarterPlayer, Workspace } from "@rbxts/services";
+import { Players, ReplicatedStorage, Workspace } from "@rbxts/services";
 import { charactersFor, getCharacter, type CharacterDef, type Side } from "shared/game/characters";
 import { SETTINGS } from "shared/game/settings";
 import { getSlasherTeam, getSpectatorTeam, getSurvivorTeam } from "../Teams";
 import { resetCooldowns, startAbilities } from "./abilities";
 import { crashout, resetCrashout } from "./combat";
-import { dress } from "./costumes";
+import { loadCharacterBody } from "./character-loader";
 import { resetTokens as resetHeldTokens } from "./kits/bacon";
 import { resetTraps } from "./kits/demobot";
 import { clearItems, dropAll, scatterItems, startItems } from "./items";
@@ -13,7 +13,6 @@ import { clearTokens, fixTokens, startTokens } from "./tokens";
 import { addStatus } from "./status";
 import { award, edit, getProfile, startProfiles } from "../data/profile";
 import { loadMap, openExits, unloadMap } from "./map";
-import { applySkin } from "shared/game/skins";
 import { confettiForAll, sacredCheese } from "./silly";
 import { banner, debrisFolder, effects, fighters, killerPlayer, match, rootOf, survivors } from "./state";
 
@@ -83,46 +82,14 @@ function chooseKiller(list: Player[]): Player | undefined {
   return best[math.random(0, best.size() - 1)];
 }
 
-// Rigs live in StarterPlayer.CharacterRigs. The rig gets borrowed as the
-// StarterCharacter for one LoadCharacter, so roblox does the camera, scripts etc
-// like any normal spawn. One at a time or people get each others body.
-let spawning = false;
-// the body each fighter is meant to be in right now
+
+// Track the body each fighter is currently meant to be in
 const bodies = new Map<Player, Model>();
-
-function loadBody(player: Player, def: CharacterDef): Model | undefined {
-  while (spawning) task.wait();
-  spawning = true;
-
-  const rig = StarterPlayer.FindFirstChild("CharacterRigs")?.FindFirstChild(def.id);
-  let body: Instance | undefined;
-  const [ok, err] = pcall(() => {
-    if (rig) {
-      body = rig.Clone();
-      body.Name = "StarterCharacter";
-      body.Parent = StarterPlayer;
-    }
-    player.LoadCharacterAsync();
-  });
-  body?.Destroy();
-  spawning = false;
-  if (!ok) warn(`LoadCharacter failed for ${player.Name}: ${err}`);
-
-  const character = player.Character;
-  if (ok && character && !rig) {
-    // no rig (fresh rojo build), paint over their avatar instead
-    const deadline = os.clock() + 4;
-    while (!player.HasAppearanceLoaded() && os.clock() < deadline) task.wait(0.1);
-    dress(character, def.id);
-  }
-  if (character) applySkin(character, player.GetAttribute(`Wearing_${def.id}`));
-  return ok ? character : undefined;
-}
 
 function spawnFighter(player: Player, def: CharacterDef, at: CFrame) {
   // so the old body being swapped out doesn't count as dying
   bodies.delete(player);
-  const character = loadBody(player, def);
+  const character = loadCharacterBody(player, def);
   const humanoid = character?.WaitForChild("Humanoid", 5) as Humanoid | undefined;
   const root = character?.WaitForChild("HumanoidRootPart", 5) as BasePart | undefined;
   if (!character || !humanoid || !root) {

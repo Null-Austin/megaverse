@@ -9,7 +9,7 @@ import {
   type RoleName,
 } from "./commands";
 import { getAvailableToolNames } from "./commands/give";
-import { clearPlayerRoleState, getRole, hasRole, isStaff, setTempRole } from "./roles";
+import { clearPlayerRoleState, getBaseRole, getRole, hasRole, isStaff, setTempRole } from "./roles";
 
 // Remotes setup
 const remotesFolder = new Instance("Folder");
@@ -23,6 +23,13 @@ adminEvent.Parent = remotesFolder;
 const stateEvent = new Instance("RemoteEvent");
 stateEvent.Name = "AdminStateEvent";
 stateEvent.Parent = remotesFolder;
+
+const devRoleEvent = new Instance("RemoteEvent");
+devRoleEvent.Name = "DevSwitchRole";
+devRoleEvent.Parent = remotesFolder;
+
+const VALID_ROLES = new Set<string>(["user", "tester", "moderator", "admin", "buddy", "developer"]);
+
 
 function getPlayerNames(): string[] {
   return Players.GetPlayers().map((p) => p.Name);
@@ -60,6 +67,8 @@ function buildCommandsForRole(role: RoleName): CommandSpec[] {
 
 function sendInit(player: Player) {
   const role = getRole(player);
+  player.SetAttribute("IsBaseDev", getBaseRole(player) === "developer");
+  player.SetAttribute("CurrentRole", role);
 
   if (!isStaff(role)) {
     stateEvent.FireClient(player, "unauthorized", { role });
@@ -129,4 +138,18 @@ adminEvent.OnServerEvent.Connect((player: Player, commandId: unknown, rawArgs: u
     setTempRole: (target, newRole, durationSeconds) =>
       setTempRole(target, newRole, durationSeconds, sendInit, (p, msg) => sendLog(p, msg, "info")),
   });
+});
+
+// Developers can preview any role (including "user" or "tester") and always switch back
+// because this check reads `getBaseRole`, never the temporary override.
+devRoleEvent.OnServerEvent.Connect((player: Player, targetRole: unknown) => {
+  if (getBaseRole(player) !== "developer") return;
+  if (!typeIs(targetRole, "string")) return;
+  const clean = targetRole.lower();
+  if (!VALID_ROLES.has(clean)) return;
+
+  setTempRole(player, clean as RoleName, undefined, sendInit, (p, msg) => sendLog(p, msg, "info"));
+  player.SetAttribute("CurrentRole", clean);
+  const fx = ReplicatedStorage.FindFirstChild("Match")?.FindFirstChild("Effect") as RemoteEvent | undefined;
+  fx?.FireClient(player, "banner", `Previewing role: ${clean}`);
 });

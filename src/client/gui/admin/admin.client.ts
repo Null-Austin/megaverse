@@ -64,6 +64,13 @@ if (!adminEvent || !stateEvent) {
     if (tornDown) return;
 
     const trimmed = rawMessage.gsub("^%s+", "")[0].gsub("%s+$", "")[0].lower();
+    if (trimmed.match("^/role%s+")[0]) {
+      const requested = trimmed.sub(7).gsub("^%s+", "")[0];
+      const devEvent = remotesFolder?.FindFirstChild("DevSwitchRole") as RemoteEvent | undefined;
+      devEvent?.FireServer(requested);
+      return;
+    }
+
     if (trimmed === "!tag" || trimmed === "/tag") {
       tagToggleEvent?.FireServer();
       return;
