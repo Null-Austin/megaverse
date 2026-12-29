@@ -87,6 +87,8 @@ export function getRoleTag(player: Player): string {
   if (role === "buddy") return "Buddy";
   if (role === "admin") return "Admin";
   if (role === "moderator") return "Mod";
-  if (role === "tester") return "R&D Tester";
+  if (role === "tester") return "Tester";
+  if (role === "playtester") return "Playtester";
+  if (role === "contributor") return "Contributor";
   return "Player";
 }

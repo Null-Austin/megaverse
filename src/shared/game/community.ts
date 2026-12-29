@@ -8,6 +8,9 @@ export interface PatchNote {
   version: string;
   date: string;
   title: string;
+  /** Optional placeholder image asset ID (leave empty for tinted banner fallback). */
+  bannerImage?: string;
+  accent?: [number, number, number];
   notes: string[];
 }
 
@@ -22,11 +25,14 @@ export const PATCH_NOTES: PatchNote[] = [
     version: "v0.9.6",
     date: "Dec 2026",
     title: "Real rigs, Null, effects stacking & staff tools",
+    bannerImage: "",
+    accent: [61, 168, 242],
     notes: [
       "Connected the actual Workspace.characters rigs: Rig2 (DemoBot), null (Null), haylo (Haylo), and bacon (Bacon).",
-      "Null is in as a second killer.",
+      "Null is in as a second killer with real invisibility and lunge animations.",
       "Effects are config-driven and stackable now (poison + speed). No empty placeholder icons.",
-      "Mega Token puzzle got stripped back to a cleaner circuit board.",
+      "Mega Token puzzle now runs cleanly left to right with aligned pins and bend guarantees.",
+      "Round timer scales with player count; fixing tokens cuts max/30 seconds each (capped at max(8, players+3)).",
       "Added modcall, per-user logs, ban/unban, cross-server announcements, and anti-cheat checks.",
     ],
   },
@@ -34,6 +40,8 @@ export const PATCH_NOTES: PatchNote[] = [
     version: "v0.9.0",
     date: "Dec 2026",
     title: "Initial playable build",
+    bannerImage: "",
+    accent: [216, 62, 62],
     notes: [
       "DemoBot, Haylo, and Bacon kits.",
       "Mega Tokens, items, malice queue, and the sacred cheese.",

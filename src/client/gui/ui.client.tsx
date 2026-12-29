@@ -13,7 +13,8 @@ import { Menu } from "./menu/menu";
 import { Results } from "./match/results";
 import { TokenGame } from "./match/token-game";
 import { useScale } from "./components/use-scale";
-import { BORDER, CORNER_CTRL, DARK, GOLD, WHITE } from "./common/theme";
+import { BG_BASE, BG_ELEVATED, BORDER, GOLD, WHITE } from "./common/theme";
+import { Button } from "./common/widgets";
 
 const localPlayer = Players.LocalPlayer;
 
@@ -21,36 +22,39 @@ const localPlayer = Players.LocalPlayer;
 function StaffButtons({ modOpen, toggleMod }: { modOpen: boolean; toggleMod: () => void }) {
   const scale = useScale(1100, 620, 0.7);
   return (
-    <screengui key="AdminButton" ResetOnSpawn={false}>
-      <frame AnchorPoint={new Vector2(1, 0)} Position={new UDim2(1, -12, 0, 8)} Size={UDim2.fromOffset(170, 30)} BackgroundTransparency={1}>
+    <screengui key="AdminButton" ResetOnSpawn={false} IgnoreGuiInset={true} DisplayOrder={12}>
+      <frame
+        AnchorPoint={new Vector2(1, 0)}
+        Position={new UDim2(1, -12, 0, 12)}
+        Size={UDim2.fromOffset(172, 28)}
+        BackgroundTransparency={1}
+      >
         <uiscale Scale={scale} />
-        <uilistlayout FillDirection={Enum.FillDirection.Horizontal} HorizontalAlignment={Enum.HorizontalAlignment.Right} Padding={new UDim(0, 5)} />
-        <textbutton
-          Size={UDim2.fromOffset(82, 28)}
-          BackgroundColor3={DARK}
-          BorderSizePixel={0}
-          Text={modOpen ? "Close Desk" : "Staff Desk"}
-          TextColor3={GOLD}
-          TextSize={11}
-          Font={Enum.Font.RobotoMono}
-          Event={{ Activated: toggleMod }}
-        >
-          <uicorner CornerRadius={CORNER_CTRL} />
-          <uistroke Color={modOpen ? GOLD : BORDER} Thickness={1} />
-        </textbutton>
-        <textbutton
-          Size={UDim2.fromOffset(72, 28)}
-          BackgroundColor3={DARK}
-          BorderSizePixel={0}
-          Text="Admin"
-          TextColor3={WHITE}
-          TextSize={11}
-          Font={Enum.Font.RobotoMono}
-          Event={{ Activated: () => AdminController.toggle() }}
-        >
-          <uicorner CornerRadius={CORNER_CTRL} />
-          <uistroke Color={BORDER} Thickness={1} />
-        </textbutton>
+        <uilistlayout
+          FillDirection={Enum.FillDirection.Horizontal}
+          HorizontalAlignment={Enum.HorizontalAlignment.Right}
+          Padding={new UDim(0, 5)}
+        />
+        <Button
+          text={modOpen ? "Close Desk" : "Staff Desk"}
+          size={UDim2.fromOffset(88, 28)}
+          color={modOpen ? BG_ELEVATED : BG_BASE}
+          borderColor={modOpen ? GOLD : BORDER}
+          textColor={GOLD}
+          textSize={11}
+          mono
+          onClick={toggleMod}
+        />
+        <Button
+          text="Admin"
+          size={UDim2.fromOffset(74, 28)}
+          color={BG_BASE}
+          borderColor={BORDER}
+          textColor={WHITE}
+          textSize={11}
+          mono
+          onClick={() => AdminController.toggle()}
+        />
       </frame>
     </screengui>
   );

@@ -112,7 +112,12 @@ function attachFx(character: Model) {
   const preset = PRESETS[tag];
   if (!preset) return;
 
-  const target = (character.FindFirstChild(preset.limb) ?? character.FindFirstChild("HumanoidRootPart")) as BasePart | undefined;
+  const r6Alt = preset.limb === "UpperTorso" || preset.limb === "LowerTorso" ? "Torso" : undefined;
+  const target = (
+    character.FindFirstChild(preset.limb) ??
+    (r6Alt ? character.FindFirstChild(r6Alt) : undefined) ??
+    character.FindFirstChild("HumanoidRootPart")
+  ) as BasePart | undefined;
   if (!target) return;
 
   const emitter = new Instance("ParticleEmitter");
@@ -139,9 +144,13 @@ function attachFx(character: Model) {
 
 function watchCharacter(character: Model) {
   attachFx(character);
-  character.GetAttributeChangedSignal("SkinFx").Connect(() => attachFx(character));
-  character.AncestryChanged.Connect((_, parent) => {
-    if (!parent) clearFx(character);
+  const c1 = character.GetAttributeChangedSignal("SkinFx").Connect(() => attachFx(character));
+  const c2 = character.AncestryChanged.Connect((_, parent) => {
+    if (!parent) {
+      clearFx(character);
+      c1.Disconnect();
+      c2.Disconnect();
+    }
   });
 }
 

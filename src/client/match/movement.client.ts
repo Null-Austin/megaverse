@@ -179,10 +179,17 @@ RunService.Heartbeat.Connect((dt) => {
 
 // --- things the server asks us to do to ourselves ---
 
-const ANIMS: Record<string, [string, number]> = {
-  heavy: ["rbxassetid://522635514", 0.55],
-  lunge: ["rbxassetid://522638767", 0.7],
+const ANIMS_R15: Record<string, [string, number]> = {
+  slash: ["rbxassetid://522635514", 1.25],
+  heavy: ["rbxassetid://522635514", 0.7],
+  lunge: ["rbxassetid://522638767", 0.9],
   cheer: ["rbxassetid://507770677", 1.4],
+};
+const ANIMS_R6: Record<string, [string, number]> = {
+  slash: ["rbxassetid://129967390", 1.2],
+  heavy: ["rbxassetid://129967390", 0.7],
+  lunge: ["rbxassetid://129967478", 0.95],
+  cheer: ["rbxassetid://129423030", 1.3],
 };
 const loaded = new Map<string, Animation>();
 
@@ -191,14 +198,17 @@ effects.OnClientEvent.Connect((kind: unknown, value: unknown) => {
     humanoid.ChangeState(Enum.HumanoidStateType.Freefall);
     root.AssemblyLinearVelocity = value;
   } else if (kind === "anim" && typeIs(value, "string")) {
-    const entry = ANIMS[value];
-    const animator = humanoid?.FindFirstChildOfClass("Animator");
+    if (!humanoid) return;
+    const isR6 = humanoid.RigType === Enum.HumanoidRigType.R6;
+    const entry = (isR6 ? ANIMS_R6 : ANIMS_R15)[value];
+    const animator = humanoid.FindFirstChildOfClass("Animator");
     if (!entry || !animator) return;
-    let animation = loaded.get(value);
+    const key = `${isR6 ? "r6" : "r15"}:${value}`;
+    let animation = loaded.get(key);
     if (!animation) {
       animation = new Instance("Animation");
       animation.AnimationId = entry[0];
-      loaded.set(value, animation);
+      loaded.set(key, animation);
     }
     const track = animator.LoadAnimation(animation);
     track.Priority = Enum.AnimationPriority.Action2;

@@ -36,6 +36,7 @@ const sessions = new Map<Player, Session>();
 let needed = 0;
 let fixed = 0;
 let onEnough: (() => void) | undefined;
+let onEach: (() => void) | undefined;
 
 function close(player: Player, reason: string) {
   if (!sessions.delete(player)) return;
@@ -52,6 +53,7 @@ function deal(player: Player, station: Station, opened: number) {
 
 function finish(station: Station) {
   if (station.done || !station.part.IsDescendantOf(Workspace)) return;
+  if (fixed >= needed) return;
   station.done = true;
   station.charge = BOARDS;
   station.prompt.Destroy();
@@ -68,12 +70,29 @@ function finish(station: Station) {
 
   fixed++;
   match.SetAttribute("Tokens", fixed);
-  if (fixed === needed) onEnough?.();
+  onEach?.();
+  if (fixed >= needed) {
+    // lock out any leftover unfixed stations once the match cap is reached
+    for (const s of stations) {
+      if (!s.done && s.prompt.Parent) s.prompt.Enabled = false;
+    }
+    for (const [player] of sessions) close(player, "done");
+    onEnough?.();
+  }
 }
 
 function open(player: Player, station: Station) {
   const character = player.Character;
-  if (station.done || !character || fighters.get(player)?.side !== "survivor" || !isAlive(player)) return;
+  if (
+    station.done ||
+    fixed >= needed ||
+    !character ||
+    fighters.get(player)?.side !== "survivor" ||
+    !isAlive(player) ||
+    hasStatus(character, "Stun") ||
+    hasStatus(character, "Ragdoll") ||
+    hasStatus(character, "Rooted")
+  ) return;
   deal(player, station, Workspace.GetServerTimeNow());
 }
 
@@ -145,16 +164,17 @@ function label(station: BasePart) {
   return text;
 }
 
-// spots = every token part on the map. only some of them show up each round
-export function startTokens(spots: BasePart[], wanted: number, enough: () => void) {
+// spots = every token part on the map. spawn up to `cap` tokens for the round
+export function startTokens(spots: BasePart[], cap: number, enough: () => void, each?: () => void) {
   clearTokens();
   onEnough = enough;
+  onEach = each;
 
   const pool = [...spots];
-  const count = math.min(pool.size(), math.random(7, 8));
+  const count = math.min(pool.size(), cap);
   while (pool.size() > count) pool.remove(math.random(0, pool.size() - 1))!.Destroy();
 
-  needed = math.min(wanted, pool.size());
+  needed = math.min(cap, pool.size());
   match.SetAttribute("Tokens", 0);
   match.SetAttribute("TokensNeeded", needed);
 
@@ -185,5 +205,8 @@ export function clearTokens() {
   stations = [];
   fixed = 0;
   needed = 0;
+  onEnough = undefined;
+  onEach = undefined;
   match.SetAttribute("Tokens", undefined);
+  match.SetAttribute("TokenTimeCut", undefined);
 }

@@ -40,14 +40,27 @@ function pick(): [string, number] {
   return ["", 0];
 }
 
-RunService.Heartbeat.Connect(() => {
-  const [id, volume] = pick();
-  if (sound.SoundId !== id) {
-    sound.Stop();
-    sound.SoundId = id;
-    if (id !== "") sound.Play();
+let scanAcc = 0;
+let targetId = "";
+let targetVol = 0;
+
+RunService.Heartbeat.Connect((dt) => {
+  scanAcc += dt;
+  if (scanAcc >= 0.1) {
+    scanAcc = 0;
+    const [id, volume] = pick();
+    targetId = id;
+    targetVol = volume;
+    group.Volume = optionValue(player, "music");
+    sfx.Volume = optionValue(player, "sfx");
   }
-  sound.Volume = volume;
-  group.Volume = optionValue(player, "music");
-  sfx.Volume = optionValue(player, "sfx");
+
+  if (sound.SoundId !== targetId) {
+    sound.Stop();
+    sound.Volume = 0;
+    sound.SoundId = targetId;
+    if (targetId !== "") sound.Play();
+  }
+  const alpha = 1 - math.exp(-5 * dt);
+  sound.Volume += (targetVol - sound.Volume) * alpha;
 });

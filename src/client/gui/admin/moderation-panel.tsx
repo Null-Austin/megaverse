@@ -1,17 +1,17 @@
 import React, { useEffect, useState } from "@rbxts/react";
-import { Players, ReplicatedStorage } from "@rbxts/services";
+import { Players, ReplicatedStorage, SoundService } from "@rbxts/services";
 import type { AntiCheatFlag, AuditLogEntry, BanRecord, ModActionType, ModerationCase, PlayerReport } from "shared/moderation/types";
 import { useScale } from "../components/use-scale";
 
 // Classic utilitarian 2013-2016 Roblox Admin Portal palette — intentionally raw, dense, functional
-const SHEET = Color3.fromRGB(238, 240, 244);
-const HEADER = Color3.fromRGB(56, 86, 134);
-const PANEL = Color3.fromRGB(255, 255, 255);
-const ROW_ALT = Color3.fromRGB(228, 234, 244);
-const LINE = Color3.fromRGB(162, 174, 194);
-const INK = Color3.fromRGB(24, 28, 36);
-const MUTED = Color3.fromRGB(92, 102, 118);
-const LINK = Color3.fromRGB(36, 84, 178);
+const SHEET = Color3.fromRGB(18, 20, 25);
+const HEADER = Color3.fromRGB(30, 38, 52);
+const PANEL = Color3.fromRGB(24, 27, 33);
+const ROW_ALT = Color3.fromRGB(30, 34, 42);
+const LINE = Color3.fromRGB(56, 62, 74);
+const INK = Color3.fromRGB(234, 238, 244);
+const MUTED = Color3.fromRGB(142, 150, 164);
+const LINK = Color3.fromRGB(96, 164, 240);
 const WARN_RED = Color3.fromRGB(178, 48, 48);
 const PROTECTED_BG = Color3.fromRGB(205, 86, 82);
 
@@ -24,12 +24,24 @@ interface BanWaveItem {
   reasons: string[];
 }
 
+const UI_ON = Color3.fromRGB(48, 128, 76);
+
+function uiPing(pitch: number, volume = 0.2) {
+  const s = new Instance("Sound");
+  s.SoundId = "rbxasset://sounds/clickfast.wav";
+  s.Volume = volume;
+  s.PlaybackSpeed = pitch;
+  s.Parent = SoundService;
+  s.Play();
+  s.Ended.Once(() => s.Destroy());
+}
+
 function Btn({ text, size, pos, onClick, bg, fg }: { text: string; size: UDim2; pos?: UDim2; onClick: () => void; bg?: Color3; fg?: Color3 }) {
   return (
     <textbutton
       Size={size}
       Position={pos}
-      BackgroundColor3={bg ?? Color3.fromRGB(224, 228, 236)}
+      BackgroundColor3={bg ?? Color3.fromRGB(36, 41, 50)}
       BorderSizePixel={1}
       BorderColor3={LINE}
       Font={Enum.Font.GothamMedium}
@@ -59,6 +71,11 @@ export function ModerationPanel({ onClose }: { onClose: () => void }) {
   const [announceText, setAnnounceText] = useState("");
   const [joinQuery, setJoinQuery] = useState("");
   const [status, setStatus] = useState("");
+  const [hideAdmin, setHideAdmin] = useState(true);
+  const [announceAction, setAnnounceAction] = useState(false);
+  const [serverOnly, setServerOnly] = useState(false);
+  const [banDuration, setBanDuration] = useState<number>(86400);
+  const [cmdLine, setCmdLine] = useState("");
 
   const invoke = (action: string, payload?: unknown) => {
     const remote = ReplicatedStorage.FindFirstChild("ModerationRemotes")?.FindFirstChild("StaffQuery") as RemoteFunction | undefined;
@@ -91,21 +108,46 @@ export function ModerationPanel({ onClose }: { onClose: () => void }) {
     });
   };
 
-  const act = (kind: ModActionType, durationSeconds?: number) => {
+  const act = (kind: ModActionType, durationSeconds?: number, overrideReason?: string) => {
     if (!target) return;
+    uiPing(kind === "kick" || kind === "ban" || kind === "tempban" ? 0.75 : 1.15);
     task.spawn(() => {
+      const rText = overrideReason ?? noteInput;
       const res = invoke("act", {
         targetId: target.UserId,
         targetName: target.Name,
         kind,
-        reason: noteInput.size() > 0 ? noteInput : `${kind} via console`,
+        reason: rText.size() > 0 ? rText : `${kind} via console`,
         durationSeconds,
+        hideAdmin,
+        announce: announceAction,
+        serverOnly,
       });
       setStatus(tostring(res?.message ?? "Done"));
       setNoteInput("");
       loadDossier(target);
       refresh();
     });
+  };
+
+  const runCmdLine = () => {
+    const raw = cmdLine.sub(1, 200);
+    setCmdLine("");
+    if (raw.size() === 0) return;
+    const clean = raw.sub(1, 1) === ";" ? raw.sub(2) : raw;
+    const parts = clean.split(" ");
+    const verb = (parts[0] ?? "").lower();
+    const rest = parts.filter((_, idx) => idx > 0).join(" ");
+    if (verb === "warn") act("warn", undefined, rest);
+    else if (verb === "kick") act("kick", undefined, rest);
+    else if (verb === "ban") act("ban", undefined, rest);
+    else if (verb === "tempban") act("tempban", banDuration, rest);
+    else if (verb === "unban") act("unban", undefined, rest);
+    else if (verb === "note") act("note", undefined, rest);
+    else if (verb === "wave") runWave();
+    else if (verb === "ac" && rest.lower() === "on" && !acEnabled) toggleAc();
+    else if (verb === "ac" && rest.lower() === "off" && acEnabled) toggleAc();
+    else setStatus(`Unknown cmd: ;${verb}`);
   };
 
   const triage = (reportId: string, state: "resolved" | "dismissed") => {
@@ -303,21 +345,33 @@ export function ModerationPanel({ onClose }: { onClose: () => void }) {
                 />
                 <frame Position={UDim2.fromOffset(0, targetProtected ? 70 : 50)} Size={new UDim2(1, 0, 0, 22)} BackgroundTransparency={1}>
                   <uilistlayout FillDirection={Enum.FillDirection.Horizontal} Padding={new UDim(0, 4)} />
-                  <Btn text="Note" size={UDim2.fromOffset(52, 22)} onClick={() => act("note")} />
-                  <Btn text="Srv Note" size={UDim2.fromOffset(62, 22)} onClick={() => act("server_note")} />
-                  <Btn text="Warn" size={UDim2.fromOffset(52, 22)} onClick={() => act("warn")} />
-                  <Btn text="Kick" size={UDim2.fromOffset(52, 22)} bg={WARN_RED} fg={new Color3(1, 1, 1)} onClick={() => act("kick")} />
+                  <Btn text="Note" size={UDim2.fromOffset(48, 22)} onClick={() => act("note")} />
+                  <Btn text="Srv Note" size={UDim2.fromOffset(58, 22)} onClick={() => act("server_note")} />
+                  <Btn text="Warn" size={UDim2.fromOffset(48, 22)} onClick={() => act("warn")} />
+                  <Btn text="Kick" size={UDim2.fromOffset(48, 22)} bg={WARN_RED} fg={new Color3(1, 1, 1)} onClick={() => act("kick")} />
                   {advanced && (
                     <>
-                      <Btn text="Ban 1d" size={UDim2.fromOffset(54, 22)} bg={WARN_RED} fg={new Color3(1, 1, 1)} onClick={() => act("tempban", 86400)} />
-                      <Btn text="Perm Ban" size={UDim2.fromOffset(64, 22)} bg={WARN_RED} fg={new Color3(1, 1, 1)} onClick={() => act("ban")} />
-                      <Btn text="Unban" size={UDim2.fromOffset(54, 22)} onClick={() => act("unban")} />
+                      <Btn text="Temp Ban" size={UDim2.fromOffset(62, 22)} bg={WARN_RED} fg={new Color3(1, 1, 1)} onClick={() => act("tempban", banDuration)} />
+                      <Btn text="Perm Ban" size={UDim2.fromOffset(62, 22)} bg={WARN_RED} fg={new Color3(1, 1, 1)} onClick={() => act("ban")} />
+                      <Btn text="Unban" size={UDim2.fromOffset(50, 22)} onClick={() => act("unban")} />
                     </>
                   )}
                 </frame>
 
+                {advanced && (
+                  <frame Position={UDim2.fromOffset(0, targetProtected ? 96 : 76)} Size={new UDim2(1, 0, 0, 22)} BackgroundTransparency={1}>
+                    <uilistlayout FillDirection={Enum.FillDirection.Horizontal} Padding={new UDim(0, 4)} />
+                    <Btn text={hideAdmin ? "Hide: ON" : "Hide: OFF"} size={UDim2.fromOffset(70, 20)} bg={hideAdmin ? UI_ON : ROW_ALT} onClick={() => setHideAdmin((v) => !v)} />
+                    <Btn text={announceAction ? "Announce: ON" : "Announce: OFF"} size={UDim2.fromOffset(92, 20)} bg={announceAction ? UI_ON : ROW_ALT} onClick={() => setAnnounceAction((v) => !v)} />
+                    <Btn text={serverOnly ? "SrvBan: ON" : "SrvBan: OFF"} size={UDim2.fromOffset(82, 20)} bg={serverOnly ? UI_ON : ROW_ALT} onClick={() => setServerOnly((v) => !v)} />
+                    <Btn text="1h" size={UDim2.fromOffset(30, 20)} bg={banDuration === 3600 ? HEADER : ROW_ALT} onClick={() => setBanDuration(3600)} />
+                    <Btn text="1d" size={UDim2.fromOffset(30, 20)} bg={banDuration === 86400 ? HEADER : ROW_ALT} onClick={() => setBanDuration(86400)} />
+                    <Btn text="7d" size={UDim2.fromOffset(30, 20)} bg={banDuration === 604800 ? HEADER : ROW_ALT} onClick={() => setBanDuration(604800)} />
+                  </frame>
+                )}
+
                 {/* User Log + AC Flags Table */}
-                <scrollingframe Position={UDim2.fromOffset(0, targetProtected ? 98 : 78)} Size={new UDim2(1, 0, 1, -(targetProtected ? 102 : 82))} BackgroundColor3={SHEET} BorderSizePixel={1} BorderColor3={LINE} ScrollBarThickness={4} CanvasSize={new UDim2()} AutomaticCanvasSize={Enum.AutomaticSize.Y}>
+                <scrollingframe Position={UDim2.fromOffset(0, (targetProtected ? 98 : 78) + (advanced ? 26 : 0))} Size={new UDim2(1, 0, 1, -((targetProtected ? 102 : 82) + (advanced ? 54 : 0)))} BackgroundColor3={SHEET} BorderSizePixel={1} BorderColor3={LINE} ScrollBarThickness={4} CanvasSize={new UDim2()} AutomaticCanvasSize={Enum.AutomaticSize.Y}>
                   <uilistlayout Padding={new UDim(0, 1)} />
                   {history.map((c, i) => (
                     <textlabel
@@ -336,6 +390,26 @@ export function ModerationPanel({ onClose }: { onClose: () => void }) {
                     <textlabel Size={new UDim2(1, 0, 0, 22)} BackgroundTransparency={1} Font={Enum.Font.RobotoMono} Text="  No logs recorded." TextSize={10} TextColor3={MUTED} TextXAlignment={Enum.TextXAlignment.Left} />
                   )}
                 </scrollingframe>
+
+                {advanced && (
+                  <frame AnchorPoint={new Vector2(0, 1)} Position={UDim2.fromScale(0, 1)} Size={new UDim2(1, 0, 0, 24)} BackgroundColor3={PANEL} BorderSizePixel={1} BorderColor3={LINE}>
+                    <textbox
+                      Position={UDim2.fromOffset(6, 0)}
+                      Size={new UDim2(1, -68, 1, 0)}
+                      BackgroundTransparency={1}
+                      Font={Enum.Font.RobotoMono}
+                      Text={cmdLine}
+                      PlaceholderText=";warn / ;kick / ;tempban / ;ban / ;note / ;wave / ;ac off"
+                      TextSize={10}
+                      TextColor3={INK}
+                      TextXAlignment={Enum.TextXAlignment.Left}
+                      ClearTextOnFocus={false}
+                      Change={{ Text: (b) => b.Text !== cmdLine && setCmdLine(b.Text.sub(1, 160)) }}
+                      Event={{ FocusLost: (_b, enter) => enter && runCmdLine() }}
+                    />
+                    <Btn text="Run" size={UDim2.fromOffset(54, 20)} pos={new UDim2(1, -56, 0, 2)} bg={HEADER} fg={new Color3(1, 1, 1)} onClick={runCmdLine} />
+                  </frame>
+                )}
               </frame>
             </frame>
           )}

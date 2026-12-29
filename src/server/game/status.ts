@@ -17,23 +17,47 @@ export function clearStatus(character: Model, name: StatusName) {
   character.SetAttribute(`Fx_${name}`, undefined);
 }
 
+interface InvisRecord {
+  token: number;
+  hidden: Map<BasePart | Decal, number>;
+  guis: BillboardGui[];
+}
+
+const invisRecords = new Map<Model, InvisRecord>();
+
 export function setInvisible(character: Model, seconds: number) {
   addStatus(character, "Invis", seconds);
 
-  const hidden = new Map<BasePart | Decal, number>();
-  const guis: BillboardGui[] = [];
-  for (const item of character.GetDescendants()) {
-    if ((item.IsA("BasePart") || item.IsA("Decal")) && item.Transparency < 1) {
-      hidden.set(item, item.Transparency);
-      item.Transparency = 1;
-    } else if (item.IsA("BillboardGui") && item.Enabled) {
-      guis.push(item);
-      item.Enabled = false;
+  let record = invisRecords.get(character);
+  if (!record) {
+    record = {
+      token: 0,
+      hidden: new Map<BasePart | Decal, number>(),
+      guis: [],
+    };
+    for (const item of character.GetDescendants()) {
+      if ((item.IsA("BasePart") || item.IsA("Decal")) && item.Transparency < 1) {
+        record.hidden.set(item, item.Transparency);
+        item.Transparency = 1;
+      } else if (item.IsA("BillboardGui") && item.Enabled) {
+        record.guis.push(item);
+        item.Enabled = false;
+      }
     }
+    invisRecords.set(character, record);
+    character.Destroying.Once(() => invisRecords.delete(character));
   }
 
+  const token = ++record.token;
   task.delay(seconds, () => {
-    for (const [item, was] of hidden) item.Transparency = was;
-    for (const gui of guis) gui.Enabled = true;
+    const current = invisRecords.get(character);
+    if (!current || current.token !== token) return;
+    for (const [item, was] of current.hidden) {
+      if (item.Parent) item.Transparency = was;
+    }
+    for (const gui of current.guis) {
+      if (gui.Parent) gui.Enabled = true;
+    }
+    invisRecords.delete(character);
   });
 }

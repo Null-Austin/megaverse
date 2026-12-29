@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from "@rbxts/react";
 import { Players, RunService, Workspace } from "@rbxts/services";
 import { getMatch } from "shared/game/net";
-import { BLUE, BORDER, CARD, CORNER_CTRL, DARK, GOLD, GREY, PUTTY, RED, WHITE } from "../common/theme";
+import { BG_BASE, BG_ELEVATED, BLUE, BORDER, GOLD, GREY, PUTTY, RED, WHITE } from "../common/theme";
 import { createTopbarButton } from "../common/topbar";
-import { Button, Label } from "../common/widgets";
+import { Badge, Button, Label, ModalShell, Panel } from "../common/widgets";
 import { useScale } from "../components/use-scale";
 import { CommunityBoard } from "./community";
 import { InventoryPage, ShopPage } from "./cosmetics";
@@ -17,10 +17,18 @@ type Page = "inventory" | "shop" | "board" | "report" | "settings";
 
 const attr = <T,>(name: string, fallback: T) => (player.GetAttribute(name) as T | undefined) ?? fallback;
 
+const PAGE_META: Record<Page, { title: string; accent: Color3 }> = {
+  inventory: { title: "LOADOUT", accent: BLUE },
+  shop: { title: "SHOP", accent: GOLD },
+  board: { title: "COMMUNITY", accent: GOLD },
+  report: { title: "REPORT", accent: RED },
+  settings: { title: "SETTINGS", accent: BLUE },
+};
+
 export function Menu() {
   const [page, setPage] = useState<Page>();
   const [, redraw] = useState(0);
-  const scale = useScale(820, 520, 0.5, 1.1);
+  const scale = useScale(840, 540, 0.5, 1.1);
 
   useEffect(() => {
     let waited = 0;
@@ -30,8 +38,15 @@ export function Menu() {
       waited = 0;
       redraw((n) => n + 1);
     });
-    // Optional TopbarPlus button for Menu when package is installed
-    const tb = createTopbarButton("Menu", "Left", (sel) => setPage(sel ? "inventory" : undefined));
+    const tb = createTopbarButton("Menu", "Left", (sel) => {
+      if (!sel) {
+        setPage(undefined);
+        return;
+      }
+      const p = (match.GetAttribute("Phase") as string | undefined) ?? "waiting";
+      const inMatch = player.GetAttribute("Role") !== "spectator" && (p === "intro" || p === "loading" || p === "round");
+      setPage(inMatch ? "settings" : "inventory");
+    });
     return () => {
       beat.Disconnect();
       tb?.destroy();
@@ -61,76 +76,77 @@ export function Menu() {
   const open = pages.some(([id]) => id === page) ? page : undefined;
   const endsAt = match.GetAttribute("EndsAt") as number | undefined;
   const timeLeft = endsAt !== undefined ? math.max(0, math.ceil(endsAt - Workspace.GetServerTimeNow())) : undefined;
+  const points = attr("Points", 0);
+  const malice = attr("Malice", 1);
 
   return (
     <screengui key="Menu" ResetOnSpawn={false} IgnoreGuiInset={true} DisplayOrder={5} ZIndexBehavior={Enum.ZIndexBehavior.Sibling}>
-      {/* Clean left rail — no topbar overlap, no public R&D/staff leaks */}
+      {/* Clean left rail — active accent bar, zero topbar overlap, zero staff leaks */}
       <frame
         AnchorPoint={new Vector2(0, 0.5)}
         Position={new UDim2(0, 12, playing ? 0.34 : 0.5, 0)}
-        Size={UDim2.fromOffset(106, 260)}
+        Size={UDim2.fromOffset(112, 268)}
         BackgroundTransparency={1}
       >
         <uiscale Scale={math.max(0.75, scale)} />
-        <uilistlayout Padding={new UDim(0, 4)} SortOrder={Enum.SortOrder.LayoutOrder} VerticalAlignment={Enum.VerticalAlignment.Center} />
+        <uilistlayout
+          Padding={new UDim(0, 4)}
+          SortOrder={Enum.SortOrder.LayoutOrder}
+          VerticalAlignment={Enum.VerticalAlignment.Center}
+        />
 
         {!playing && (
-          <frame LayoutOrder={0} Size={UDim2.fromOffset(106, 36)} BackgroundColor3={DARK} BackgroundTransparency={0.18} BorderSizePixel={0}>
-            <uistroke Color={BORDER} Thickness={1} />
-            <Label text={`${attr("Points", 0)} PP`} size={new UDim2(1, -10, 0, 16)} position={UDim2.fromOffset(6, 3)} color={GOLD} textSize={12} mono />
-            <Label text={`malice ${attr("Malice", 1)}`} size={new UDim2(1, -10, 0, 12)} position={UDim2.fromOffset(6, 19)} color={GREY} textSize={10} mono />
-          </frame>
+          <Panel order={0} size={UDim2.fromOffset(112, 42)} accentLeft={GOLD} padding={0}>
+            <Label text={`${points} PP`} size={new UDim2(1, -14, 0, 18)} position={UDim2.fromOffset(10, 5)} color={GOLD} textSize={12} mono />
+            <Label text={`malice ${malice}`} size={new UDim2(1, -14, 0, 13)} position={UDim2.fromOffset(10, 23)} color={GREY} textSize={10} mono />
+          </Panel>
         )}
 
-        {pages.map(([id, label], i) => (
-          <Button
-            key={id}
-            order={i + 1}
-            text={label}
-            size={UDim2.fromOffset(106, playing ? 26 : 30)}
-            color={open === id ? CARD : DARK}
-            borderColor={open === id ? (id === "report" ? RED : BLUE) : BORDER}
-            textColor={open === id ? WHITE : PUTTY}
-            onClick={() => setPage(open === id ? undefined : id)}
-          />
-        ))}
+        {pages.map(([id, label], i) => {
+          const active = open === id;
+          const accent = PAGE_META[id].accent;
+          return (
+            <Button
+              key={id}
+              order={i + 1}
+              text={label}
+              size={UDim2.fromOffset(112, playing ? 26 : 30)}
+              color={active ? BG_ELEVATED : BG_BASE}
+              borderColor={active ? accent : BORDER}
+              textColor={active ? WHITE : PUTTY}
+              accentBar={active ? accent : undefined}
+              onClick={() => setPage(active ? undefined : id)}
+            />
+          );
+        })}
       </frame>
 
       {open !== undefined && (
-        <frame
+        <ModalShell
           key={open}
-          AnchorPoint={new Vector2(0.5, 0.5)}
-          Position={UDim2.fromScale(0.52, 0.52)}
-          Size={UDim2.fromOffset(640, 396)}
-          BackgroundColor3={DARK}
-          BackgroundTransparency={0.04}
-          BorderSizePixel={0}
-          Active={true}
-        >
-          <uiscale Scale={scale} />
-          <uistroke Color={BORDER} Thickness={1} />
-
-          <frame Size={new UDim2(1, 0, 0, 30)} BackgroundColor3={CARD} BorderSizePixel={0}>
-            <Label text={open.upper()} size={new UDim2(1, -180, 1, 0)} position={UDim2.fromOffset(10, 0)} textSize={12} mono />
-            <Label
-              text={phase === "intermission" && timeLeft !== undefined ? `${timeLeft}s` : `${attr("Points", 0)} PP`}
-              size={new UDim2(0, 90, 1, 0)}
-              position={new UDim2(1, -128, 0, 0)}
-              color={GOLD}
-              textSize={11}
-              mono
+          title={PAGE_META[open].title}
+          accent={PAGE_META[open].accent}
+          size={UDim2.fromOffset(664, 412)}
+          position={UDim2.fromScale(0.53, 0.52)}
+          scale={scale}
+          scrim={true}
+          rightSlot={
+            <Badge
+              text={phase === "intermission" && timeLeft !== undefined ? `NEXT ${timeLeft}s` : `${points} PP`}
+              color={phase === "intermission" ? BLUE : GOLD}
+              anchor={new Vector2(1, 0.5)}
+              position={new UDim2(1, -40, 0.5, 0)}
+              size={UDim2.fromOffset(78, 20)}
             />
-            <Button text="x" size={UDim2.fromOffset(24, 20)} position={new UDim2(1, -30, 0, 5)} onClick={() => setPage(undefined)} />
-          </frame>
-
-          <frame BackgroundTransparency={1} Position={UDim2.fromOffset(10, 38)} Size={new UDim2(1, -20, 1, -48)}>
-            {open === "inventory" && <InventoryPage />}
-            {open === "shop" && <ShopPage />}
-            {open === "board" && <CommunityBoard />}
-            {open === "report" && <ReportPage />}
-            {open === "settings" && <SettingsPage />}
-          </frame>
-        </frame>
+          }
+          onClose={() => setPage(undefined)}
+        >
+          {open === "inventory" && <InventoryPage />}
+          {open === "shop" && <ShopPage />}
+          {open === "board" && <CommunityBoard />}
+          {open === "report" && <ReportPage />}
+          {open === "settings" && <SettingsPage />}
+        </ModalShell>
       )}
     </screengui>
   );

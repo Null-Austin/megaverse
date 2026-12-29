@@ -1,5 +1,5 @@
-// the mega token minigame: turn the tiles until power gets from the left side to
-// the right side. each tile is 4 bits, one per arm.
+// The Mega Token minigame: route power cleanly from the left edge to the right edge.
+// Each tile is a 4-bit mask representing open trace arms (UP, RIGHT, DOWN, LEFT).
 
 export const UP = 1;
 export const RIGHT = 2;
@@ -9,20 +9,21 @@ export const LEFT = 8;
 export interface Board {
   size: number;
   tiles: number[];
-  // rows where the wire comes in (left) and goes out (right)
+  // Rows where power enters (left edge) and exits (right edge)
   inRow: number;
   outRow: number;
 }
 
-// quarter turns clockwise
+// Rotate tile arms clockwise by `times` quarter-turns
 export function turn(mask: number, times: number) {
-  for (let i = 0; i < times % 4; i++) mask = ((mask * 2) % 16) + math.floor(mask / 8);
-  return mask;
+  let out = mask;
+  for (let i = 0; i < times % 4; i++) out = ((out * 2) % 16) + math.floor(out / 8);
+  return out;
 }
 
 const has = (mask: number, arm: number) => bit32.band(mask, arm) !== 0;
 
-// [arm, the arm that has to meet it, row step, column step]
+// [outgoing arm, required neighbor arm, row step, col step]
 const SIDES: [number, number, number, number][] = [
   [UP, DOWN, -1, 0],
   [RIGHT, LEFT, 0, 1],
@@ -30,7 +31,7 @@ const SIDES: [number, number, number, number][] = [
   [LEFT, RIGHT, 0, -1],
 ];
 
-// which tiles have power right now, and did it make it out
+// Return set of currently powered tile indices and whether power reaches the right output pin
 export function flow(board: Board, tiles: number[]): [Set<number>, boolean] {
   const lit = new Set<number>();
   const start = board.inRow * board.size;
@@ -61,18 +62,38 @@ export function flow(board: Board, tiles: number[]): [Set<number>, boolean] {
 export function makeBoard(size: number): Board {
   const rng = new Random();
   const tiles: number[] = [];
+  const junk = [5, 10, 3, 6, 12, 9];
   for (let i = 0; i < size * size; i++) {
-    // junk tiles: straights and corners
-    const junk = [5, 10, 3, 6, 12, 9];
     tiles.push(junk[rng.NextInteger(0, junk.size() - 1)]);
   }
 
-  // lay a path column by column: go up or down to some row, then step right
-  const inRow = rng.NextInteger(0, size - 1);
+  // Keep entry & exit centered vertically on the left and right edges so flow always reads left -> right.
+  // For 3x3: row 1 -> row 1. For 4x4: pick row 1 or 2 -> matching row on the right edge (no awkward top-left starts).
+  const midLow = math.floor((size - 1) / 2);
+  const midHigh = math.ceil((size - 1) / 2);
+  const inRow = size % 2 === 1 ? midLow : rng.NextInteger(midLow, midHigh);
+  const outRow = inRow;
+
   let row = inRow;
   let from = LEFT;
+  let jogged = false;
+
   for (let col = 0; col < size; col++) {
-    const target = rng.NextInteger(0, size - 1);
+    let target: number;
+    if (col === size - 1) {
+      target = outRow;
+    } else if (col === 0) {
+      // Keep the first column on the entry row so power visibly enters straight from the left
+      target = inRow;
+    } else {
+      target = rng.NextInteger(0, size - 1);
+      if (target !== row) jogged = true;
+      // Guarantee at least one bend on the middle columns so the board isn't a trivial straight wire
+      if (!jogged && col === size - 2) {
+        target = row > 0 ? row - 1 : math.min(size - 1, row + 1);
+      }
+    }
+
     while (row !== target) {
       const down = target > row;
       tiles[row * size + col] = from + (down ? DOWN : UP);
@@ -83,9 +104,9 @@ export function makeBoard(size: number): Board {
     from = LEFT;
   }
 
-  const board: Board = { size, tiles, inRow, outRow: row };
+  const board: Board = { size, tiles, inRow, outRow };
   const solved = [...tiles];
-  // scramble, and don't hand out one that's already done
+  // Scramble every tile randomly, never dealing an already-solved board
   do {
     board.tiles = solved.map((mask) => turn(mask, rng.NextInteger(0, 3)));
   } while (flow(board, board.tiles)[1]);

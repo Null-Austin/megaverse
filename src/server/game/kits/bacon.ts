@@ -35,7 +35,7 @@ const token: AbilityFn = (info) => {
     return false;
   }
 
-  const hand = (info.character.FindFirstChild("RightHand") ?? info.root) as BasePart;
+  const hand = (info.character.FindFirstChild("RightHand") ?? info.character.FindFirstChild("Right Arm") ?? info.root) as BasePart;
 
   const part = new Instance("Part");
   part.Name = "MegaToken";
@@ -92,7 +92,7 @@ const token: AbilityFn = (info) => {
 const punch: AbilityFn = (info) => {
   effects.FireClient(info.player, "anim", "heavy");
 
-  const arm = (info.character.FindFirstChild("RightLowerArm") ?? info.root) as BasePart;
+  const arm = (info.character.FindFirstChild("RightLowerArm") ?? info.character.FindFirstChild("Right Arm") ?? info.root) as BasePart;
   const glow = new Instance("PointLight");
   glow.Range = 8;
   glow.Brightness = 4;

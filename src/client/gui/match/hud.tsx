@@ -10,11 +10,11 @@ const player = Players.LocalPlayer;
 const match = getMatch();
 const action = getActionRemote();
 
-const WHITE = Color3.fromRGB(240, 240, 240);
-const GREY = Color3.fromRGB(150, 150, 150);
-const PANEL = Color3.fromRGB(14, 14, 16);
-const RED = Color3.fromRGB(200, 45, 45);
-const BLUE = Color3.fromRGB(70, 170, 235);
+const WHITE = Color3.fromRGB(234, 238, 232);
+const GREY = Color3.fromRGB(134, 144, 158);
+const PANEL = Color3.fromRGB(18, 21, 27);
+const RED = Color3.fromRGB(216, 62, 62);
+const BLUE = Color3.fromRGB(61, 168, 242);
 const SLOTS = [0, 1];
 
 const KEYS: Record<Side, [string, Enum.KeyCode | Enum.UserInputType, Enum.KeyCode][]> = {
@@ -108,6 +108,7 @@ function TopBar() {
 
   const tokens = match.GetAttribute("Tokens") as number | undefined;
   const needed = match.GetAttribute("TokensNeeded") as number | undefined;
+  const tokenCut = match.GetAttribute("TokenTimeCut") as number | undefined;
   const open = match.GetAttribute("ExitsOpen") === true;
 
   return (
@@ -115,10 +116,18 @@ function TopBar() {
       <Scaled />
       <uilistlayout HorizontalAlignment={Enum.HorizontalAlignment.Center} SortOrder={Enum.SortOrder.LayoutOrder} />
       {title !== "" && <Text order={1} text={title} size={new UDim2(1, 0, 0, 22)} textSize={18} />}
-      {endsAt !== undefined && <Text order={2} text={clock(left)} size={new UDim2(1, 0, 0, 36)} textSize={32} />}
+      {endsAt !== undefined && (
+        <Text
+          order={2}
+          text={clock(left)}
+          size={new UDim2(1, 0, 0, 36)}
+          textSize={32}
+          color={phase === "round" && left <= 30 ? RED : WHITE}
+        />
+      )}
       {phase === "round" && tokens !== undefined && (
         <Text order={3} size={new UDim2(1, 0, 0, 20)} textSize={14} color={GREY}
-          text={open ? "EXITS OPEN" : `Mega Tokens ${tokens}/${needed}`} />
+          text={open ? "EXITS OPEN" : `Mega Tokens ${tokens}/${needed}${tokenCut !== undefined ? `  (-${tokenCut}s each)` : ""}`} />
       )}
     </frame>
   );
@@ -183,10 +192,10 @@ function Health() {
 
   return (
     <frame AnchorPoint={new Vector2(0.5, 1)} Position={new UDim2(0.5, 0, 1, -22)} Size={UDim2.fromOffset(316, 18)}
-      BackgroundColor3={PANEL} BackgroundTransparency={0.3} BorderSizePixel={0}>
+      BackgroundColor3={PANEL} BackgroundTransparency={0.15} BorderSizePixel={1} BorderColor3={Color3.fromRGB(58, 66, 80)}>
       <Scaled />
       <frame Size={UDim2.fromScale(ratio, 1)} BorderSizePixel={0}
-        BackgroundColor3={def.side === "killer" ? RED : ratio > 0.35 ? Color3.fromRGB(90, 190, 90) : RED} />
+        BackgroundColor3={def.side === "killer" ? RED : ratio > 0.35 ? Color3.fromRGB(82, 206, 132) : RED} />
       <Text text={`${math.ceil(humanoid.Health)} / ${math.floor(humanoid.MaxHealth)}`} size={UDim2.fromScale(1, 1)} textSize={13} />
     </frame>
   );
@@ -215,7 +224,7 @@ function Abilities() {
 
         return (
           <textbutton key={ability.name} LayoutOrder={slot} Size={UDim2.fromOffset(68, 68)} Text="" AutoButtonColor={false}
-            BackgroundColor3={PANEL} BackgroundTransparency={0.2} BorderSizePixel={0} Event={{ Activated: () => use(slot) }}>
+            BackgroundColor3={PANEL} BackgroundTransparency={0.14} BorderSizePixel={1} BorderColor3={def.side === "killer" ? RED : BLUE} Event={{ Activated: () => use(slot) }}>
             <uistroke Color={left > 0 || broke || busy ? GREY : WHITE} Thickness={2} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
             <frame AnchorPoint={new Vector2(0, 1)} Position={UDim2.fromScale(0, 1)} Size={UDim2.fromScale(1, len > 0 ? left / len : 0)}
               BackgroundColor3={new Color3(0, 0, 0)} BackgroundTransparency={0.4} BorderSizePixel={0} />

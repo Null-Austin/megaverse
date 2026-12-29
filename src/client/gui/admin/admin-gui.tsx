@@ -386,17 +386,17 @@ function beginDrag(input: InputObject) {
 }
 
 const THEME = {
-  bg: Color3.fromRGB(15, 18, 24),
-  panel: Color3.fromRGB(22, 27, 36),
-  card: Color3.fromRGB(30, 37, 49),
-  cardActive: Color3.fromRGB(41, 56, 79),
-  border: Color3.fromRGB(52, 63, 82),
-  text: Color3.fromRGB(236, 241, 248),
-  muted: Color3.fromRGB(148, 163, 184),
-  accent: Color3.fromRGB(56, 189, 248),
-  danger: Color3.fromRGB(248, 113, 113),
-  success: Color3.fromRGB(74, 222, 128),
-  warn: Color3.fromRGB(251, 191, 36),
+  bg: Color3.fromRGB(18, 20, 25),
+  panel: Color3.fromRGB(24, 27, 33),
+  card: Color3.fromRGB(32, 36, 44),
+  cardActive: Color3.fromRGB(46, 58, 78),
+  border: Color3.fromRGB(56, 62, 74),
+  text: Color3.fromRGB(234, 238, 244),
+  muted: Color3.fromRGB(142, 150, 164),
+  accent: Color3.fromRGB(82, 148, 226),
+  danger: Color3.fromRGB(218, 68, 68),
+  success: Color3.fromRGB(78, 196, 126),
+  warn: Color3.fromRGB(232, 180, 72),
 };
 
 function logColor(level: AdminLogEntry["level"]): Color3 {
@@ -515,7 +515,7 @@ export function AdminGui(props: AdminGuiProps) {
   const optionEntries = normalizeOptions(selectedCommand?.options);
 
   return (
-    <screengui ResetOnSpawn={false} DisplayOrder={10} ZIndexBehavior={Enum.ZIndexBehavior.Sibling} Enabled={visible}>
+    <screengui ResetOnSpawn={false} IgnoreGuiInset={true} DisplayOrder={10} ZIndexBehavior={Enum.ZIndexBehavior.Sibling} Enabled={visible}>
       <frame
         ref={(rbx) => {
           boundWindowFrame = rbx;
@@ -527,7 +527,7 @@ export function AdminGui(props: AdminGuiProps) {
         BorderSizePixel={0}
       >
         <uiscale Scale={scale} />
-        <uicorner CornerRadius={new UDim(0, 12)} />
+        <uicorner CornerRadius={new UDim(0, 0)} />
         <uistroke Color={THEME.border} Thickness={1} />
 
         {/* Top Bar (Draggable) */}
@@ -560,7 +560,7 @@ export function AdminGui(props: AdminGuiProps) {
               Font={Enum.Font.GothamBold}
               Event={{ MouseButton1Click: () => setEditing(!editing) }}
             >
-              <uicorner CornerRadius={new UDim(0, 6)} />
+              <uicorner CornerRadius={new UDim(0, 0)} />
             </textbutton>
           )}
           <textlabel
@@ -573,7 +573,7 @@ export function AdminGui(props: AdminGuiProps) {
             TextSize={13}
             Font={Enum.Font.GothamMedium}
           >
-            <uicorner CornerRadius={new UDim(0, 6)} />
+            <uicorner CornerRadius={new UDim(0, 0)} />
           </textlabel>
           <textbutton
             Position={new UDim2(1, 0, 0.5, 0)}
@@ -586,7 +586,7 @@ export function AdminGui(props: AdminGuiProps) {
             Font={Enum.Font.GothamBold}
             Event={{ MouseButton1Click: () => AdminController.setVisible(false) }}
           >
-            <uicorner CornerRadius={new UDim(0, 6)} />
+            <uicorner CornerRadius={new UDim(0, 0)} />
           </textbutton>
         </frame>
 
@@ -608,7 +608,7 @@ export function AdminGui(props: AdminGuiProps) {
 
           {/* Left: Search + Command List */}
           <frame Size={new UDim2(0.36, -6, 1, 0)} BackgroundColor3={THEME.panel} BorderSizePixel={0}>
-            <uicorner CornerRadius={new UDim(0, 10)} />
+            <uicorner CornerRadius={new UDim(0, 0)} />
             <uistroke Color={THEME.border} Thickness={1} />
             <uipadding
               PaddingTop={new UDim(0, 10)}
@@ -628,7 +628,7 @@ export function AdminGui(props: AdminGuiProps) {
               ClearTextOnFocus={false}
               Change={{ Text: (rbx) => AdminController.setSearchQuery(rbx.Text) }}
             >
-              <uicorner CornerRadius={new UDim(0, 8)} />
+              <uicorner CornerRadius={new UDim(0, 0)} />
               <uipadding PaddingLeft={new UDim(0, 10)} PaddingRight={new UDim(0, 10)} />
             </textbox>
 
@@ -646,7 +646,7 @@ export function AdminGui(props: AdminGuiProps) {
                   Font={Enum.Font.GothamBold}
                   Event={{ MouseButton1Click: () => AdminController.setCategory(name) }}
                 >
-                  <uicorner CornerRadius={new UDim(0, 5)} />
+                  <uicorner CornerRadius={new UDim(0, 0)} />
                 </textbutton>
               ))}
             </frame>
@@ -674,7 +674,7 @@ export function AdminGui(props: AdminGuiProps) {
                     Text=""
                     Event={{ MouseButton1Click: () => AdminController.setSelectedCommand(cmd.id) }}
                   >
-                    <uicorner CornerRadius={new UDim(0, 8)} />
+                    <uicorner CornerRadius={new UDim(0, 0)} />
                     <uistroke Color={active ? THEME.accent : THEME.border} Thickness={active ? 1.5 : 1} />
                     <uipadding PaddingLeft={new UDim(0, 10)} PaddingRight={new UDim(0, 10)} />
                     <textlabel
@@ -721,7 +721,7 @@ export function AdminGui(props: AdminGuiProps) {
 
             {/* Inspector */}
             <frame Size={new UDim2(1, 0, 0.65, -6)} BackgroundColor3={THEME.panel} BorderSizePixel={0}>
-              <uicorner CornerRadius={new UDim(0, 10)} />
+              <uicorner CornerRadius={new UDim(0, 0)} />
               <uistroke Color={THEME.border} Thickness={1} />
               <uipadding
                 PaddingTop={new UDim(0, 14)}
@@ -778,7 +778,7 @@ export function AdminGui(props: AdminGuiProps) {
                           AutomaticSize={Enum.AutomaticSize.Y}
                           BackgroundColor3={THEME.card}
                         >
-                          <uicorner CornerRadius={new UDim(0, 8)} />
+                          <uicorner CornerRadius={new UDim(0, 0)} />
                           <uipadding
                             PaddingTop={new UDim(0, 8)}
                             PaddingBottom={new UDim(0, 8)}
@@ -819,7 +819,7 @@ export function AdminGui(props: AdminGuiProps) {
                                     },
                                   }}
                                 >
-                                  <uicorner CornerRadius={new UDim(0, 6)} />
+                                  <uicorner CornerRadius={new UDim(0, 0)} />
                                 </textbutton>
                               ))}
                             </frame>
@@ -859,7 +859,7 @@ export function AdminGui(props: AdminGuiProps) {
                                       },
                                     }}
                                   >
-                                    <uicorner CornerRadius={new UDim(0, 6)} />
+                                    <uicorner CornerRadius={new UDim(0, 0)} />
                                   </textbutton>
                                 );
                               })}
@@ -875,7 +875,7 @@ export function AdminGui(props: AdminGuiProps) {
                               Font={Enum.Font.GothamBold}
                               Event={{ MouseButton1Click: () => updateDraft((prev) => ({ ...prev, [key]: !val })) }}
                             >
-                              <uicorner CornerRadius={new UDim(0, 6)} />
+                              <uicorner CornerRadius={new UDim(0, 0)} />
                             </textbutton>
                           ) : (
                             <textbox
@@ -897,7 +897,7 @@ export function AdminGui(props: AdminGuiProps) {
                                 },
                               }}
                             >
-                              <uicorner CornerRadius={new UDim(0, 6)} />
+                              <uicorner CornerRadius={new UDim(0, 0)} />
                               <uipadding PaddingLeft={new UDim(0, 8)} PaddingRight={new UDim(0, 8)} />
                             </textbox>
                           )}
@@ -917,7 +917,7 @@ export function AdminGui(props: AdminGuiProps) {
                     Font={Enum.Font.GothamBold}
                     Event={{ MouseButton1Click: handleRun }}
                   >
-                    <uicorner CornerRadius={new UDim(0, 8)} />
+                    <uicorner CornerRadius={new UDim(0, 0)} />
                   </textbutton>
                 </>
               ) : (
@@ -927,7 +927,7 @@ export function AdminGui(props: AdminGuiProps) {
 
             {/* Output Log */}
             <frame LayoutOrder={1} Size={new UDim2(1, 0, 0.35, -6)} BackgroundColor3={THEME.panel} BorderSizePixel={0}>
-              <uicorner CornerRadius={new UDim(0, 10)} />
+              <uicorner CornerRadius={new UDim(0, 0)} />
               <uistroke Color={THEME.border} Thickness={1} />
               <uipadding PaddingTop={new UDim(0, 10)} PaddingBottom={new UDim(0, 10)} PaddingLeft={new UDim(0, 12)} PaddingRight={new UDim(0, 12)} />
               <textlabel Size={new UDim2(0.7, 0, 0, 20)} BackgroundTransparency={1} Text="Activity Log" TextColor3={THEME.text} TextSize={13} Font={Enum.Font.GothamBold} TextXAlignment={Enum.TextXAlignment.Left} />
@@ -942,7 +942,7 @@ export function AdminGui(props: AdminGuiProps) {
                 Font={Enum.Font.GothamMedium}
                 Event={{ MouseButton1Click: () => AdminController.clearLogs() }}
               >
-                <uicorner CornerRadius={new UDim(0, 5)} />
+                <uicorner CornerRadius={new UDim(0, 0)} />
               </textbutton>
               <scrollingframe
                 Position={new UDim2(0, 0, 0, 26)}

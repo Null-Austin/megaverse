@@ -1,16 +1,13 @@
 import React from "@rbxts/react";
-import { createRoot } from "@rbxts/react-roblox";
 import { Players } from "@rbxts/services";
 import { ContextActionUtility as ContextActionService } from "shared/ContextActionUtility";
-
 import { emotes } from "shared/animations";
 import { arrangeButtons } from "shared/lib/cgui";
-
 import { playAnimation } from "shared/lib/animations";
+import { BG_BASE, BORDER, FONT_MONO, GREY } from "../common/theme";
 import { SmallSelector } from "./small-selector";
 
 function EmoteWheel() {
-  // only the ones you put on the wheel in your inventory
   const readWheel = () => ((Players.LocalPlayer.GetAttribute("Wheel") as string | undefined) ?? "").split(",");
   const [wheel, setWheel] = React.useState(readWheel);
   React.useEffect(() => {
@@ -27,21 +24,18 @@ function EmoteWheel() {
   }));
 
   const totalButtons = selectors.size();
-
   const [enabled, setEnabled] = React.useState(false);
 
   React.useEffect(() => {
     const player = Players.LocalPlayer;
     const actionName = "ToggleEmoteWheel";
 
-    // Keyboard B, D-pad Up, and mobile. Gamepad B is slide.
     ContextActionService.BindAction(
       actionName,
       (_, inputState) => {
         if (inputState === Enum.UserInputState.Begin) {
           setEnabled((current) => !current);
         }
-
         return Enum.ContextActionResult.Sink;
       },
       true,
@@ -49,70 +43,52 @@ function EmoteWheel() {
       Enum.KeyCode.DPadUp,
     );
 
-    // Customize the mobile context button.
     ContextActionService.SetTitle(actionName, "Emotes");
 
-    // Force the wheel closed when the character dies.
     let deathConnection: RBXScriptConnection | undefined;
-
     const watchCharacter = (character: Model) => {
       deathConnection?.Disconnect();
-
       const humanoid = character.WaitForChild("Humanoid") as Humanoid;
-
-      deathConnection = humanoid.Died.Connect(() => {
-        setEnabled(false);
-      });
+      deathConnection = humanoid.Died.Connect(() => setEnabled(false));
     };
 
-    if (player.Character) {
-      watchCharacter(player.Character);
-    }
-
+    if (player.Character) watchCharacter(player.Character);
     const characterConnection = player.CharacterAdded.Connect(watchCharacter);
 
-    // Cleanup when React unmounts the component.
     return () => {
       ContextActionService.UnbindAction(actionName);
-
       deathConnection?.Disconnect();
       characterConnection.Disconnect();
     };
   }, []);
 
   return (
-    <screengui
-      ResetOnSpawn={false}
-      IgnoreGuiInset={true}
-      Enabled={enabled}
-    >
+    <screengui key="EmoteWheel" ResetOnSpawn={false} IgnoreGuiInset={true} DisplayOrder={10} Enabled={enabled}>
       <frame
         Position={UDim2.fromScale(0.5, 0.5)}
         AnchorPoint={new Vector2(0.5, 0.5)}
-        Size={UDim2.fromScale(0.5, 0.5)}
+        Size={UDim2.fromScale(0.46, 0.46)}
         BorderSizePixel={0}
-        BackgroundColor3={new Color3(0, 0, 0)}
-        BackgroundTransparency={0.44}
+        BackgroundColor3={BG_BASE}
+        BackgroundTransparency={0.22}
       >
-        <uicorner CornerRadius={new UDim(50, 0)} />
-
-        <uiaspectratioconstraint
-          AspectRatio={1}
-          DominantAxis={Enum.DominantAxis.Height}
-        />
-
-        <uisizeconstraint
-          MinSize={new Vector2(200, 200)}
-          MaxSize={new Vector2(800, 800)}
-        />
+        <uicorner CornerRadius={new UDim(1, 0)} />
+        <uistroke Color={BORDER} Thickness={1} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
+        <uiaspectratioconstraint AspectRatio={1} DominantAxis={Enum.DominantAxis.Height} />
+        <uisizeconstraint MinSize={new Vector2(220, 220)} MaxSize={new Vector2(460, 460)} />
 
         {totalButtons === 0 && (
-          <textlabel Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1} Text="no emotes on your wheel" TextColor3={new Color3(1, 1, 1)}
-            Font={Enum.Font.GothamBold} TextSize={16} />
+          <textlabel
+            Size={UDim2.fromScale(1, 1)}
+            BackgroundTransparency={1}
+            Text="NO EMOTES EQUIPPED"
+            TextColor3={GREY}
+            Font={FONT_MONO}
+            TextSize={12}
+          />
         )}
         {selectors.map((selector, index) => {
           const layout = arrangeButtons(index, totalButtons);
-
           return (
             <SmallSelector
               key={index}

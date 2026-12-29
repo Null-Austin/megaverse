@@ -1,17 +1,22 @@
 import React, { useEffect, useRef, useState } from "@rbxts/react";
-import { ReplicatedStorage, RunService, UserInputService } from "@rbxts/services";
+import { ReplicatedStorage, RunService, SoundService, UserInputService } from "@rbxts/services";
 import { DOWN, flow, LEFT, RIGHT, turn, UP, type Board } from "shared/game/puzzle";
 import { sparkle } from "../common/confetti";
 import { useScale } from "../components/use-scale";
 
-const CELL = 58;
+const CELL = 50;
+const GAP = 4;
 const TRACE = 10;
+const GRID_OFFSET_Y = 10;
+
 const BG = Color3.fromRGB(20, 23, 28);
 const BOARD_BG = Color3.fromRGB(13, 16, 20);
 const CELL_BG = Color3.fromRGB(28, 33, 41);
+const CELL_EDGE = Color3.fromRGB(34, 41, 52);
 const LINE_OFF = Color3.fromRGB(64, 72, 86);
 const LINE_ON = Color3.fromRGB(66, 184, 255);
 const LINE_DONE = Color3.fromRGB(92, 224, 152);
+const PIN_OUT = Color3.fromRGB(224, 174, 62);
 const TEXT = Color3.fromRGB(228, 232, 236);
 const MUTED = Color3.fromRGB(130, 138, 150);
 const BORDER = Color3.fromRGB(54, 62, 74);
@@ -32,6 +37,16 @@ const ARMS: [number, UDim2, UDim2][] = [
   [LEFT, new UDim2(0, 0, 0.5, -TRACE / 2), new UDim2(0.5, TRACE / 2, 0, TRACE)],
   [RIGHT, new UDim2(0.5, -TRACE / 2, 0.5, -TRACE / 2), new UDim2(0.5, TRACE / 2, 0, TRACE)],
 ];
+
+function playTick(pitch: number, volume = 0.25) {
+  const s = new Instance("Sound");
+  s.SoundId = "rbxasset://sounds/clickfast.wav";
+  s.Volume = volume;
+  s.PlaybackSpeed = pitch;
+  s.Parent = SoundService;
+  s.Play();
+  s.Ended.Once(() => s.Destroy());
+}
 
 function useFreeMouse(open: boolean) {
   useEffect(() => {
@@ -81,6 +96,7 @@ export function TokenGame() {
 
   useEffect(() => {
     if (!state || !solved) return;
+    playTick(1.45, 0.35);
     const wait = math.max(0.25, 1.2 - (os.clock() - state.dealt));
     const pending = task.delay(wait, () => {
       (ReplicatedStorage.WaitForChild("TokenGame") as RemoteEvent).FireServer("solve", state.turns);
@@ -97,6 +113,7 @@ export function TokenGame() {
 
   const spin = (i: number) => {
     if (!state || solved) return;
+    playTick(0.95 + (i % 4) * 0.06, 0.22);
     const turns = [...state.turns];
     turns[i] = (turns[i] + 1) % 4;
     setState({ ...state, turns });
@@ -104,8 +121,11 @@ export function TokenGame() {
 
   if (!state && note.size() === 0) return <></>;
 
-  const boardW = state ? state.board.size * CELL + (state.board.size - 1) * 4 : 0;
-  const boardH = state ? state.board.size * CELL + (state.board.size - 1) * 4 : 0;
+  const boardW = state ? state.board.size * CELL + (state.board.size - 1) * GAP : 0;
+  const boardH = boardW;
+  const rowCenterY = (row: number) => GRID_OFFSET_Y - boardH / 2 + row * (CELL + GAP) + CELL / 2;
+  const inIndex = state ? state.board.inRow * state.board.size : -1;
+  const outIndex = state ? state.board.outRow * state.board.size + (state.board.size - 1) : -1;
 
   return (
     <screengui key="TokenGame" ResetOnSpawn={false} IgnoreGuiInset={true} DisplayOrder={10}>
@@ -128,7 +148,7 @@ export function TokenGame() {
           ref={panel}
           AnchorPoint={new Vector2(0.5, 0.5)}
           Position={UDim2.fromScale(0.5, 0.5)}
-          Size={UDim2.fromOffset(boardW + 64, boardH + 92)}
+          Size={UDim2.fromOffset(boardW + 76, boardH + 92)}
           BackgroundColor3={BG}
           BorderSizePixel={0}
           Active={true}
@@ -167,7 +187,7 @@ export function TokenGame() {
           {/* Circuit Grid */}
           <frame
             AnchorPoint={new Vector2(0.5, 0.5)}
-            Position={new UDim2(0.5, 0, 0.5, 10)}
+            Position={new UDim2(0.5, 0, 0.5, GRID_OFFSET_Y)}
             Size={UDim2.fromOffset(boardW, boardH)}
             BackgroundColor3={BOARD_BG}
             BorderSizePixel={0}
@@ -175,22 +195,30 @@ export function TokenGame() {
             <uistroke Color={BORDER} Thickness={1} />
             <uigridlayout
               CellSize={UDim2.fromOffset(CELL, CELL)}
-              CellPadding={UDim2.fromOffset(4, 4)}
+              CellPadding={UDim2.fromOffset(GAP, GAP)}
               SortOrder={Enum.SortOrder.LayoutOrder}
             />
             {tiles.map((mask, i) => {
               const powered = lit.has(i);
+              const isEndpoint = i === inIndex || i === outIndex;
               const traceColor = powered ? (solved ? LINE_DONE : LINE_ON) : LINE_OFF;
               return (
                 <textbutton
                   key={`t${i}`}
                   LayoutOrder={i}
                   Text=""
-                  BackgroundColor3={CELL_BG}
+                  BackgroundColor3={isEndpoint ? CELL_EDGE : CELL_BG}
                   BorderSizePixel={0}
                   AutoButtonColor={false}
                   Event={{ Activated: () => spin(i) }}
                 >
+                  {isEndpoint && (
+                    <uistroke
+                      Color={i === inIndex ? (solved ? LINE_DONE : LINE_ON) : solved ? LINE_DONE : PIN_OUT}
+                      Thickness={1}
+                      Transparency={0.45}
+                    />
+                  )}
                   {ARMS.map(([bit, pos, size]) =>
                     bit32.band(mask, bit) !== 0 ? (
                       <frame key={`a${bit}`} Position={pos} Size={size} BackgroundColor3={traceColor} BorderSizePixel={0} />
@@ -208,20 +236,42 @@ export function TokenGame() {
             })}
           </frame>
 
-          {/* Input / Output pins */}
+          {/* Input pin aligned to board.inRow */}
           <frame
             AnchorPoint={new Vector2(1, 0.5)}
-            Position={new UDim2(0.5, -boardW / 2 - 4, 0.5, 10)}
-            Size={UDim2.fromOffset(10, 16)}
-            BackgroundColor3={LINE_ON}
+            Position={new UDim2(0.5, -boardW / 2 - 2, 0.5, rowCenterY(state.board.inRow))}
+            Size={UDim2.fromOffset(12, TRACE + 4)}
+            BackgroundColor3={solved ? LINE_DONE : LINE_ON}
             BorderSizePixel={0}
           />
+          <textlabel
+            AnchorPoint={new Vector2(1, 0.5)}
+            Position={new UDim2(0.5, -boardW / 2 - 16, 0.5, rowCenterY(state.board.inRow))}
+            Size={UDim2.fromOffset(14, 14)}
+            BackgroundTransparency={1}
+            Font={Enum.Font.RobotoMono}
+            Text=">"
+            TextSize={13}
+            TextColor3={solved ? LINE_DONE : LINE_ON}
+          />
+
+          {/* Output pin aligned to board.outRow */}
           <frame
             AnchorPoint={new Vector2(0, 0.5)}
-            Position={new UDim2(0.5, boardW / 2 + 4, 0.5, 10)}
-            Size={UDim2.fromOffset(10, 16)}
-            BackgroundColor3={solved ? LINE_DONE : Color3.fromRGB(220, 170, 60)}
+            Position={new UDim2(0.5, boardW / 2 + 2, 0.5, rowCenterY(state.board.outRow))}
+            Size={UDim2.fromOffset(12, TRACE + 4)}
+            BackgroundColor3={solved ? LINE_DONE : PIN_OUT}
             BorderSizePixel={0}
+          />
+          <textlabel
+            AnchorPoint={new Vector2(0, 0.5)}
+            Position={new UDim2(0.5, boardW / 2 + 16, 0.5, rowCenterY(state.board.outRow))}
+            Size={UDim2.fromOffset(14, 14)}
+            BackgroundTransparency={1}
+            Font={Enum.Font.RobotoMono}
+            Text=">"
+            TextSize={13}
+            TextColor3={solved ? LINE_DONE : PIN_OUT}
           />
 
           <textlabel

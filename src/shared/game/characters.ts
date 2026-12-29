@@ -210,7 +210,17 @@ export function getCharacterRig(idOrRig: string): { rig?: Instance; source: "wor
   return { rig: undefined, source: "fallback" };
 }
 
+let cachedAll: CharacterDef[] | undefined;
+let cachedAt = 0;
+
+export function invalidateCharactersCache() {
+  cachedAll = undefined;
+  cachedAt = 0;
+}
+
 export function getAllCharacters(): CharacterDef[] {
+  const now = os.clock();
+  if (cachedAll && now - cachedAt < 1.0) return cachedAll;
   const merged = new Map<string, CharacterDef>();
   for (const base of DEFAULT_CHARACTERS) {
     const info = getCharacterRig(base.id);
@@ -256,6 +266,8 @@ export function getAllCharacters(): CharacterDef[] {
     const bo = b.order ?? 99;
     return ao !== bo ? ao < bo : a.name < b.name;
   });
+  cachedAll = out;
+  cachedAt = now;
   return out;
 }
 

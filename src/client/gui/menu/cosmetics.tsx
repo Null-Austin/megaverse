@@ -5,10 +5,24 @@ import { charactersFor, getCharacter, type CharacterDef, type Side } from "share
 import { WHEEL_SIZE } from "shared/game/emote-shop";
 import { getAllSkins, skinIdentityTags, skinsFor, type SkinDef } from "shared/game/skins";
 import { sparkle } from "../common/confetti";
-import { BLUE, BORDER, CARD, CORNER_CTRL, DARK, GOLD, GREY, PUTTY, RED, WHITE } from "../common/theme";
-import { Button, Label } from "../common/widgets";
-
-// Dynamic loadout & supply interface. Characters come from Workspace.characters via `charactersFor`.
+import {
+  BG_BASE,
+  BG_ELEVATED,
+  BG_SURFACE,
+  BLUE,
+  BORDER,
+  CORNER_CARD,
+  CORNER_CTRL,
+  FONT_MONO,
+  GOLD,
+  GREY,
+  MUTED,
+  playUiSound,
+  PUTTY,
+  RED,
+  WHITE,
+} from "../common/theme";
+import { Badge, Button, Divider, Label, Panel, ScrollList, TabBar } from "../common/widgets";
 
 const player = Players.LocalPlayer;
 
@@ -41,43 +55,6 @@ function Swatches({ skin, position }: { skin: SkinDef; position: UDim2 }) {
   );
 }
 
-function Tabs<T extends string>({ tabs, current, pick }: { tabs: [T, string, Color3][]; current: T; pick: (tab: T) => void }) {
-  return (
-    <frame Size={new UDim2(1, 0, 0, 28)} BackgroundTransparency={1}>
-      <uilistlayout FillDirection={Enum.FillDirection.Horizontal} Padding={new UDim(0, 5)} SortOrder={Enum.SortOrder.LayoutOrder} />
-      {tabs.map(([id, label, color], i) => (
-        <Button
-          key={id}
-          order={i}
-          text={label}
-          size={UDim2.fromOffset(118, 28)}
-          color={current === id ? DARK : CARD}
-          borderColor={current === id ? color : BORDER}
-          textColor={current === id ? color : PUTTY}
-          onClick={() => pick(id)}
-        />
-      ))}
-    </frame>
-  );
-}
-
-function Scroll({ children, position, size }: React.PropsWithChildren<{ position?: UDim2; size: UDim2 }>) {
-  return (
-    <scrollingframe
-      Position={position}
-      Size={size}
-      BackgroundTransparency={1}
-      BorderSizePixel={0}
-      ScrollBarThickness={3}
-      ScrollBarImageColor3={BORDER}
-      CanvasSize={new UDim2()}
-      AutomaticCanvasSize={Enum.AutomaticSize.Y}
-    >
-      {children}
-    </scrollingframe>
-  );
-}
-
 function Characters({ side }: { side: Side }) {
   const [viewing, setViewing] = useState<string>();
   const all = charactersFor(side);
@@ -89,78 +66,93 @@ function Characters({ side }: { side: Side }) {
   const mine = skinsFor(shown.id).filter((s) => list("Skins").includes(s.id));
 
   return (
-    <frame BackgroundTransparency={1} Position={UDim2.fromOffset(0, 36)} Size={new UDim2(1, 0, 1, -36)}>
-      {/* Character Grid */}
-      <Scroll size={new UDim2(0, 260, 1, 0)}>
-        <uigridlayout CellSize={UDim2.fromOffset(124, 90)} CellPadding={UDim2.fromOffset(6, 6)} SortOrder={Enum.SortOrder.LayoutOrder} />
+    <frame BackgroundTransparency={1} Position={UDim2.fromOffset(0, 40)} Size={new UDim2(1, 0, 1, -40)}>
+      {/* Forsaken-inspired character card grid */}
+      <ScrollList size={new UDim2(0, 266, 1, 0)}>
+        <uigridlayout CellSize={UDim2.fromOffset(126, 94)} CellPadding={UDim2.fromOffset(6, 6)} SortOrder={Enum.SortOrder.LayoutOrder} />
         {all.map((def, i) => {
           const isShown = def.id === shown.id;
+          const isEquipped = def.id === equipped;
           const cardAccent = def.accentColor ? Color3.fromRGB(...def.accentColor) : accent;
           return (
             <textbutton
               key={def.id}
               LayoutOrder={i}
               Text=""
-              BackgroundColor3={CARD}
+              BackgroundColor3={isShown ? BG_ELEVATED : BG_SURFACE}
               BorderSizePixel={0}
               AutoButtonColor={false}
-              Event={{ Activated: () => setViewing(def.id) }}
+              Event={{
+                Activated: () => {
+                  playUiSound("click");
+                  setViewing(def.id);
+                },
+              }}
             >
-              <uicorner CornerRadius={CORNER_CTRL} />
+              <uicorner CornerRadius={CORNER_CARD} />
               <uistroke Color={isShown ? cardAccent : BORDER} Thickness={isShown ? 2 : 1} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
-              {def.id === equipped && <Label text="ACTIVE" size={new UDim2(1, -10, 0, 12)} position={UDim2.fromOffset(6, 6)} textSize={9} color={GOLD} mono />}
-              <Label text={def.name} size={new UDim2(1, -10, 0, 22)} position={UDim2.fromOffset(6, 28)} textSize={16} color={WHITE} />
-              <Label text={def.style} size={new UDim2(1, -10, 0, 14)} position={UDim2.fromOffset(6, 52)} textSize={10} color={GREY} mono />
-              <Label text={def.rigSource === "workspace" ? "WS RIG" : "DEFAULT"} size={new UDim2(1, -10, 0, 12)} position={UDim2.fromOffset(6, 70)} textSize={9} color={BORDER} mono />
+              <frame Size={new UDim2(1, 0, 0, 3)} BackgroundColor3={cardAccent} BorderSizePixel={0} />
+              {isEquipped && (
+                <Badge
+                  text="ACTIVE"
+                  color={GOLD}
+                  bg={BG_BASE}
+                  position={UDim2.fromOffset(6, 9)}
+                  size={UDim2.fromOffset(48, 15)}
+                />
+              )}
+              <Label text={def.name} size={new UDim2(1, -12, 0, 22)} position={UDim2.fromOffset(6, 32)} textSize={15} color={WHITE} />
+              <Label text={def.style} size={new UDim2(1, -12, 0, 14)} position={UDim2.fromOffset(6, 54)} textSize={10} color={GREY} mono />
+              <Label text={def.rigSource === "workspace" ? "WS RIG" : "DEFAULT"} size={new UDim2(1, -12, 0, 12)} position={UDim2.fromOffset(6, 74)} textSize={9} color={MUTED} mono />
             </textbutton>
           );
         })}
-      </Scroll>
+      </ScrollList>
 
-      {/* Detail Inspector */}
-      <frame Position={UDim2.fromOffset(272, 0)} Size={new UDim2(1, -272, 1, 0)} BackgroundColor3={CARD} BorderSizePixel={0}>
-        <uicorner CornerRadius={CORNER_CTRL} />
-        <uistroke Color={BORDER} Thickness={1} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
-        <uipadding PaddingTop={new UDim(0, 8)} PaddingBottom={new UDim(0, 8)} PaddingLeft={new UDim(0, 10)} PaddingRight={new UDim(0, 10)} />
-        <Scroll size={new UDim2(1, 0, 1, -108)}>
-          <uilistlayout Padding={new UDim(0, 3)} SortOrder={Enum.SortOrder.LayoutOrder} />
-          <Label order={0} text={`${shown.name}  //  ${shown.style.upper()}`} size={new UDim2(1, -6, 0, 22)} textSize={17} />
-          <Label order={1} text={`"${shown.quote}"`} size={new UDim2(1, -6, 0, 16)} color={GREY} textSize={12} />
+      {/* Inspector panel */}
+      <Panel position={UDim2.fromOffset(276, 0)} size={new UDim2(1, -276, 1, 0)} accentTop={accent} padding={10}>
+        <ScrollList size={new UDim2(1, 0, 1, -110)}>
+          <uilistlayout Padding={new UDim(0, 4)} SortOrder={Enum.SortOrder.LayoutOrder} />
+          <Label order={0} text={`${shown.name}  //  ${shown.style.upper()}`} size={new UDim2(1, -4, 0, 22)} textSize={16} />
+          <Label order={1} text={`"${shown.quote}"`} size={new UDim2(1, -4, 0, 16)} color={GREY} textSize={11} body />
           <Label
             order={2}
-            size={new UDim2(1, -6, 0, 16)}
+            size={new UDim2(1, -4, 0, 16)}
             textSize={11}
             color={PUTTY}
             mono
             text={`${shown.health} HP  •  ${shown.walk}/${shown.sprint} SPD  •  ${string.rep("★", shown.stars)}${string.rep("☆", 5 - shown.stars)}`}
           />
-          {shown.passive !== undefined && <Label order={3} text={`PASSIVE: ${shown.passive}`} size={new UDim2(1, -6, 0, 28)} color={BLUE} textSize={11} />}
+          <Divider order={3} />
+          {shown.passive !== undefined && <Label order={4} text={`PASSIVE: ${shown.passive}`} size={new UDim2(1, -4, 0, 28)} color={BLUE} textSize={11} body />}
           {shown.abilities.map((a, i) => (
             <Label
               key={`${shown.id}${i}`}
-              order={4 + i}
-              size={new UDim2(1, -6, 0, 30)}
+              order={5 + i}
+              size={new UDim2(1, -4, 0, 30)}
               textSize={11}
               color={PUTTY}
+              body
               text={`${a.name}${a.lmsOnly ? " [LMS]" : ""} (${a.cooldown}s${a.cost !== undefined ? `, ${a.cost}c` : ""}) — ${a.info}`}
             />
           ))}
-        </Scroll>
+        </ScrollList>
 
         <Label
           text={mine.size() > 0 ? "IDENTITY SKIN" : "IDENTITY SKIN (MORE IN SHOP)"}
           size={new UDim2(1, 0, 0, 14)}
-          position={new UDim2(0, 0, 1, -102)}
-          textSize={10}
+          position={new UDim2(0, 0, 1, -104)}
+          textSize={9}
           color={GREY}
           mono
         />
         <scrollingframe
           Position={new UDim2(0, 0, 1, -86)}
-          Size={new UDim2(1, 0, 0, 44)}
+          Size={new UDim2(1, 0, 0, 42)}
           BackgroundTransparency={1}
           BorderSizePixel={0}
           ScrollBarThickness={2}
+          ScrollBarImageColor3={BORDER}
           CanvasSize={new UDim2()}
           AutomaticCanvasSize={Enum.AutomaticSize.X}
           ScrollingDirection={Enum.ScrollingDirection.X}
@@ -169,8 +161,8 @@ function Characters({ side }: { side: Side }) {
           <Button
             order={0}
             text="Default"
-            size={UDim2.fromOffset(88, 36)}
-            color={DARK}
+            size={UDim2.fromOffset(88, 34)}
+            color={BG_BASE}
             borderColor={wearing === "" ? accent : BORDER}
             textColor={wearing === "" ? WHITE : PUTTY}
             onClick={() => send("wear", "", shown.id)}
@@ -181,8 +173,8 @@ function Characters({ side }: { side: Side }) {
               order={i + 1}
               text={skin.name}
               textSize={11}
-              size={UDim2.fromOffset(104, 36)}
-              color={DARK}
+              size={UDim2.fromOffset(104, 34)}
+              color={BG_BASE}
               borderColor={wearing === skin.id ? accent : BORDER}
               textColor={wearing === skin.id ? WHITE : PUTTY}
               onClick={() => send("wear", skin.id, shown.id)}
@@ -193,13 +185,14 @@ function Characters({ side }: { side: Side }) {
         <Button
           size={new UDim2(1, 0, 0, 34)}
           position={new UDim2(0, 0, 1, -34)}
-          color={shown.id === equipped ? DARK : accent}
+          color={shown.id === equipped ? BG_BASE : accent}
           borderColor={shown.id === equipped ? BORDER : accent}
+          textColor={shown.id === equipped ? GREY : WHITE}
           text={!owned ? `Unlock for ${shown.price} PP` : shown.id === equipped ? "EQUIPPED" : "EQUIP"}
           mono
           onClick={() => send(owned ? "equip" : "unlock", shown.id)}
         />
-      </frame>
+      </Panel>
     </frame>
   );
 }
@@ -210,10 +203,10 @@ function MyEmotes() {
   const mine = emotes.filter((e) => have.includes(e.id));
 
   return (
-    <frame BackgroundTransparency={1} Position={UDim2.fromOffset(0, 36)} Size={new UDim2(1, 0, 1, -36)}>
-      <Label text={`EMOTE WHEEL ${wheel.size()}/${WHEEL_SIZE}  //  Press B in game`} size={new UDim2(1, 0, 0, 18)} textSize={11} color={GREY} mono />
-      <Scroll position={UDim2.fromOffset(0, 24)} size={new UDim2(1, 0, 1, -24)}>
-        <uigridlayout CellSize={UDim2.fromOffset(200, 56)} CellPadding={UDim2.fromOffset(6, 6)} SortOrder={Enum.SortOrder.LayoutOrder} />
+    <frame BackgroundTransparency={1} Position={UDim2.fromOffset(0, 40)} Size={new UDim2(1, 0, 1, -40)}>
+      <Label text={`EMOTE WHEEL ${wheel.size()}/${WHEEL_SIZE}  //  Press B in game`} size={new UDim2(1, 0, 0, 18)} textSize={10} color={GREY} mono />
+      <ScrollList position={UDim2.fromOffset(0, 24)} size={new UDim2(1, 0, 1, -24)}>
+        <uigridlayout CellSize={UDim2.fromOffset(204, 54)} CellPadding={UDim2.fromOffset(6, 6)} SortOrder={Enum.SortOrder.LayoutOrder} />
         {mine.map((emote, i) => {
           const onWheel = wheel.includes(emote.id);
           return (
@@ -222,14 +215,14 @@ function MyEmotes() {
               order={i}
               size={new UDim2()}
               text={`${emote.text}${onWheel ? "\n[ON WHEEL]" : ""}`}
-              color={CARD}
+              color={onWheel ? BG_ELEVATED : BG_SURFACE}
               borderColor={onWheel ? BLUE : BORDER}
               textColor={onWheel ? WHITE : PUTTY}
               onClick={() => send("wheel", emote.id)}
             />
           );
         })}
-      </Scroll>
+      </ScrollList>
     </frame>
   );
 }
@@ -238,14 +231,14 @@ export function InventoryPage() {
   const [tab, setTab] = useState<"survivor" | "killer" | "emotes">("survivor");
   return (
     <frame BackgroundTransparency={1} Size={UDim2.fromScale(1, 1)}>
-      <Tabs
+      <TabBar
         tabs={[
-          ["survivor", "Survivors", BLUE],
-          ["killer", "Killers", RED],
-          ["emotes", "Emotes", GOLD],
+          { id: "survivor", label: "Survivors", accent: BLUE },
+          { id: "killer", label: "Killers", accent: RED },
+          { id: "emotes", label: "Emotes", accent: GOLD },
         ]}
         current={tab}
-        pick={setTab}
+        onSelect={setTab}
       />
       {tab === "emotes" ? <MyEmotes /> : <Characters key={tab} side={tab} />}
     </frame>
@@ -295,26 +288,25 @@ export function ShopPage() {
 
   return (
     <frame BackgroundTransparency={1} Size={UDim2.fromScale(1, 1)}>
-      <Tabs
+      <TabBar
         tabs={[
-          ["skins", "Identity Skins", BLUE],
-          ["emotes", "Emotes", GOLD],
+          { id: "skins", label: "Identity Skins", accent: BLUE },
+          { id: "emotes", label: "Emotes", accent: GOLD },
         ]}
         current={tab}
-        pick={setTab}
+        onSelect={setTab}
+        tabWidth={128}
       />
-      <Scroll key={tab} position={UDim2.fromOffset(0, 36)} size={new UDim2(1, 0, 1, -36)}>
+      <ScrollList key={tab} position={UDim2.fromOffset(0, 40)} size={new UDim2(1, 0, 1, -40)}>
         <uilistlayout Padding={new UDim(0, 6)} SortOrder={Enum.SortOrder.LayoutOrder} />
         {stock.map((item, i) => (
-          <frame key={item.id} LayoutOrder={i} Size={new UDim2(1, -6, 0, 62)} BackgroundColor3={CARD} BorderSizePixel={0}>
-            <uicorner CornerRadius={CORNER_CTRL} />
-            <uistroke Color={BORDER} Thickness={1} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
-            <Label text={item.name} size={UDim2.fromOffset(260, 18)} position={UDim2.fromOffset(10, 6)} textSize={14} />
-            <Label text={item.sub} size={UDim2.fromOffset(290, 14)} position={UDim2.fromOffset(10, 24)} textSize={11} color={PUTTY} />
+          <Panel key={item.id} order={i} size={new UDim2(1, -6, 0, 64)} padding={0}>
+            <Label text={item.name} size={UDim2.fromOffset(260, 18)} position={UDim2.fromOffset(10, 7)} textSize={14} />
+            <Label text={item.sub} size={UDim2.fromOffset(300, 14)} position={UDim2.fromOffset(10, 25)} textSize={11} color={PUTTY} body />
             <Label
               text={item.lore ? `${item.tags.join(" · ")}  //  ${item.lore}` : item.tags.join(" · ")}
               size={new UDim2(1, -150, 0, 14)}
-              position={UDim2.fromOffset(10, 41)}
+              position={UDim2.fromOffset(10, 43)}
               textSize={10}
               color={GREY}
               mono
@@ -326,14 +318,15 @@ export function ShopPage() {
               Size={UDim2.fromOffset(104, 34)}
               BorderSizePixel={0}
               AutoButtonColor={false}
-              Font={Enum.Font.RobotoMono}
-              TextSize={12}
+              Font={FONT_MONO}
+              TextSize={11}
               TextColor3={item.owned ? GREY : WHITE}
               Text={item.owned ? "OWNED" : `${item.price} PP`}
-              BackgroundColor3={!item.owned && points >= item.price ? BLUE : DARK}
+              BackgroundColor3={!item.owned && points >= item.price ? BLUE : BG_BASE}
               Event={{
                 Activated: (button: TextButton) => {
                   if (item.owned || points < item.price) return;
+                  playUiSound("confirm");
                   sparkle(button);
                   send(item.buy, item.id);
                 },
@@ -342,9 +335,9 @@ export function ShopPage() {
               <uicorner CornerRadius={CORNER_CTRL} />
               <uistroke Color={!item.owned && points >= item.price ? BLUE : BORDER} Thickness={1} />
             </textbutton>
-          </frame>
+          </Panel>
         ))}
-      </Scroll>
+      </ScrollList>
     </frame>
   );
 }

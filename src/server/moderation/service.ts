@@ -39,6 +39,7 @@ function srvId(): string {
 const memHistory = new Map<number, ModerationCase[]>();
 const memAudit: AuditLogEntry[] = [];
 const memReports: PlayerReport[] = [];
+const sessionBans = new Map<number, string>();
 const memBans = new Map<number, BanRecord>();
 
 const [okBans, bansStore] = pcall(() => DataStoreService.GetDataStore(STORE_BANS));
@@ -222,8 +223,13 @@ export function startModerationService() {
     }),
   );
 
-  // Enforce active bans on join
+  // Enforce active bans on join (both session-only server bans and persisted bans)
   Players.PlayerAdded.Connect((player) => {
+    const srvReason = sessionBans.get(player.UserId);
+    if (srvReason !== undefined) {
+      player.Kick(`Removed from this server\nReason: ${srvReason}`);
+      return;
+    }
     const ban = getBanRecord(player.UserId);
     if (!ban) return;
     const expiresLabel = ban.expiresAt ? os.date("%Y-%m-%d %H:%M UTC", ban.expiresAt) : "Permanent";
@@ -327,9 +333,14 @@ export function startModerationService() {
         kind?: ModActionType;
         reason?: string;
         durationSeconds?: number;
+        hideAdmin?: boolean;
+        announce?: boolean;
+        serverOnly?: boolean;
       };
       if (!req.targetId || !req.targetName || !req.kind) return { ok: false, message: "Missing fields." };
       const reason = typeIs(req.reason, "string") && req.reason.size() > 0 ? req.reason.sub(1, 200) : "No reason";
+      const hideAdmin = req.hideAdmin === true;
+      const actorLabel = hideAdmin ? "Staff" : staff.Name;
 
       if (req.kind === "warn" && !hasPermission(role, "player.warn")) return { ok: false, message: "Denied." };
       if (req.kind === "kick" && !hasPermission(role, "player.kick")) return { ok: false, message: "Denied." };
@@ -339,30 +350,44 @@ export function startModerationService() {
 
       const entry = recordCase(staff, req.targetId, req.targetName, req.kind, reason, req.durationSeconds);
       const online = Players.GetPlayerByUserId(req.targetId);
+      const fx = ReplicatedStorage.FindFirstChild("Match")?.FindFirstChild("Effect") as RemoteEvent | undefined;
 
       if (req.kind === "warn" && online) {
-        const fx = ReplicatedStorage.FindFirstChild("Match")?.FindFirstChild("Effect") as RemoteEvent | undefined;
         fx?.FireClient(online, "banner", `Warning: ${reason}`);
       } else if (req.kind === "kick" && online) {
-        online.Kick(`Kicked\nReason: ${reason}\nRef: ${entry.id}`);
+        online.Kick(`Kicked\nBy: ${actorLabel}\nReason: ${reason}\nRef: ${entry.id}`);
       } else if (req.kind === "ban" || req.kind === "tempban") {
         const expiresAt =
           req.kind === "tempban" && req.durationSeconds && req.durationSeconds > 0
             ? os.time() + req.durationSeconds
             : undefined;
-        setBanRecord({
-          userId: req.targetId,
-          reason,
-          actorId: staff.UserId,
-          actorName: staff.Name,
-          createdAt: os.time(),
-          expiresAt,
-          caseId: entry.id,
-        });
-        if (online) online.Kick(`Banned\nReason: ${reason}\nRef: ${entry.id}`);
+        if (req.serverOnly === true) {
+          sessionBans.set(req.targetId, reason);
+        } else {
+          setBanRecord({
+            userId: req.targetId,
+            reason,
+            actorId: staff.UserId,
+            actorName: staff.Name,
+            createdAt: os.time(),
+            expiresAt,
+            caseId: entry.id,
+          });
+        }
+        if (online) {
+          const scope = req.serverOnly === true ? "Server-Banned" : "Banned";
+          online.Kick(`${scope}\nBy: ${actorLabel}\nReason: ${reason}\nRef: ${entry.id}`);
+        }
       } else if (req.kind === "unban") {
+        sessionBans.delete(req.targetId);
         clearBanRecord(req.targetId);
       }
+
+      if (req.announce === true && (req.kind === "warn" || req.kind === "kick" || req.kind === "ban" || req.kind === "tempban")) {
+        const verb = req.kind === "warn" ? "warned" : req.kind === "kick" ? "kicked" : "banned";
+        broadcastLocal(`${req.targetName} was ${verb}${hideAdmin ? "" : ` by ${staff.Name}`}.`);
+      }
+
       return { ok: true, message: `${req.kind} logged (${entry.id}).`, entry };
     }
 

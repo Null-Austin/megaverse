@@ -243,10 +243,25 @@ function runRound(list: Player[]) {
   const pointsBefore = new Map<Player, number>();
   for (const player of list) pointsBefore.set(player, getProfile(player)?.points ?? 0);
 
+  const matchPlayers = math.max(1, list.size());
   const length = SETTINGS.baseTime + SETTINGS.perSurvivor * startingSurvivors;
+  const tokenCap = math.max(8, matchPlayers + 3);
+  const cutPerToken = length / SETTINGS.tokensToZero;
   setPhase("round", length);
+  match.SetAttribute("MaxRoundTime", length);
+  match.SetAttribute("TokenTimeCut", math.round(cutPerToken));
   match.SetAttribute("ExitsOpen", false);
-  startTokens(map.tokens, math.clamp(startingSurvivors + 2, 3, 6), openExits);
+  startTokens(
+    map.tokens,
+    tokenCap,
+    openExits,
+    () => {
+      const now = Workspace.GetServerTimeNow();
+      const endsAt = (match.GetAttribute("EndsAt") as number | undefined) ?? now;
+      match.SetAttribute("EndsAt", math.max(now, endsAt - cutPerToken));
+      banner(`Token fixed (-${math.round(cutPerToken)}s)`);
+    },
+  );
   scatterItems(map.itemSpots, math.clamp(startingSurvivors + 3, 4, 7));
 
   let meterAt = os.clock() + SETTINGS.meterEvery;
@@ -260,8 +275,7 @@ function runRound(list: Player[]) {
 
     if (!openedSeen && match.GetAttribute("ExitsOpen") === true) {
       openedSeen = true;
-      const left = (match.GetAttribute("EndsAt") as number) - Workspace.GetServerTimeNow();
-      if (left > SETTINGS.exitTime) match.SetAttribute("EndsAt", Workspace.GetServerTimeNow() + SETTINGS.exitTime);
+      banner("All tokens fixed — exits open");
     }
 
     if (os.clock() >= meterAt) {
@@ -323,6 +337,7 @@ function cleanup() {
   match.SetAttribute("LMS", false);
   match.SetAttribute("Killer", undefined);
   match.SetAttribute("KillerAs", undefined);
+  match.SetAttribute("MaxRoundTime", undefined);
 
   for (const player of Players.GetPlayers()) {
     const needsRespawn = wasIn.includes(player) || player.GetAttribute("Role") === "killer";

@@ -28,7 +28,7 @@ const devRoleEvent = new Instance("RemoteEvent");
 devRoleEvent.Name = "DevSwitchRole";
 devRoleEvent.Parent = remotesFolder;
 
-const VALID_ROLES = new Set<string>(["user", "tester", "moderator", "admin", "buddy", "developer"]);
+const VALID_ROLES = new Set<string>(["user", "contributor", "playtester", "tester", "moderator", "admin", "buddy", "developer"]);
 
 
 function getPlayerNames(): string[] {

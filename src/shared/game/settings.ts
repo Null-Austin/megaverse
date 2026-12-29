@@ -4,9 +4,11 @@ export const SETTINGS = {
   introTime: 5,
   resultsTime: 8,
 
-  // round = base + perSurvivor * survivors
-  baseTime: 60,
-  perSurvivor: 60,
+  // round = baseTime + perSurvivor * startingSurvivors
+  baseTime: 180,
+  perSurvivor: 45,
+  // how many tokens it would take to cut a full max round clock down to 0s
+  tokensToZero: 30,
 
   lmsTime: 90,
   exitTime: 45,

@@ -1,8 +1,8 @@
 import React, { useState } from "@rbxts/react";
 import { Players, ReplicatedStorage } from "@rbxts/services";
 import { COMMENDATION_KINDS, COMMUNITY_PEOPLE, PATCH_NOTES } from "shared/game/community";
-import { DONATE_TIERS } from "shared/game/donate";
-import { BLUE, BORDER, CARD, CORNER_CTRL, DARK, GOLD, GREEN, GREY, PUTTY, WHITE } from "../common/theme";
+import { DONATE_MILESTONES, DONATE_TIERS } from "shared/game/donate";
+import { BLUE, BORDER, CARD, DARK, GOLD, GREEN, GREY, PUTTY, WHITE } from "../common/theme";
 import { Button, Label } from "../common/widgets";
 
 type Tab = "notes" | "people" | "respect" | "donate";
@@ -15,6 +15,7 @@ function Scroll({ children, position, size }: React.PropsWithChildren<{ position
       BackgroundTransparency={1}
       BorderSizePixel={0}
       ScrollBarThickness={3}
+      ScrollBarImageColor3={BORDER}
       CanvasSize={new UDim2()}
       AutomaticCanvasSize={Enum.AutomaticSize.Y}
     >
@@ -25,9 +26,15 @@ function Scroll({ children, position, size }: React.PropsWithChildren<{ position
 
 export function CommunityBoard() {
   const [tab, setTab] = useState<Tab>("notes");
+  const [selectedPatch, setSelectedPatch] = useState(PATCH_NOTES[0].version);
   const [note, setNote] = useState("");
   const me = Players.LocalPlayer;
   const others = Players.GetPlayers().filter((p) => p !== me);
+  const donated = (me.GetAttribute("TotalDonated") as number | undefined) ?? 0;
+  const nextMilestone = DONATE_MILESTONES.find((m) => donated < m.target) ?? DONATE_MILESTONES[DONATE_MILESTONES.size() - 1];
+  const milestoneRatio = math.clamp(nextMilestone.target > 0 ? donated / nextMilestone.target : 1, 0, 1);
+  const currentPatch = PATCH_NOTES.find((p) => p.version === selectedPatch) ?? PATCH_NOTES[0];
+  const patchAccent = currentPatch.accent ? Color3.fromRGB(...currentPatch.accent) : BLUE;
 
   const sendCommend = (name: string, kind: string) => {
     const r = ReplicatedStorage.FindFirstChild("CommunityRemotes")?.FindFirstChild("Commend") as RemoteEvent | undefined;
@@ -67,71 +74,171 @@ export function CommunityBoard() {
         ))}
       </frame>
 
-      <Scroll key={tab} position={UDim2.fromOffset(0, 34)} size={new UDim2(1, 0, 1, -34)}>
-        <uilistlayout Padding={new UDim(0, 6)} />
+      {/* Two-column Update Log reader (Forsaken-inspired structure, Megaverse dark utility aesthetic) */}
+      {tab === "notes" && (
+        <frame Position={UDim2.fromOffset(0, 34)} Size={new UDim2(1, 0, 1, -34)} BackgroundTransparency={1}>
+          <Scroll size={new UDim2(0, 178, 1, 0)}>
+            <uilistlayout Padding={new UDim(0, 5)} />
+            {PATCH_NOTES.map((patch, idx) => {
+              const active = patch.version === currentPatch.version;
+              const barColor = patch.accent ? Color3.fromRGB(...patch.accent) : BLUE;
+              return (
+                <textbutton
+                  key={patch.version}
+                  LayoutOrder={idx}
+                  Size={new UDim2(1, -4, 0, 58)}
+                  BackgroundColor3={active ? DARK : CARD}
+                  BorderSizePixel={0}
+                  AutoButtonColor={false}
+                  Text=""
+                  Event={{ Activated: () => setSelectedPatch(patch.version) }}
+                >
+                  <uistroke Color={active ? barColor : BORDER} Thickness={1} />
+                  {patch.bannerImage !== undefined && patch.bannerImage.size() > 0 && (
+                    <imagelabel
+                      Size={UDim2.fromScale(1, 1)}
+                      Image={patch.bannerImage}
+                      ImageTransparency={active ? 0.45 : 0.72}
+                      ScaleType={Enum.ScaleType.Crop}
+                      BackgroundTransparency={1}
+                    />
+                  )}
+                  <frame Size={new UDim2(0, 3, 1, 0)} BackgroundColor3={barColor} BorderSizePixel={0} />
+                  <Label text={patch.version} size={new UDim2(1, -14, 0, 15)} position={UDim2.fromOffset(10, 6)} color={active ? WHITE : PUTTY} textSize={12} mono />
+                  <Label text={patch.date} size={new UDim2(1, -14, 0, 12)} position={UDim2.fromOffset(10, 22)} color={GREY} textSize={10} mono />
+                  <Label text={patch.title} size={new UDim2(1, -14, 0, 16)} position={UDim2.fromOffset(10, 36)} color={active ? PUTTY : GREY} textSize={10} />
+                </textbutton>
+              );
+            })}
+          </Scroll>
 
-        {tab === "notes" &&
-          PATCH_NOTES.map((patch, idx) => (
-            <frame key={patch.version} LayoutOrder={idx} Size={new UDim2(1, -6, 0, 0)} AutomaticSize={Enum.AutomaticSize.Y} BackgroundColor3={CARD} BorderSizePixel={0}>
-              <uistroke Color={BORDER} Thickness={1} />
-              <uipadding PaddingTop={new UDim(0, 8)} PaddingBottom={new UDim(0, 8)} PaddingLeft={new UDim(0, 10)} PaddingRight={new UDim(0, 10)} />
-              <uilistlayout Padding={new UDim(0, 3)} />
-              <Label text={`${patch.version}  (${patch.date})`} size={new UDim2(1, 0, 0, 14)} color={GREY} textSize={11} mono />
-              <Label text={patch.title} size={new UDim2(1, 0, 0, 18)} textSize={14} />
-              {patch.notes.map((line, i) => (
-                <Label key={`${patch.version}_${i}`} text={`- ${line}`} size={new UDim2(1, 0, 0, 22)} color={PUTTY} textSize={12} />
+          <frame Position={UDim2.fromOffset(186, 0)} Size={new UDim2(1, -186, 1, 0)} BackgroundColor3={CARD} BorderSizePixel={0}>
+            <uistroke Color={BORDER} Thickness={1} />
+            <frame Size={new UDim2(1, 0, 0, 64)} BackgroundColor3={DARK} BorderSizePixel={0}>
+              {currentPatch.bannerImage !== undefined && currentPatch.bannerImage.size() > 0 && (
+                <imagelabel
+                  Size={UDim2.fromScale(1, 1)}
+                  Image={currentPatch.bannerImage}
+                  ImageTransparency={0.45}
+                  ScaleType={Enum.ScaleType.Crop}
+                  BackgroundTransparency={1}
+                />
+              )}
+              <frame AnchorPoint={new Vector2(0, 1)} Position={UDim2.fromScale(0, 1)} Size={new UDim2(1, 0, 0, 2)} BackgroundColor3={patchAccent} BorderSizePixel={0} />
+              <Label text={`${currentPatch.version}  //  ${currentPatch.date}`} size={new UDim2(1, -20, 0, 14)} position={UDim2.fromOffset(12, 10)} color={patchAccent} textSize={10} mono />
+              <Label text={currentPatch.title} size={new UDim2(1, -20, 0, 24)} position={UDim2.fromOffset(12, 26)} color={WHITE} textSize={16} />
+            </frame>
+
+            <Scroll position={UDim2.fromOffset(12, 74)} size={new UDim2(1, -24, 1, -82)}>
+              <uilistlayout Padding={new UDim(0, 6)} />
+              {currentPatch.notes.map((line, i) => (
+                <textlabel
+                  key={`${currentPatch.version}_${i}`}
+                  Size={new UDim2(1, -4, 0, 0)}
+                  AutomaticSize={Enum.AutomaticSize.Y}
+                  BackgroundTransparency={1}
+                  Font={Enum.Font.GothamMedium}
+                  Text={`- ${line}`}
+                  TextColor3={PUTTY}
+                  TextSize={12}
+                  TextWrapped={true}
+                  TextXAlignment={Enum.TextXAlignment.Left}
+                />
               ))}
-            </frame>
-          ))}
+            </Scroll>
+          </frame>
+        </frame>
+      )}
 
-        {tab === "people" &&
-          COMMUNITY_PEOPLE.map((person, idx) => (
-            <frame key={person.name} LayoutOrder={idx} Size={new UDim2(1, -6, 0, 52)} BackgroundColor3={CARD} BorderSizePixel={0}>
-              <uistroke Color={BORDER} Thickness={1} />
-              <Label text={`${person.name}  —  ${person.role}`} size={new UDim2(1, -16, 0, 18)} position={UDim2.fromOffset(10, 8)} color={GOLD} textSize={13} />
-              <Label text={person.note} size={new UDim2(1, -16, 0, 18)} position={UDim2.fromOffset(10, 26)} color={PUTTY} textSize={12} />
-            </frame>
-          ))}
+      {tab !== "notes" && (
+        <Scroll key={tab} position={UDim2.fromOffset(0, 34)} size={new UDim2(1, 0, 1, -34)}>
+          <uilistlayout Padding={new UDim(0, 6)} />
 
-        {tab === "respect" && (
-          <>
-            {note.size() > 0 && <Label text={note} size={new UDim2(1, -6, 0, 18)} color={GREEN} textSize={11} mono />}
-            {others.size() === 0 && <Label text="No one else here right now." size={new UDim2(1, -6, 0, 22)} color={GREY} textSize={12} />}
-            {others.map((p) => (
-              <frame key={p.Name} Size={new UDim2(1, -6, 0, 40)} BackgroundColor3={CARD} BorderSizePixel={0}>
+          {tab === "people" &&
+            COMMUNITY_PEOPLE.map((person, idx) => (
+              <frame key={person.name} LayoutOrder={idx} Size={new UDim2(1, -6, 0, 52)} BackgroundColor3={CARD} BorderSizePixel={0}>
                 <uistroke Color={BORDER} Thickness={1} />
-                <Label text={p.DisplayName} size={new UDim2(0, 180, 1, 0)} position={UDim2.fromOffset(10, 0)} textSize={13} />
-                <frame AnchorPoint={new Vector2(1, 0.5)} Position={new UDim2(1, -8, 0.5, 0)} Size={UDim2.fromOffset(290, 24)} BackgroundTransparency={1}>
-                  <uilistlayout FillDirection={Enum.FillDirection.Horizontal} HorizontalAlignment={Enum.HorizontalAlignment.Right} Padding={new UDim(0, 4)} />
-                  {COMMENDATION_KINDS.map((k) => (
-                    <Button key={k.id} text={k.label} size={UDim2.fromOffset(90, 24)} textSize={11} onClick={() => sendCommend(p.Name, k.id)} />
-                  ))}
-                </frame>
+                <Label text={`${person.name}  —  ${person.role}`} size={new UDim2(1, -16, 0, 18)} position={UDim2.fromOffset(10, 8)} color={GOLD} textSize={13} />
+                <Label text={person.note} size={new UDim2(1, -16, 0, 18)} position={UDim2.fromOffset(10, 26)} color={PUTTY} textSize={12} />
               </frame>
             ))}
-          </>
-        )}
 
-        {tab === "donate" &&
-          DONATE_TIERS.map((tier, idx) => (
-            <frame key={tier.id} LayoutOrder={idx} Size={new UDim2(1, -6, 0, 52)} BackgroundColor3={CARD} BorderSizePixel={0}>
-              <uistroke Color={BORDER} Thickness={1} />
-              <Label text={tier.label} size={new UDim2(0, 220, 0, 18)} position={UDim2.fromOffset(10, 7)} textSize={14} />
-              <Label text={tier.note} size={new UDim2(0, 320, 0, 16)} position={UDim2.fromOffset(10, 27)} color={GREY} textSize={11} />
-              <Button
-                text={`${tier.robux} R$`}
-                anchor={new Vector2(1, 0.5)}
-                position={new UDim2(1, -10, 0.5, 0)}
-                size={UDim2.fromOffset(88, 28)}
-                color={DARK}
-                borderColor={GOLD}
-                textColor={GOLD}
-                mono
-                onClick={() => donate(tier.id)}
-              />
-            </frame>
-          ))}
-      </Scroll>
+          {tab === "respect" && (
+            <>
+              {note.size() > 0 && <Label text={note} size={new UDim2(1, -6, 0, 18)} color={GREEN} textSize={11} mono />}
+              {others.size() === 0 && <Label text="No one else here right now." size={new UDim2(1, -6, 0, 22)} color={GREY} textSize={12} />}
+              {others.map((p) => (
+                <frame key={p.Name} Size={new UDim2(1, -6, 0, 40)} BackgroundColor3={CARD} BorderSizePixel={0}>
+                  <uistroke Color={BORDER} Thickness={1} />
+                  <Label text={p.DisplayName} size={new UDim2(0, 180, 1, 0)} position={UDim2.fromOffset(10, 0)} textSize={13} />
+                  <frame AnchorPoint={new Vector2(1, 0.5)} Position={new UDim2(1, -8, 0.5, 0)} Size={UDim2.fromOffset(290, 24)} BackgroundTransparency={1}>
+                    <uilistlayout FillDirection={Enum.FillDirection.Horizontal} HorizontalAlignment={Enum.HorizontalAlignment.Right} Padding={new UDim(0, 4)} />
+                    {COMMENDATION_KINDS.map((k) => (
+                      <Button key={k.id} text={k.label} size={UDim2.fromOffset(90, 24)} textSize={11} onClick={() => sendCommend(p.Name, k.id)} />
+                    ))}
+                  </frame>
+                </frame>
+              ))}
+            </>
+          )}
+
+          {tab === "donate" && (
+            <>
+              {/* Cumulative milestone bar (Valley Prison-inspired) */}
+              <frame LayoutOrder={0} Size={new UDim2(1, -6, 0, 52)} BackgroundColor3={CARD} BorderSizePixel={0}>
+                <uistroke Color={BORDER} Thickness={1} />
+                <Label
+                  text={
+                    donated >= nextMilestone.target
+                      ? `${nextMilestone.label} reached`
+                      : `${nextMilestone.target - donated} R$ to ${nextMilestone.label}`
+                  }
+                  size={new UDim2(0.65, -10, 0, 18)}
+                  position={UDim2.fromOffset(10, 8)}
+                  color={BLUE}
+                  textSize={12}
+                />
+                <Label
+                  text={`${donated} / ${nextMilestone.target}`}
+                  size={new UDim2(0.35, -10, 0, 18)}
+                  position={new UDim2(0.65, 0, 0, 8)}
+                  color={GREY}
+                  textSize={11}
+                  mono
+                />
+                <frame Position={UDim2.fromOffset(10, 32)} Size={new UDim2(1, -20, 0, 8)} BackgroundColor3={DARK} BorderSizePixel={0}>
+                  <frame Size={UDim2.fromScale(milestoneRatio, 1)} BackgroundColor3={BLUE} BorderSizePixel={0} />
+                </frame>
+              </frame>
+
+              {DONATE_TIERS.map((tier, idx) => (
+                <frame key={tier.id} LayoutOrder={idx + 1} Size={new UDim2(1, -6, 0, 52)} BackgroundColor3={CARD} BorderSizePixel={0}>
+                  <uistroke Color={BORDER} Thickness={1} />
+                  <Label
+                    text={tier.badge ? `${tier.label}  [${tier.badge}]` : tier.label}
+                    size={new UDim2(0, 260, 0, 18)}
+                    position={UDim2.fromOffset(10, 7)}
+                    color={tier.badge ? GOLD : WHITE}
+                    textSize={14}
+                  />
+                  <Label text={tier.note} size={new UDim2(0, 340, 0, 16)} position={UDim2.fromOffset(10, 27)} color={GREY} textSize={11} />
+                  <Button
+                    text={`${tier.robux} R$`}
+                    anchor={new Vector2(1, 0.5)}
+                    position={new UDim2(1, -10, 0.5, 0)}
+                    size={UDim2.fromOffset(88, 28)}
+                    color={DARK}
+                    borderColor={GOLD}
+                    textColor={GOLD}
+                    mono
+                    onClick={() => donate(tier.id)}
+                  />
+                </frame>
+              ))}
+            </>
+          )}
+        </Scroll>
+      )}
     </frame>
   );
 }

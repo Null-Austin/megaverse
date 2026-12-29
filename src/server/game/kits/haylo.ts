@@ -1,4 +1,4 @@
-import { RunService, TweenService } from "@rbxts/services";
+import { RunService, TweenService, Workspace } from "@rbxts/services";
 import { hasStatus } from "shared/game/status";
 import { debuffKiller, flatten, meleeTarget, push } from "../combat";
 import { addStatus, setInvisible, slow } from "../status";
@@ -47,6 +47,7 @@ const grid: AbilityFn = (info) => {
     boxes.push(box);
   }
 
+  const slowAt = Workspace.GetServerTimeNow();
   slow(info.character, 6, 0.55);
 
   task.spawn(() => {
@@ -57,7 +58,10 @@ const grid: AbilityFn = (info) => {
       healed += 2;
     }
     for (const box of boxes) box.Destroy();
-    info.character.SetAttribute("Fx_Slow", undefined);
+    const endsAt = info.character.GetAttribute("Fx_Slow") as number | undefined;
+    if (endsAt !== undefined && endsAt <= slowAt + 6.1) {
+      info.character.SetAttribute("Fx_Slow", undefined);
+    }
   });
 };
 

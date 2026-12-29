@@ -1,6 +1,6 @@
 import { getRoleRank, resolveTargetPlayers, type AdminCommandModule, type RoleName } from "./types";
 
-const ASSIGNABLE_ROLES: RoleName[] = ["user", "tester", "moderator", "admin", "buddy", "developer"];
+const ASSIGNABLE_ROLES: RoleName[] = ["user", "contributor", "playtester", "tester", "moderator", "admin", "buddy", "developer"];
 
 export const tempRankCommand: AdminCommandModule = {
   spec: {

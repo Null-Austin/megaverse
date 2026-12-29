@@ -78,7 +78,7 @@ function inHand(player: Player) {
   const id = slot >= 0 ? (player.GetAttribute(slotName(slot)) as string | undefined) : undefined;
   if (!character || !id) return;
 
-  const hand = (character.FindFirstChild("RightHand") ?? character.FindFirstChild("HumanoidRootPart")) as BasePart | undefined;
+  const hand = (character.FindFirstChild("RightHand") ?? character.FindFirstChild("Right Arm") ?? character.FindFirstChild("HumanoidRootPart")) as BasePart | undefined;
   if (!hand) return;
   const part = looks(id);
   part.Name = "HeldItem";

@@ -25,7 +25,7 @@ const CONFIG = {
   MaxStamina: 100,
   SprintDrain: 18,
   StaminaRegen: 9,
-  SprintResumeThreshold: 55,
+  SprintResumeThreshold: 30,
 
   FOV: 70,
   SprintFOV: 82,
@@ -35,7 +35,7 @@ const CONFIG = {
   FaceCamera: false,
 };
 
-const IDS: Record<string, string> = {
+const IDS_R15: Record<string, string> = {
   idle: "507766388",
   walk: "507777826",
   run: "507767714",
@@ -60,6 +60,33 @@ const IDS: Record<string, string> = {
 
   slidePose: "2506281703",
   diveFall: "507767968",
+};
+
+const IDS_R6: Record<string, string> = {
+  idle: "180435571",
+  walk: "180426354",
+  run: "180426354",
+  jump: "125750702",
+  fall: "180436148",
+  climb: "180436334",
+  sit: "178130996",
+  swim: "180426354",
+  swimidle: "180435571",
+
+  toolnone: "182393478",
+  toolslash: "129967390",
+  toollunge: "129967478",
+
+  wave: "128777973",
+  point: "128853357",
+  dance: "182435998",
+  dance2: "182436842",
+  dance3: "182436935",
+  laugh: "129423131",
+  cheer: "129423030",
+
+  slidePose: "178130996",
+  diveFall: "180436148",
 };
 
 const EMOTES = new Set<string>([
@@ -122,11 +149,8 @@ const humanoid = character.WaitForChild("Humanoid") as Humanoid;
 const root = character.WaitForChild("HumanoidRootPart") as BasePart;
 const animator = humanoid.WaitForChild("Animator") as Animator;
 
-if (humanoid.RigType === Enum.HumanoidRigType.R15) {
-  // All your animation controller code goes here.
-} else {
-  warn("Animate: this script only supports R15 avatars");
-}
+const IS_R6 = humanoid.RigType === Enum.HumanoidRigType.R6;
+const IDS = IS_R6 ? IDS_R6 : IDS_R15;
 
 for (const track of animator.GetPlayingAnimationTracks()) {
   track.Stop(0);
@@ -159,6 +183,13 @@ player.SetAttribute("StaminaPercentage", 100);
 // ============================================================
 
 const tracks = new Map<string, AnimationTrack>();
+const SKIN_ANIM_ATTR: Record<string, string> = {
+  idle: "Anim_Idle",
+  walk: "Anim_Walk",
+  run: "Anim_Run",
+  jump: "Anim_Jump",
+  fall: "Anim_Fall",
+};
 
 function getTrack(name: string): AnimationTrack {
   let track = tracks.get(name);
@@ -167,19 +198,33 @@ function getTrack(name: string): AnimationTrack {
     return track;
   }
 
+  const attrName = SKIN_ANIM_ATTR[name];
+  const skinOverride = attrName ? (character.GetAttribute(attrName) as string | undefined) : undefined;
   const folder = script.FindFirstChild(name);
   const existingAnimation = folder?.FindFirstChildOfClass("Animation");
 
   let animation: Animation;
 
-  if (existingAnimation) {
+  if (skinOverride !== undefined && skinOverride.size() > 0) {
+    animation = new Instance("Animation");
+    animation.AnimationId = string.match(skinOverride, "^rbxassetid://")[0]
+      ? skinOverride
+      : `rbxassetid://${skinOverride}`;
+  } else if (existingAnimation) {
     animation = existingAnimation;
   } else {
     animation = new Instance("Animation");
     animation.AnimationId = `rbxassetid://${IDS[name]}`;
   }
 
-  track = animator.LoadAnimation(animation);
+  const [ok, loaded] = pcall(() => animator.LoadAnimation(animation));
+  if (ok) {
+    track = loaded;
+  } else {
+    const fallback = new Instance("Animation");
+    fallback.AnimationId = `rbxassetid://${IDS[name]}`;
+    track = animator.LoadAnimation(fallback);
+  }
   track.Priority = PRIORITY[name] ?? Enum.AnimationPriority.Core;
   track.Looped = !PLAY_ONCE.has(name);
 
@@ -515,11 +560,11 @@ function poseStep(dt: number): void {
       !otherHumanoid ||
       !otherRoot ||
       !otherRoot.IsA("BasePart") ||
-      otherHumanoid.Health <= 0 ||
-      otherHumanoid.RigType !== Enum.HumanoidRigType.R15
+      otherHumanoid.Health <= 0
     ) {
       continue;
     }
+    const otherR6 = otherHumanoid.RigType === Enum.HumanoidRigType.R6;
 
     const record = getRecord(model);
 
@@ -569,17 +614,29 @@ function poseStep(dt: number): void {
     record.root = record.root.Lerp(hips, alpha);
     record.waist = record.waist.Lerp(waist, alpha);
 
-    applyOffset(
-      record,
-      findJoint(model, "LowerTorso", "Root"),
-      record.root,
-    );
-
-    applyOffset(
-      record,
-      findJoint(model, "UpperTorso", "Waist"),
-      record.waist,
-    );
+    if (otherR6) {
+      applyOffset(
+        record,
+        findJoint(model, "HumanoidRootPart", "RootJoint"),
+        record.root,
+      );
+      applyOffset(
+        record,
+        findJoint(model, "Torso", "Neck"),
+        record.waist,
+      );
+    } else {
+      applyOffset(
+        record,
+        findJoint(model, "LowerTorso", "Root"),
+        record.root,
+      );
+      applyOffset(
+        record,
+        findJoint(model, "UpperTorso", "Waist"),
+        record.waist,
+      );
+    }
   }
 }
 
@@ -622,11 +679,12 @@ function startSlide(): void {
     return;
   }
 
+  if (getCharacter(character.GetAttribute("CharacterId"))?.side === "killer") return;
   if (
     !GROUNDED.has(humanoid.GetState()) ||
     !wantsSprint() ||
     dir.Magnitude < 0.1 ||
-    stamina < 40
+    stamina < 35
   ) {
     return;
   }
@@ -694,7 +752,7 @@ function bindButton(
         callback(inputObject);
       }
 
-      return Enum.ContextActionResult.Sink;
+      return Enum.ContextActionResult.Pass;
     },
     true,
     ...keys,
@@ -1001,21 +1059,27 @@ function update(dt: number): void {
   // --------------------------------------------------------
 
   if (wanted === "move") {
-    const x = speed / 16 * 1.25 / heightScale;
+    const x = (speed / 16) / heightScale;
 
     let walkWeight = 0.0001;
     let runWeight = 0.0001;
     let rate = 1;
 
-    if (x <= 0.5) {
+    if (IS_R6) {
+      // R6 shares walk/run asset, scale cadence directly to ground speed
       walkWeight = 1;
-      rate = x / 0.5;
-    } else if (x < 1) {
-      runWeight = (x - 0.5) / 0.5;
+      runWeight = 0.0001;
+      rate = math.clamp(x, 0.35, 1.85);
+    } else if (x <= 0.85) {
+      walkWeight = 1;
+      rate = math.clamp(x / 0.85, 0.4, 1.25);
+    } else if (x < 1.25) {
+      runWeight = (x - 0.85) / 0.4;
       walkWeight = 1 - runWeight;
+      rate = 1 + runWeight * 0.15;
     } else {
       runWeight = 1;
-      rate = x;
+      rate = math.clamp(x / 1.25, 0.9, 1.55);
     }
 
     if (getRecord(character).reversed) {

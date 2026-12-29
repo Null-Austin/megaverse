@@ -41,8 +41,36 @@ function hideDefaultHead(model: Model) {
   }
 }
 
+const R6_LIMB_FALLBACK: Record<string, string> = {
+  UpperTorso: "Torso",
+  LowerTorso: "Torso",
+  RightHand: "Right Arm",
+  RightLowerArm: "Right Arm",
+  RightUpperArm: "Right Arm",
+  LeftHand: "Left Arm",
+  LeftLowerArm: "Left Arm",
+  LeftUpperArm: "Left Arm",
+  RightFoot: "Right Leg",
+  RightLowerLeg: "Right Leg",
+  RightUpperLeg: "Right Leg",
+  LeftFoot: "Left Leg",
+  LeftLowerLeg: "Left Leg",
+  LeftUpperLeg: "Left Leg",
+};
+
+function resolveLimb(model: Model, preferred: string): BasePart | undefined {
+  const direct = model.FindFirstChild(preferred);
+  if (direct && direct.IsA("BasePart")) return direct;
+  const fallback = R6_LIMB_FALLBACK[preferred];
+  if (fallback) {
+    const found = model.FindFirstChild(fallback);
+    if (found && found.IsA("BasePart")) return found;
+  }
+  return undefined;
+}
+
 function weldPartToLimb(model: Model, template: Instance, limbName: string, offset?: [number, number, number]) {
-  const limb = model.FindFirstChild(limbName) as BasePart | undefined;
+  const limb = resolveLimb(model, limbName);
   if (!limb) return;
 
   const clone = template.Clone();

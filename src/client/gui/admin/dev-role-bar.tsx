@@ -5,6 +5,8 @@ import { BLUE, BORDER, CARD, CORNER_CTRL, DARK, GOLD, GREY, PUTTY, RED, WHITE } 
 
 const ROLES: { id: RoleName; label: string; color: Color3 }[] = [
   { id: "user", label: "user", color: GREY },
+  { id: "contributor", label: "contrib", color: BLUE },
+  { id: "playtester", label: "playtest", color: GOLD },
   { id: "tester", label: "tester", color: GOLD },
   { id: "moderator", label: "mod", color: BLUE },
   { id: "admin", label: "admin", color: BLUE },
@@ -34,7 +36,7 @@ export function DevRoleBar({ currentRole }: { currentRole: string }) {
           ROLES.map((r) => (
             <textbutton
               key={r.id}
-              Size={UDim2.fromOffset(48, 22)}
+              Size={UDim2.fromOffset(56, 22)}
               BackgroundColor3={currentRole === r.id ? CARD : DARK}
               BorderSizePixel={0}
               Font={Enum.Font.RobotoMono}

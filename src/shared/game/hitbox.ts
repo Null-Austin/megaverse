@@ -24,5 +24,6 @@ export function touches(box: CFrame, size: Vector3, position: Vector3) {
 // reach of the basic melee each character has, for the preview box
 export const PREVIEW: Record<string, [number, number]> = {
   DemoBot: [8.5, 7],
+  Null: [7.5, 4.5],
   Bacon: [8, 6],
 };
