@@ -1,6 +1,5 @@
 import { Players, ReplicatedStorage, StarterPlayer, Workspace } from "@rbxts/services";
 import { charactersFor, getCharacter, type CharacterDef, type Side } from "shared/game/characters";
-import { getActionRemote } from "shared/game/net";
 import { SETTINGS } from "shared/game/settings";
 import { getSlasherTeam, getSpectatorTeam, getSurvivorTeam } from "../Teams";
 import { resetCooldowns, startAbilities } from "./abilities";
@@ -8,6 +7,9 @@ import { crashout, resetCrashout } from "./combat";
 import { dress } from "./costumes";
 import { resetTokens } from "./kits/bacon";
 import { resetTraps } from "./kits/demobot";
+import { startItems } from "./items";
+import { addStatus } from "./status";
+import { award, getProfile, startProfiles } from "../data/profile";
 import { fixTokens, loadMap, openExits, startTokens, unloadMap } from "./map";
 import { confettiForAll, sacredCheese } from "./silly";
 import { banner, debrisFolder, fighters, killerPlayer, match, rootOf, survivors } from "./state";
@@ -62,13 +64,6 @@ function setRole(player: Player, role: Side | "spectator") {
   player.Team = role === "killer" ? getSlasherTeam() : role === "survivor" ? getSurvivorTeam() : getSpectatorTeam();
 }
 
-getActionRemote().OnServerEvent.Connect((player, ...args: unknown[]) => {
-  const [kind, id] = args as [unknown, unknown];
-  if (kind !== "pick" || match.GetAttribute("Phase") !== "select") return;
-  const def = getCharacter(id);
-  if (def && def.side === player.GetAttribute("Role")) player.SetAttribute("Pick", def.id);
-});
-
 function chooseKiller(list: Player[]): Player | undefined {
   if (forcedKiller && list.includes(forcedKiller)) return forcedKiller;
   // testing alone: you are a survivor unless you picked yourself
@@ -87,56 +82,69 @@ function chooseKiller(list: Player[]): Player | undefined {
   return best[math.random(0, best.size() - 1)];
 }
 
-// rigs live in StarterPlayer.CharacterRigs, edit them there
-function buildBody(player: Player, def: CharacterDef, at: CFrame): Model | undefined {
-  const rig = StarterPlayer.FindFirstChild("CharacterRigs")?.FindFirstChild(def.id);
+// Rigs live in StarterPlayer.CharacterRigs. The rig gets borrowed as the
+// StarterCharacter for one LoadCharacter, so roblox does the camera, scripts etc
+// like any normal spawn. One at a time or people get each others body.
+let spawning = false;
+// the body each fighter is meant to be in right now
+const bodies = new Map<Player, Model>();
 
-  if (!rig || !rig.IsA("Model")) {
-    // no rig (fresh rojo build), dress up their avatar instead
+function loadBody(player: Player, def: CharacterDef): Model | undefined {
+  while (spawning) task.wait();
+  spawning = true;
+
+  const rig = StarterPlayer.FindFirstChild("CharacterRigs")?.FindFirstChild(def.id);
+  let body: Instance | undefined;
+  const [ok, err] = pcall(() => {
+    if (rig) {
+      body = rig.Clone();
+      body.Name = "StarterCharacter";
+      body.Parent = StarterPlayer;
+    }
     player.LoadCharacterAsync();
-    const character = player.Character;
-    if (!character) return;
+  });
+  body?.Destroy();
+  spawning = false;
+  if (!ok) warn(`LoadCharacter failed for ${player.Name}: ${err}`);
+
+  const character = player.Character;
+  if (ok && character && !rig) {
+    // no rig (fresh rojo build), paint over their avatar instead
     const deadline = os.clock() + 4;
     while (!player.HasAppearanceLoaded() && os.clock() < deadline) task.wait(0.1);
-    task.wait(0.2);
     dress(character, def.id);
-    return character;
   }
-
-  const character = rig.Clone();
-  character.Name = player.Name;
-  // roblox doesn't add these to a character you hand out yourself
-  for (const starter of StarterPlayer.FindFirstChildOfClass("StarterCharacterScripts")?.GetChildren() ?? []) {
-    starter.Clone().Parent = character;
-  }
-  character.PivotTo(at.add(new Vector3(0, 4, 0)));
-
-  player.FindFirstChildOfClass("Backpack")?.ClearAllChildren();
-  const old = player.Character;
-  player.Character = character;
-  character.Parent = Workspace;
-  old?.Destroy();
-  return character;
+  return ok ? character : undefined;
 }
 
 function spawnFighter(player: Player, def: CharacterDef, at: CFrame) {
-  const character = buildBody(player, def, at);
-  if (!character) return;
-  const humanoid = character.WaitForChild("Humanoid", 5) as Humanoid | undefined;
-  if (!humanoid) return;
-  task.wait(0.2);
+  // so the old body being swapped out doesn't count as dying
+  bodies.delete(player);
+  const character = loadBody(player, def);
+  const humanoid = character?.WaitForChild("Humanoid", 5) as Humanoid | undefined;
+  const root = character?.WaitForChild("HumanoidRootPart", 5) as BasePart | undefined;
+  if (!character || !humanoid || !root) {
+    warn(`${player.Name} spawned without a body (${def.id})`);
+    return;
+  }
+  // roblox puts you on a SpawnLocation a moment after loading, move after that
+  task.wait(0.3);
 
   humanoid.MaxHealth = def.health;
   humanoid.Health = def.health;
   // no passive regen, healing is what the abilities are for
   character.FindFirstChild("Health")?.Destroy();
   humanoid.DisplayName = def.side === "killer" ? def.name : `${player.DisplayName} (${def.name})`;
-
   character.SetAttribute("CharacterId", def.id);
-  player.RequestStreamAroundAsync(at.Position);
-  character.PivotTo(at.add(new Vector3(0, 4, 0)));
+
+  const spot = at.add(new Vector3(0, 4, 0));
+  character.PivotTo(spot);
+  root.AssemblyLinearVelocity = Vector3.zero;
+  // a few seconds where nothing can touch you
+  addStatus(character, "Invincible", 4);
 
   fighters.set(player, def);
+  bodies.set(player, character);
   // admin nametags would give survivors away from across the map
   const tag = character.FindFirstChild("Nametag") as BillboardGui | undefined;
   if (tag && def.side === "killer") tag.Destroy();
@@ -146,15 +154,37 @@ function spawnFighter(player: Player, def: CharacterDef, at: CFrame) {
   }
   resetCooldowns(player);
 
-  humanoid.Died.Once(() => {
-    if (!fighters.has(player)) return;
+  // if they somehow end up under the map in the first few seconds, put them back
+  task.spawn(() => {
+    for (let i = 0; i < 20 && character.Parent; i++) {
+      task.wait(0.25);
+      if (root.Position.Y < at.Position.Y - 25) {
+        character.PivotTo(spot);
+        root.AssemblyLinearVelocity = Vector3.zero;
+      }
+    }
+  });
+
+  let gone = false;
+  const out = () => {
+    if (gone || bodies.get(player) !== character || !fighters.has(player) || player.GetAttribute("Escaped") === true) return;
+    gone = true;
     fighters.delete(player);
-    if (def.side === "survivor") banner(`${player.DisplayName} died`);
-    task.delay(3, () => {
-      if (!player.Parent || match.GetAttribute("Phase") !== "round") return;
-      setRole(player, "spectator");
-      player.LoadCharacterAsync();
+    if (def.side === "survivor") {
+      banner(`${player.DisplayName} died`);
+      const killer = killerPlayer();
+      if (killer) award(killer, 20);
+    }
+    task.delay(Players.RespawnTime, () => {
+      if (player.Parent && !fighters.has(player)) setRole(player, "spectator");
     });
+  };
+  humanoid.Died.Once(out);
+  // reset button, respawns, anything that swaps the body counts as out
+  const swapped = player.CharacterAdded.Connect((other) => {
+    if (other === character) return;
+    swapped.Disconnect();
+    out();
   });
 }
 
@@ -192,13 +222,16 @@ function runRound(list: Player[]) {
     player.SetAttribute("Escaped", false);
     const side: Side = player === killer ? "killer" : "survivor";
     setRole(player, side);
-    player.SetAttribute("Pick", charactersFor(side)[0].id);
+    const profile = getProfile(player);
+    const equipped = side === "killer" ? profile?.killer : profile?.survivor;
+    player.SetAttribute("Pick", equipped ?? charactersFor(side)[0].id);
     waiting.set(player, player === killer ? 0 : (waiting.get(player) ?? 0) + 1);
   }
 
   match.SetAttribute("Killer", killer?.DisplayName ?? "Nobody");
-  setPhase("select", SETTINGS.selectTime);
-  task.wait(SETTINGS.selectTime);
+  match.SetAttribute("KillerAs", killer?.GetAttribute("Pick") as string | undefined);
+  setPhase("intro", SETTINGS.introTime);
+  task.wait(SETTINGS.introTime);
 
   const map = loadMap();
   if (!map || (killer && !killer.Parent)) return;
@@ -225,9 +258,15 @@ function runRound(list: Player[]) {
   const deadline = os.clock() + 12;
   while (pending > 0 && os.clock() < deadline) task.wait(0.1);
 
+  // don't start a round that already has a winner
+  const solo = list.size() < 2;
+  if (fighters.size() === 0 || (!solo && (!killerPlayer() || survivors().size() === 0))) {
+    warn("round cancelled: somebody didn't spawn, check the warnings above");
+    banner("Round cancelled, spawning broke");
+    return;
+  }
+
   const startingSurvivors = survivors().size();
-  // solo testing: don't end just because one side is empty
-  const testing = list.size() < 2;
 
   const length = SETTINGS.baseTime + SETTINGS.perSurvivor * startingSurvivors;
   setPhase("round", length);
@@ -239,7 +278,7 @@ function runRound(list: Player[]) {
 
   while (!forceEnd) {
     task.wait(0.25);
-    if (testing ? fighters.size() === 0 : !killerPlayer() || survivors().size() === 0) break;
+    if (solo ? fighters.size() === 0 : !killerPlayer() || survivors().size() === 0) break;
     checkLms(startingSurvivors);
 
     if (!openedSeen && match.GetAttribute("ExitsOpen") === true) {
@@ -260,9 +299,18 @@ function runRound(list: Player[]) {
   }
 
   const lived = survivors().size() + ((match.GetAttribute("Escaped") as number) ?? 0);
-  const killerGone = killerPlayer() === undefined;
+  const killerGone = killer === undefined || killerPlayer() === undefined;
   setPhase("results", SETTINGS.resultsTime);
-  banner(lived > 0 || killerGone ? "Survivors win" : `${match.GetAttribute("Killer")} got everyone`);
+
+  for (const player of list) {
+    if (!player.Parent) continue;
+    // 10 for playing, 40 more for making it
+    const made = player.GetAttribute("Escaped") === true || (fighters.has(player) && player !== killer);
+    if (!solo) award(player, made ? 50 : 10);
+  }
+
+  if (solo) banner("Test round over");
+  else banner(lived > 0 || killerGone ? "Survivors win" : `${match.GetAttribute("Killer")} got everyone`);
   if (lived > 0 && !killerGone) confettiForAll();
   task.wait(SETTINGS.resultsTime);
 }
@@ -271,6 +319,7 @@ function cleanup() {
   const wasIn: Player[] = [];
   for (const [player] of fighters) wasIn.push(player);
   fighters.clear();
+  bodies.clear();
 
   unloadMap();
   resetTraps();
@@ -278,6 +327,7 @@ function cleanup() {
   debrisFolder().ClearAllChildren();
   match.SetAttribute("LMS", false);
   match.SetAttribute("Killer", undefined);
+  match.SetAttribute("KillerAs", undefined);
 
   for (const player of Players.GetPlayers()) {
     const needsRespawn = wasIn.includes(player) || player.GetAttribute("Role") === "killer";
@@ -291,7 +341,9 @@ Players.PlayerAdded.Connect((player) => setRole(player, "spectator"));
 for (const player of Players.GetPlayers()) setRole(player, "spectator");
 Players.PlayerRemoving.Connect((player) => waiting.delete(player));
 
+startProfiles();
 startAbilities();
+startItems();
 sacredCheese();
 
 task.spawn(() => {

@@ -4,6 +4,7 @@ import { hasStatus } from "shared/game/status";
 import { getSpectatorTeam } from "../Teams";
 import { banner, fighters, isAlive, match, playSound } from "./state";
 import { confetti } from "./silly";
+import { award } from "../data/profile";
 
 // A map is a model in ServerStorage.Maps with:
 //   Spawns/     parts named "Survivor" or "Killer"
@@ -152,6 +153,7 @@ export function startTokens(needed: number) {
       station.Material = Enum.Material.Neon;
       playSound(station, "rbxasset://sounds/electronicpingshort.wav", 1, 1);
 
+      for (const player of working) award(player, 5);
       done++;
       match.SetAttribute("Tokens", done);
       if (done === needed) openExits();

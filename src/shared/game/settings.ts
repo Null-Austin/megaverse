@@ -1,7 +1,7 @@
 export const SETTINGS = {
   minPlayers: 2,
   intermission: 20,
-  selectTime: 15,
+  introTime: 5,
   resultsTime: 8,
 
   // round = base + perSurvivor * survivors

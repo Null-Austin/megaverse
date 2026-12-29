@@ -20,6 +20,8 @@ export interface CharacterDef {
   quote: string;
   style: string;
   stars: number;
+  // player points, 0 = everyone has it
+  price: number;
   health: number;
   walk: number;
   sprint: number;
@@ -40,6 +42,7 @@ export const CHARACTERS: CharacterDef[] = [
     quote: "I swear i had more limbs than this",
     style: "Trapper",
     stars: 3,
+    price: 0,
     health: 1500,
     walk: 15,
     sprint: 27,
@@ -61,6 +64,7 @@ export const CHARACTERS: CharacterDef[] = [
     quote: "Haylo WILL win!!",
     style: "Survivalist",
     stars: 1,
+    price: 0,
     health: 100,
     walk: 14,
     sprint: 26,
@@ -82,6 +86,7 @@ export const CHARACTERS: CharacterDef[] = [
     quote: "Next time eat a salad",
     style: "Support / Stunner",
     stars: 3,
+    price: 0,
     health: 100,
     walk: 14,
     sprint: 26,

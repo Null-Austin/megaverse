@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from "@rbxts/react";
 import { Players, RunService, UserInputService, Workspace } from "@rbxts/services";
 import { useScale } from "../components/use-scale";
-import { charactersFor, getCharacter, type CharacterDef, type Side } from "shared/game/characters";
+import { getCharacter, type CharacterDef, type Side } from "shared/game/characters";
+import { getItem } from "shared/game/items";
 import { getActionRemote, getEffectRemote, getMatch } from "shared/game/net";
 
 const player = Players.LocalPlayer;
@@ -30,6 +31,11 @@ const KEYS: Record<Side, [string, Enum.KeyCode | Enum.UserInputType, Enum.KeyCod
 
 function myCharacter(): CharacterDef | undefined {
   return getCharacter(player.Character?.GetAttribute("CharacterId"));
+}
+
+function useItem(slot: number) {
+  const camera = Workspace.CurrentCamera;
+  if (camera) action.FireServer("item", slot, camera.CFrame.LookVector);
 }
 
 function use(slot: number) {
@@ -86,9 +92,10 @@ function TopBar() {
   let title = "";
   if (phase === "waiting") title = "Waiting for one more player";
   else if (phase === "intermission") title = "Intermission";
-  else if (phase === "select") {
+  else if (phase === "intro") {
     const killer = match.GetAttribute("Killer");
-    title = killer === "Nobody" ? "Test round (no killer)" : `${killer} is the killer`;
+    const as = getCharacter(match.GetAttribute("KillerAs"))?.name;
+    title = killer === "Nobody" ? "Test round (no killer)" : `This round's killer is ${killer} as ${as}`;
   }
   else if (phase === "loading") title = "Loading map...";
   else if (match.GetAttribute("LMS") === true) title = match.GetAttribute("LMSName") as string;
@@ -111,40 +118,30 @@ function TopBar() {
   );
 }
 
-function Select() {
-  const role = player.GetAttribute("Role") as Side | "spectator";
-  if (match.GetAttribute("Phase") !== "select" || role === "spectator" || role === undefined) return <></>;
-  const picked = player.GetAttribute("Pick");
-  const options = charactersFor(role);
-  const current = getCharacter(picked) ?? options[0];
+// two item slots, survivors only
+function Hotbar() {
+  const def = myCharacter();
+  if (!def || def.side !== "survivor" || match.GetAttribute("Phase") !== "round") return <></>;
 
   return (
-    <frame AnchorPoint={new Vector2(0.5, 0.5)} Position={UDim2.fromScale(0.5, 0.55)} Size={UDim2.fromOffset(520, 280)}
-      BackgroundColor3={PANEL} BackgroundTransparency={0.1} BorderSizePixel={0}>
+    <frame AnchorPoint={new Vector2(1, 1)} Position={new UDim2(1, -16, 0.7, 0)} Size={UDim2.fromOffset(120, 140)} BackgroundTransparency={1}>
       <Scaled />
-      <frame BackgroundTransparency={1} Position={UDim2.fromOffset(10, 10)} Size={new UDim2(0, 150, 1, -20)}>
-        <uilistlayout Padding={new UDim(0, 6)} SortOrder={Enum.SortOrder.LayoutOrder} />
-        {options.map((def, i) => (
-          <textbutton key={def.id} LayoutOrder={i} Size={new UDim2(1, 0, 0, 40)} BorderSizePixel={0}
-            BackgroundColor3={def.id === current.id ? (role === "killer" ? RED : BLUE) : Color3.fromRGB(40, 40, 44)}
-            Font={Enum.Font.GothamBold} TextSize={16} TextColor3={WHITE} Text={def.name}
-            Event={{ Activated: () => action.FireServer("pick", def.id) }} />
-        ))}
-      </frame>
-      <frame BackgroundTransparency={1} Position={UDim2.fromOffset(176, 10)} Size={new UDim2(1, -186, 1, -20)}>
-        <uilistlayout Padding={new UDim(0, 3)} SortOrder={Enum.SortOrder.LayoutOrder} />
-        <Text order={1} text={current.name} size={new UDim2(1, 0, 0, 26)} textSize={24} align={Enum.TextXAlignment.Left} />
-        <Text order={2} text={`"${current.quote}"`} size={new UDim2(1, 0, 0, 30)} textSize={13} color={GREY} wrap align={Enum.TextXAlignment.Left} />
-        <Text order={3} text={`${current.style}   ${string.rep("★", current.stars)}${string.rep("☆", 5 - current.stars)}   ${current.health} HP`}
-          size={new UDim2(1, 0, 0, 20)} textSize={14} align={Enum.TextXAlignment.Left} />
-        {current.passive !== undefined && (
-          <Text order={4} text={current.passive} size={new UDim2(1, 0, 0, 20)} textSize={12} color={BLUE} wrap align={Enum.TextXAlignment.Left} />
-        )}
-        {current.abilities.map((a, i) => (
-          <Text key={a.name} order={5 + i} size={new UDim2(1, 0, 0, 32)} textSize={12} wrap align={Enum.TextXAlignment.Left}
-            text={`${a.name}${a.cost !== undefined ? ` (${a.cost}c)` : ""}${a.lmsOnly ? " [LMS]" : ""} - ${a.info}`} />
-        ))}
-      </frame>
+      <uilistlayout Padding={new UDim(0, 6)} HorizontalAlignment={Enum.HorizontalAlignment.Right} SortOrder={Enum.SortOrder.LayoutOrder} />
+      {[0, 1].map((slot) => {
+        const item = getItem(player.GetAttribute(`Slot${slot}`));
+        if (!item) return undefined;
+        const count = (player.GetAttribute(`Item_${item.id}`) as number | undefined) ?? 0;
+        return (
+          <textbutton key={`slot${slot}`} LayoutOrder={slot} Size={UDim2.fromOffset(120, 56)} Text="" BackgroundColor3={PANEL}
+            BackgroundTransparency={0.2} BorderSizePixel={0} Event={{ Activated: () => useItem(slot) }}>
+            <Text text={`${slot + 1}`} size={UDim2.fromOffset(14, 14)} position={UDim2.fromOffset(4, 3)} textSize={11} color={GREY} />
+            <Text text={item.name} size={new UDim2(1, -8, 0, 30)} position={UDim2.fromOffset(4, 10)} textSize={12} wrap
+              color={count > 0 ? WHITE : GREY} />
+            <Text text={`x${count}`} size={new UDim2(1, -6, 0, 14)} position={UDim2.fromOffset(0, 40)} textSize={11} color={GREY}
+              align={Enum.TextXAlignment.Right} />
+          </textbutton>
+        );
+      })}
     </frame>
   );
 }
@@ -270,6 +267,10 @@ export function MatchHud() {
       if (processed) return;
       const def = myCharacter();
       if (!def) return;
+      if (def.side === "survivor") {
+        if (key.KeyCode === Enum.KeyCode.One || key.KeyCode === Enum.KeyCode.DPadLeft) useItem(0);
+        if (key.KeyCode === Enum.KeyCode.Two || key.KeyCode === Enum.KeyCode.DPadRight) useItem(1);
+      }
       KEYS[def.side].forEach(([, main, pad], slot) => {
         if (key.KeyCode === main || key.UserInputType === main || key.KeyCode === pad) use(slot);
       });
@@ -287,7 +288,7 @@ export function MatchHud() {
   return (
     <screengui key="Match" ResetOnSpawn={false} IgnoreGuiInset={true} ZIndexBehavior={Enum.ZIndexBehavior.Sibling}>
       <TopBar />
-      <Select />
+      <Hotbar />
       <Health />
       <Abilities />
       <Spectate />

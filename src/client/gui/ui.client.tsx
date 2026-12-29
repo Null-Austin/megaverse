@@ -7,6 +7,7 @@ import { SprintMeter } from "./components/stamina-meter";
 import { AdminController, AdminGui } from "./admin/admin-gui";
 import EffectsGui from "shared/poisonEffects";
 import { MatchHud } from "./match/hud";
+import { Menu } from "./menu/menu";
 import { useScale } from "./components/use-scale";
 
 // phones have no F3
@@ -62,6 +63,7 @@ function App() {
       {hasCommands && <AdminButton />}
       <EffectsGui />
       <MatchHud />
+      <Menu />
     </>
   );
 

@@ -18,7 +18,7 @@ export function getMatch(): Folder {
   return get(ReplicatedStorage, "Match", "Folder");
 }
 
-// client -> server: "ability", slot, aim | "pick", id | "pound"
+// client -> server: "ability", slot, aim | "item", slot, aim | "pound"
 export function getActionRemote(): RemoteEvent {
   return get(getMatch(), "Action", "RemoteEvent");
 }

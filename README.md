@@ -30,6 +30,16 @@ A Model in `ServerStorage.Maps` with folders `Spawns` (parts named Survivor / Ki
 `StarterPlayer.CharacterRigs.<DemoBot|Haylo|Bacon>` - full R15 rigs, edit them in studio. keep the names of the limbs and motors.
 they only live in the place file, not in rojo. without them you get your avatar painted over instead.
 
+## menu, points, saving
+Menu opens at intermission (or the buttons on the left). Whatever you have equipped is what you play.
+Points: 50 for surviving/escaping, 10 for playing, +5 per token you help fix, +20 per kill as killer.
+Saving is in `src/server/data/profile.ts`. In studio turn on Game Settings > Security > Enable Studio Access to API Services,
+and publish the place once, or nothing saves. Items are in `src/shared/game/items.ts`, use with 1 / 2.
+Characters are all free right now, give one a `price` in characters.ts to lock it.
+
+## if a round says "cancelled"
+somebody didn't get a body. the reason is printed in the server output.
+
 ## admin
 F3, /admin, or the admin button (top right). tabs: players, game, round, silly.
 new silly stuff is in `src/server/admin/commands/silly.ts`. also go click the cheese.
