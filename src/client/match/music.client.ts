@@ -1,5 +1,6 @@
 import { Players, RunService, SoundService } from "@rbxts/services";
 import { getMatch } from "shared/game/net";
+import { optionValue } from "shared/game/options";
 import { SETTINGS } from "shared/game/settings";
 
 const player = Players.LocalPlayer;
@@ -9,6 +10,13 @@ const sound = new Instance("Sound");
 sound.Name = "Music";
 sound.Looped = true;
 sound.Parent = SoundService;
+
+// both sliders in the settings menu just move these groups
+const group = new Instance("SoundGroup");
+group.Name = "Music";
+group.Parent = SoundService;
+sound.SoundGroup = group;
+const sfx = SoundService.WaitForChild("SFX") as SoundGroup;
 
 function pick(): [string, number] {
   const phase = match.GetAttribute("Phase");
@@ -40,4 +48,6 @@ RunService.Heartbeat.Connect(() => {
     if (id !== "") sound.Play();
   }
   sound.Volume = volume;
+  group.Volume = optionValue(player, "music");
+  sfx.Volume = optionValue(player, "sfx");
 });

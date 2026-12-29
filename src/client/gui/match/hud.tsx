@@ -3,6 +3,7 @@ import { Players, RunService, UserInputService, Workspace } from "@rbxts/service
 import { useScale } from "../components/use-scale";
 import { getCharacter, type CharacterDef, type Side } from "shared/game/characters";
 import { getItem } from "shared/game/items";
+import { optionValue } from "shared/game/options";
 import { getActionRemote, getEffectRemote, getMatch } from "shared/game/net";
 
 const player = Players.LocalPlayer;
@@ -14,6 +15,7 @@ const GREY = Color3.fromRGB(150, 150, 150);
 const PANEL = Color3.fromRGB(14, 14, 16);
 const RED = Color3.fromRGB(200, 45, 45);
 const BLUE = Color3.fromRGB(70, 170, 235);
+const SLOTS = [0, 1];
 
 const KEYS: Record<Side, [string, Enum.KeyCode | Enum.UserInputType, Enum.KeyCode][]> = {
   killer: [
@@ -33,9 +35,13 @@ function myCharacter(): CharacterDef | undefined {
   return getCharacter(player.Character?.GetAttribute("CharacterId"));
 }
 
-function useItem(slot: number) {
+function holding() {
+  return (player.GetAttribute("Holding") as number | undefined) ?? -1;
+}
+
+function item(what: "hold" | "use" | "drop", slot?: number) {
   const camera = Workspace.CurrentCamera;
-  if (camera) action.FireServer("item", slot, camera.CFrame.LookVector);
+  if (camera) action.FireServer("item", what, slot ?? holding(), camera.CFrame.LookVector);
 }
 
 function use(slot: number) {
@@ -118,31 +124,54 @@ function TopBar() {
   );
 }
 
-// two item slots, survivors only
-function Hotbar() {
+// your pockets: whatever you picked up this round
+function Backpack() {
   const def = myCharacter();
   if (!def || def.side !== "survivor" || match.GetAttribute("Phase") !== "round") return <></>;
+  const held = holding();
+  const heldItem = getItem(player.GetAttribute(`Held${held}`));
+  const touch = UserInputService.TouchEnabled;
 
   return (
-    <frame AnchorPoint={new Vector2(1, 1)} Position={new UDim2(1, -16, 0.7, 0)} Size={UDim2.fromOffset(120, 140)} BackgroundTransparency={1}>
+    <frame AnchorPoint={new Vector2(1, 1)} Position={new UDim2(1, -16, 0.68, 0)} Size={UDim2.fromOffset(170, 220)} BackgroundTransparency={1}>
       <Scaled />
-      <uilistlayout Padding={new UDim(0, 6)} HorizontalAlignment={Enum.HorizontalAlignment.Right} SortOrder={Enum.SortOrder.LayoutOrder} />
-      {[0, 1].map((slot) => {
-        const item = getItem(player.GetAttribute(`Slot${slot}`));
-        if (!item) return undefined;
-        const count = (player.GetAttribute(`Item_${item.id}`) as number | undefined) ?? 0;
+      <uilistlayout Padding={new UDim(0, 6)} HorizontalAlignment={Enum.HorizontalAlignment.Right}
+        VerticalAlignment={Enum.VerticalAlignment.Bottom} SortOrder={Enum.SortOrder.LayoutOrder} />
+      {heldItem && (
+        <Text order={0} size={new UDim2(1, 0, 0, 32)} textSize={11} color={GREY} wrap
+          text={`${heldItem.info} abilities are off while you hold it`} />
+      )}
+      {heldItem && (
+        <frame LayoutOrder={1} Size={UDim2.fromOffset(150, 38)} BackgroundTransparency={1}>
+          <textbutton Size={UDim2.fromOffset(92, 38)} Text={touch ? "USE" : "USE (M1)"} Font={Enum.Font.GothamBold} TextSize={14}
+            TextColor3={WHITE} BackgroundColor3={BLUE} BorderSizePixel={0} Event={{ Activated: () => item("use") }} />
+          <textbutton Position={UDim2.fromOffset(98, 0)} Size={UDim2.fromOffset(52, 38)} Text={touch ? "drop" : "drop (G)"}
+            Font={Enum.Font.GothamBold} TextSize={11} TextColor3={WHITE} BackgroundColor3={PANEL} BorderSizePixel={0}
+            Event={{ Activated: () => item("drop") }} />
+        </frame>
+      )}
+      {SLOTS.map((slot) => {
+        const def = getItem(player.GetAttribute(`Held${slot}`));
         return (
-          <textbutton key={`slot${slot}`} LayoutOrder={slot} Size={UDim2.fromOffset(120, 56)} Text="" BackgroundColor3={PANEL}
-            BackgroundTransparency={0.2} BorderSizePixel={0} Event={{ Activated: () => useItem(slot) }}>
+          <textbutton key={`slot${slot}`} LayoutOrder={slot + 2} Size={UDim2.fromOffset(150, 46)} Text="" BackgroundColor3={PANEL}
+            BackgroundTransparency={def ? 0.15 : 0.55} BorderSizePixel={0} Event={{ Activated: () => item("hold", slot) }}>
+            <uistroke Color={held === slot ? BLUE : PANEL} Thickness={2} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
             <Text text={`${slot + 1}`} size={UDim2.fromOffset(14, 14)} position={UDim2.fromOffset(4, 3)} textSize={11} color={GREY} />
-            <Text text={item.name} size={new UDim2(1, -8, 0, 30)} position={UDim2.fromOffset(4, 10)} textSize={12} wrap
-              color={count > 0 ? WHITE : GREY} />
-            <Text text={`x${count}`} size={new UDim2(1, -6, 0, 14)} position={UDim2.fromOffset(0, 40)} textSize={11} color={GREY}
-              align={Enum.TextXAlignment.Right} />
+            <Text text={def ? def.name : "empty"} size={new UDim2(1, -28, 1, 0)} position={UDim2.fromOffset(22, 0)} textSize={12} wrap
+              color={def ? WHITE : GREY} />
           </textbutton>
         );
       })}
     </frame>
+  );
+}
+
+// shows what the debug boxes mean
+function DebugKey() {
+  if (optionValue(player, "debug") <= 0) return <></>;
+  return (
+    <Text text="DEBUG  white: you on the server   blue: your reach   red/yellow: last swing hit/missed" size={new UDim2(1, 0, 0, 18)}
+      position={new UDim2(0, 0, 1, -18)} textSize={12} />
   );
 }
 
@@ -169,6 +198,7 @@ function Abilities() {
   const lms = match.GetAttribute("LMS") === true;
   const charges = (player.GetAttribute("Charges") as number | undefined) ?? 0;
   const gamepad = UserInputService.GetLastInputType() === Enum.UserInputType.Gamepad1;
+  const busy = def.side === "survivor" && holding() >= 0;
 
   return (
     <frame AnchorPoint={new Vector2(0.5, 1)} Position={new UDim2(0.5, 0, 0.885, -30)} Size={UDim2.fromOffset(440, 90)} BackgroundTransparency={1}>
@@ -186,7 +216,7 @@ function Abilities() {
         return (
           <textbutton key={ability.name} LayoutOrder={slot} Size={UDim2.fromOffset(68, 68)} Text="" AutoButtonColor={false}
             BackgroundColor3={PANEL} BackgroundTransparency={0.2} BorderSizePixel={0} Event={{ Activated: () => use(slot) }}>
-            <uistroke Color={left > 0 || broke ? GREY : WHITE} Thickness={2} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
+            <uistroke Color={left > 0 || broke || busy ? GREY : WHITE} Thickness={2} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
             <frame AnchorPoint={new Vector2(0, 1)} Position={UDim2.fromScale(0, 1)} Size={UDim2.fromScale(1, len > 0 ? left / len : 0)}
               BackgroundColor3={new Color3(0, 0, 0)} BackgroundTransparency={0.4} BorderSizePixel={0} />
             <Text text={ability.name} size={new UDim2(1, -4, 0, 30)} position={UDim2.fromOffset(2, 18)} textSize={11} wrap
@@ -268,8 +298,12 @@ export function MatchHud() {
       const def = myCharacter();
       if (!def) return;
       if (def.side === "survivor") {
-        if (key.KeyCode === Enum.KeyCode.One || key.KeyCode === Enum.KeyCode.DPadLeft) useItem(0);
-        if (key.KeyCode === Enum.KeyCode.Two || key.KeyCode === Enum.KeyCode.DPadRight) useItem(1);
+        if (key.KeyCode === Enum.KeyCode.One || key.KeyCode === Enum.KeyCode.DPadLeft) item("hold", 0);
+        if (key.KeyCode === Enum.KeyCode.Two || key.KeyCode === Enum.KeyCode.DPadRight) item("hold", 1);
+        if (holding() >= 0) {
+          if (key.UserInputType === Enum.UserInputType.MouseButton1 || key.KeyCode === Enum.KeyCode.ButtonR2) item("use");
+          if (key.KeyCode === Enum.KeyCode.G || key.KeyCode === Enum.KeyCode.ButtonL2) item("drop");
+        }
       }
       KEYS[def.side].forEach(([, main, pad], slot) => {
         if (key.KeyCode === main || key.UserInputType === main || key.KeyCode === pad) use(slot);
@@ -288,12 +322,14 @@ export function MatchHud() {
   return (
     <screengui key="Match" ResetOnSpawn={false} IgnoreGuiInset={true} ZIndexBehavior={Enum.ZIndexBehavior.Sibling}>
       <TopBar />
-      <Hotbar />
+      <Backpack />
       <Health />
       <Abilities />
       <Spectate />
+      <DebugKey />
       {message && os.clock() - message.at < 3 && (
-        <Text text={message.text} size={new UDim2(1, 0, 0, 40)} position={UDim2.fromScale(0, 0.25)} textSize={28} />
+        <Text text={message.text} size={new UDim2(1, 0, 0, 40)} position={UDim2.fromScale(0, 0.25)}
+          textSize={28 + math.floor(math.max(0, 0.2 - (os.clock() - message.at)) * 80)} />
       )}
       {flashLeft > 0 && (
         <frame Size={UDim2.fromScale(1, 1)} BackgroundColor3={new Color3(1, 1, 1)} BorderSizePixel={0}

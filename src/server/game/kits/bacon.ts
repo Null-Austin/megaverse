@@ -56,6 +56,9 @@ const token: AbilityFn = (info) => {
   prompt.ObjectText = "Mega Token";
   prompt.MaxActivationDistance = 8;
   prompt.RequiresLineOfSight = false;
+  // E and X are abilities
+  prompt.KeyboardKeyCode = Enum.KeyCode.F;
+  prompt.GamepadKeyCode = Enum.KeyCode.ButtonL1;
   prompt.Parent = part;
 
   part.Parent = info.character;
@@ -108,7 +111,7 @@ const punch: AbilityFn = (info) => {
     playSound(info.root, "rbxasset://sounds/swordslash.wav", 0.9, 0.5);
     const killer = killerPlayer();
     if (!killer) return;
-    const hit = meleeTarget(info.root, info.root.CFrame.LookVector, [killer], 8);
+    const hit = meleeTarget(info.root, info.root.CFrame.LookVector, [killer], 8, 6);
     if (!hit) return;
 
     debuffKiller(info.player, (target, character) => {

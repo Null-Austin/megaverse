@@ -1,4 +1,6 @@
-import { Workspace } from "@rbxts/services";
+import { Players, Workspace } from "@rbxts/services";
+import { attackBox, SLAM, touches } from "shared/game/hitbox";
+import { showAttack } from "./debug";
 import { hasStatus } from "shared/game/status";
 import { addStatus } from "./status";
 import { banner, effects, fighters, humanoidOf, isAlive, killerPlayer, playSound, rootOf, survivors } from "./state";
@@ -40,22 +42,38 @@ function clearShot(from: Vector3, to: Vector3): boolean {
   return Workspace.Raycast(from, to.sub(from), params) === undefined;
 }
 
-// closest target in front of `from`, used by every melee
-export function meleeTarget(from: BasePart, aim: Vector3, targets: Player[], range: number, width = 0.35) {
+// closest target inside the box in front of `from`, used by every melee
+export function meleeTarget(from: BasePart, aim: Vector3, targets: Player[], range: number, width: number) {
+  const [box, size] = attackBox(from.Position, aim, range, width);
   let best: Player | undefined;
-  let bestDist = range;
+  let bestDist = math.huge;
   for (const target of targets) {
     const root = rootOf(target);
-    if (!root) continue;
-    const offset = root.Position.sub(from.Position);
-    const dist = offset.Magnitude;
-    if (dist > bestDist) continue;
-    if (dist > 3 && flatten(offset).Dot(flatten(aim)) < width) continue;
+    if (!root || !touches(box, size, root.Position)) continue;
     if (!clearShot(from.Position, root.Position)) continue;
+    const dist = root.Position.sub(from.Position).Magnitude;
+    if (dist >= bestDist) continue;
     best = target;
     bestDist = dist;
   }
+  report(from, box, size, best !== undefined);
   return best;
+}
+
+// everyone around you, for the ground slam
+export function slamTargets(from: BasePart, targets: Player[]) {
+  const box = new CFrame(from.Position);
+  const found = targets.filter((target) => {
+    const root = rootOf(target);
+    return root !== undefined && touches(box, SLAM, root.Position) && clearShot(from.Position, root.Position);
+  });
+  report(from, box, SLAM, found.size() > 0);
+  return found;
+}
+
+function report(from: BasePart, box: CFrame, size: Vector3, hit: boolean) {
+  const player = Players.GetPlayerFromCharacter(from.Parent as Model);
+  if (player) showAttack(player, box, size, hit);
 }
 
 // --- crashout ---

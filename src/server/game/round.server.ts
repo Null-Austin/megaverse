@@ -5,14 +5,17 @@ import { getSlasherTeam, getSpectatorTeam, getSurvivorTeam } from "../Teams";
 import { resetCooldowns, startAbilities } from "./abilities";
 import { crashout, resetCrashout } from "./combat";
 import { dress } from "./costumes";
-import { resetTokens } from "./kits/bacon";
+import { resetTokens as resetHeldTokens } from "./kits/bacon";
 import { resetTraps } from "./kits/demobot";
-import { startItems } from "./items";
+import { clearItems, dropAll, scatterItems, startItems } from "./items";
+import { startDebug } from "./debug";
+import { clearTokens, fixTokens, startTokens } from "./tokens";
 import { addStatus } from "./status";
-import { award, getProfile, startProfiles } from "../data/profile";
-import { fixTokens, loadMap, openExits, startTokens, unloadMap } from "./map";
+import { award, edit, getProfile, startProfiles } from "../data/profile";
+import { loadMap, openExits, unloadMap } from "./map";
+import { applySkin } from "shared/game/skins";
 import { confettiForAll, sacredCheese } from "./silly";
-import { banner, debrisFolder, fighters, killerPlayer, match, rootOf, survivors } from "./state";
+import { banner, debrisFolder, effects, fighters, killerPlayer, match, rootOf, survivors } from "./state";
 
 // poked by the admin commands
 const control = new Instance("BindableEvent");
@@ -51,9 +54,6 @@ control.Event.Connect((action: unknown, who: unknown, extra: unknown) => {
   }
 });
 
-// higher = waited longer since last being killer
-const waiting = new Map<Player, number>();
-
 function setPhase(phase: string, seconds?: number) {
   match.SetAttribute("Phase", phase);
   match.SetAttribute("EndsAt", seconds !== undefined ? Workspace.GetServerTimeNow() + seconds : undefined);
@@ -68,14 +68,15 @@ function chooseKiller(list: Player[]): Player | undefined {
   if (forcedKiller && list.includes(forcedKiller)) return forcedKiller;
   // testing alone: you are a survivor unless you picked yourself
   if (list.size() < 2) return undefined;
+  // most malice goes next, ties are random
   let best: Player[] = [];
   let top = -1;
   for (const player of list) {
-    const score = waiting.get(player) ?? 0;
-    if (score > top) {
-      top = score;
+    const malice = getProfile(player)?.malice ?? 1;
+    if (malice > top) {
+      top = malice;
       best = [player];
-    } else if (score === top) {
+    } else if (malice === top) {
       best.push(player);
     }
   }
@@ -114,6 +115,7 @@ function loadBody(player: Player, def: CharacterDef): Model | undefined {
     while (!player.HasAppearanceLoaded() && os.clock() < deadline) task.wait(0.1);
     dress(character, def.id);
   }
+  if (character) applySkin(character, player.GetAttribute(`Wearing_${def.id}`));
   return ok ? character : undefined;
 }
 
@@ -153,6 +155,7 @@ function spawnFighter(player: Player, def: CharacterDef, at: CFrame) {
     tag.MaxDistance = 45;
   }
   resetCooldowns(player);
+  clearItems(player);
 
   // if they somehow end up under the map in the first few seconds, put them back
   task.spawn(() => {
@@ -171,6 +174,8 @@ function spawnFighter(player: Player, def: CharacterDef, at: CFrame) {
     gone = true;
     fighters.delete(player);
     if (def.side === "survivor") {
+      if (root.Parent) dropAll(player, root.Position);
+      else clearItems(player);
       banner(`${player.DisplayName} died`);
       const killer = killerPlayer();
       if (killer) award(killer, 20);
@@ -225,7 +230,6 @@ function runRound(list: Player[]) {
     const profile = getProfile(player);
     const equipped = side === "killer" ? profile?.killer : profile?.survivor;
     player.SetAttribute("Pick", equipped ?? charactersFor(side)[0].id);
-    waiting.set(player, player === killer ? 0 : (waiting.get(player) ?? 0) + 1);
   }
 
   match.SetAttribute("Killer", killer?.DisplayName ?? "Nobody");
@@ -267,10 +271,16 @@ function runRound(list: Player[]) {
   }
 
   const startingSurvivors = survivors().size();
+  // your turn is used up
+  if (killer) edit(killer, (profile) => (profile.malice = 1));
+  const pointsBefore = new Map<Player, number>();
+  for (const player of list) pointsBefore.set(player, getProfile(player)?.points ?? 0);
 
   const length = SETTINGS.baseTime + SETTINGS.perSurvivor * startingSurvivors;
   setPhase("round", length);
-  startTokens(math.clamp(startingSurvivors + 1, 2, 4));
+  match.SetAttribute("ExitsOpen", false);
+  startTokens(map.tokens, math.clamp(startingSurvivors + 2, 3, 6), openExits);
+  scatterItems(map.itemSpots, math.clamp(startingSurvivors + 3, 4, 7));
 
   let meterAt = os.clock() + SETTINGS.meterEvery;
   let openedSeen = false;
@@ -302,16 +312,33 @@ function runRound(list: Player[]) {
   const killerGone = killer === undefined || killerPlayer() === undefined;
   setPhase("results", SETTINGS.resultsTime);
 
+  const survivorsWon = lived > 0 || killerGone;
+  const headline = solo ? "Test round over" : survivorsWon ? "Survivors win" : `${match.GetAttribute("Killer")} got everyone`;
+
   for (const player of list) {
     if (!player.Parent) continue;
+    const isKiller = player === killer;
     // 10 for playing, 40 more for making it
-    const made = player.GetAttribute("Escaped") === true || (fighters.has(player) && player !== killer);
-    if (!solo) award(player, made ? 50 : 10);
+    const made = player.GetAttribute("Escaped") === true || (fighters.has(player) && !isKiller);
+    let malice = 0;
+    if (!solo) {
+      award(player, made ? 50 : 10);
+      if (!isKiller) {
+        malice = made ? 3 : 2;
+        edit(player, (profile) => (profile.malice += malice));
+      }
+    }
+    const profile = getProfile(player);
+    effects.FireClient(player, "results", {
+      headline,
+      won: solo ? made : isKiller ? !survivorsWon : survivorsWon,
+      points: (profile?.points ?? 0) - (pointsBefore.get(player) ?? 0),
+      malice: profile?.malice ?? 1,
+      gained: malice,
+    });
   }
 
-  if (solo) banner("Test round over");
-  else banner(lived > 0 || killerGone ? "Survivors win" : `${match.GetAttribute("Killer")} got everyone`);
-  if (lived > 0 && !killerGone) confettiForAll();
+  if (survivorsWon && lived > 0 && !killerGone) confettiForAll();
   task.wait(SETTINGS.resultsTime);
 }
 
@@ -321,9 +348,10 @@ function cleanup() {
   fighters.clear();
   bodies.clear();
 
+  clearTokens();
   unloadMap();
   resetTraps();
-  resetTokens();
+  resetHeldTokens();
   debrisFolder().ClearAllChildren();
   match.SetAttribute("LMS", false);
   match.SetAttribute("Killer", undefined);
@@ -333,17 +361,17 @@ function cleanup() {
     const needsRespawn = wasIn.includes(player) || player.GetAttribute("Role") === "killer";
     setRole(player, "spectator");
     resetCooldowns(player);
+    clearItems(player);
     if (needsRespawn) task.spawn(() => player.LoadCharacterAsync());
   }
 }
 
 Players.PlayerAdded.Connect((player) => setRole(player, "spectator"));
 for (const player of Players.GetPlayers()) setRole(player, "spectator");
-Players.PlayerRemoving.Connect((player) => waiting.delete(player));
-
 startProfiles();
 startAbilities();
 startItems();
+startDebug();
 sacredCheese();
 
 task.spawn(() => {

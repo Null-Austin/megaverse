@@ -1,6 +1,7 @@
 import { Debris, Lighting, ReplicatedStorage, TextService, Workspace } from "@rbxts/services";
 import { getEffectRemote } from "shared/game/net";
 import { CHEESE, cheeseChunk, confetti, honk } from "../../game/silly";
+import { effects } from "../../game/state";
 import { num, rootOf, whoOption } from "./util";
 import { resolveTargetPlayers, type AdminCommandModule, type CommandOptionSpec, type RoleName } from "./types";
 
@@ -65,6 +66,7 @@ export const sillyCommands: AdminCommandModule[] = [
   onPlayers("confetti", "Confetti", "yippee", {}, (target) => {
     const root = rootOf(target);
     if (root) confetti(root.Position);
+    effects.FireClient(target, "party");
   }),
   onPlayers("cheesehat", "Cheese Hat", "The highest honour.", {}, (_target, character) => {
     const head = character.FindFirstChild("Head") as BasePart | undefined;

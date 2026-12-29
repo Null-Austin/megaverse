@@ -1,4 +1,5 @@
 import { Debris, Players, ReplicatedStorage, Workspace } from "@rbxts/services";
+import { sfx } from "./state";
 
 const PARTY = [
   Color3.fromRGB(255, 80, 80),
@@ -14,6 +15,7 @@ export function honk(speed = 2.4) {
   sound.SoundId = "rbxasset://sounds/electronicpingshort.wav";
   sound.PlaybackSpeed = speed;
   sound.Volume = 1;
+  sound.SoundGroup = sfx;
   sound.Parent = Workspace;
   sound.Play();
   Debris.AddItem(sound, 3);

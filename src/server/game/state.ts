@@ -1,4 +1,4 @@
-import { Players, Workspace } from "@rbxts/services";
+import { Players, SoundService, Workspace } from "@rbxts/services";
 import { getCharacter, type CharacterDef } from "shared/game/characters";
 import { getEffectRemote, getMatch } from "shared/game/net";
 import { hasStatus } from "shared/game/status";
@@ -64,12 +64,18 @@ export function banner(text: string, target?: Player) {
   else effects.FireAllClients("banner", text);
 }
 
+// the settings slider turns this up and down on each client
+export const sfx = (SoundService.FindFirstChild("SFX") as SoundGroup | undefined) ?? new Instance("SoundGroup");
+sfx.Name = "SFX";
+sfx.Parent = SoundService;
+
 export function playSound(at: Instance, id: string, volume = 0.6, speed = 1) {
   const sound = new Instance("Sound");
   sound.SoundId = id;
   sound.Volume = volume;
   sound.PlaybackSpeed = speed;
   sound.RollOffMaxDistance = 90;
+  sound.SoundGroup = sfx;
   sound.Parent = at;
   sound.Play();
   sound.Ended.Once(() => sound.Destroy());

@@ -8,6 +8,8 @@ import { AdminController, AdminGui } from "./admin/admin-gui";
 import EffectsGui from "shared/poisonEffects";
 import { MatchHud } from "./match/hud";
 import { Menu } from "./menu/menu";
+import { Results } from "./match/results";
+import { TokenGame } from "./match/token-game";
 import { useScale } from "./components/use-scale";
 
 // phones have no F3
@@ -64,6 +66,8 @@ function App() {
       <EffectsGui />
       <MatchHud />
       <Menu />
+      <TokenGame />
+      <Results />
     </>
   );
 

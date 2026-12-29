@@ -5,7 +5,7 @@ import { bacon } from "./kits/bacon";
 import { demobot } from "./kits/demobot";
 import { haylo } from "./kits/haylo";
 import type { AbilityFn } from "./kits/types";
-import { damage, flatten, meleeTarget } from "./combat";
+import { damage, slamTargets } from "./combat";
 import { canAct, fighters, match, playSound, rootOf, survivors } from "./state";
 
 const KITS: Record<string, AbilityFn[]> = { DemoBot: demobot, Haylo: haylo, Bacon: bacon };
@@ -28,6 +28,8 @@ function useAbility(player: Player, slot: number, aim: Vector3) {
   const root = rootOf(player);
   if (!def || !ability || !run || !character || !root || !canAct(player)) return;
   if (ability.lmsOnly && match.GetAttribute("LMS") !== true) return;
+  // hands are full
+  if (((player.GetAttribute("Holding") as number | undefined) ?? -1) >= 0) return;
 
   const now = Workspace.GetServerTimeNow();
   const ready = (player.GetAttribute(`Cd${slot}`) as number | undefined) ?? 0;
@@ -66,9 +68,7 @@ function groundPound(player: Player) {
   poundReady.set(player, os.clock() + 8);
 
   playSound(root, "rbxasset://sounds/action_jump_land.mp3", 1, 0.5);
-  for (const target of survivors()) {
-    if (meleeTarget(root, flatten(root.CFrame.LookVector), [target], 9, -1)) damage(target, 15);
-  }
+  for (const target of slamTargets(root, survivors())) damage(target, 15);
 }
 
 export function resetCooldowns(player: Player) {

@@ -1,0 +1,27 @@
+// The settings menu builds itself from this list. To add a setting, add a row,
+// then read it with optionValue() wherever it matters.
+
+export interface OptionDef {
+  id: string;
+  group: string;
+  label: string;
+  info?: string;
+  type: "toggle" | "slider";
+  // toggles are 0 or 1, sliders 0 to 1
+  def: number;
+}
+
+export const OPTIONS: OptionDef[] = [
+  { id: "music", group: "Audio", label: "Music volume", type: "slider", def: 0.8 },
+  { id: "sfx", group: "Audio", label: "Game sounds", type: "slider", def: 1 },
+  { id: "debug", group: "Debug", label: "Debug mode", type: "toggle", def: 0, info: "Shows your attack box and where the server thinks you are." },
+];
+
+export function getOption(id: unknown): OptionDef | undefined {
+  return OPTIONS.find((o) => o.id === id);
+}
+
+export function optionValue(player: Player, id: string): number {
+  const value = player.GetAttribute(`Cfg_${id}`);
+  return typeIs(value, "number") ? value : (getOption(id)?.def ?? 0);
+}

@@ -525,6 +525,8 @@ function endShow(player: Player) {
 if (RunService.IsClient()) runClient();
 
 const emote: Emote = {
+  id: "mesmerizer",
+  price: 80,
   text: "Mesmerizer",
   animationId: "rbxassetid://88061279235432",
   order: 4,

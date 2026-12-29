@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "@rbxts/react";
 import { Players, UserInputService } from "@rbxts/services";
 import { useScale } from "../components/use-scale";
+import { DataEditor } from "./data-editor";
 
 export type PermissionLevel = "moderator" | "admin" | "superadmin" | string;
 
@@ -408,6 +409,7 @@ function logColor(level: AdminLogEntry["level"]): Color3 {
 export function AdminGui(props: AdminGuiProps) {
   const [tick, setTick] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
   // a bit of margin around the 720x460 window
   const scale = useScale(750, 500, 0.3, 1.25);
 
@@ -538,7 +540,7 @@ export function AdminGui(props: AdminGuiProps) {
         >
           <uipadding PaddingLeft={new UDim(0, 16)} PaddingRight={new UDim(0, 16)} />
           <textlabel
-            Size={new UDim2(0.6, 0, 1, 0)}
+            Size={new UDim2(0.4, 0, 1, 0)}
             BackgroundTransparency={1}
             Text={props.title ?? "Admin Console"}
             TextColor3={THEME.text}
@@ -546,6 +548,21 @@ export function AdminGui(props: AdminGuiProps) {
             Font={Enum.Font.GothamBold}
             TextXAlignment={Enum.TextXAlignment.Left}
           />
+          {snap.userPermission === "developer" && (
+            <textbutton
+              Position={new UDim2(0.42, 0, 0.5, 0)}
+              AnchorPoint={new Vector2(0, 0.5)}
+              Size={new UDim2(0, 100, 0, 30)}
+              BackgroundColor3={editing ? THEME.accent : THEME.card}
+              Text={editing ? "commands" : "data store"}
+              TextColor3={editing ? THEME.bg : THEME.text}
+              TextSize={13}
+              Font={Enum.Font.GothamBold}
+              Event={{ MouseButton1Click: () => setEditing(!editing) }}
+            >
+              <uicorner CornerRadius={new UDim(0, 6)} />
+            </textbutton>
+          )}
           <textlabel
             Position={new UDim2(0.6, 0, 0.5, 0)}
             AnchorPoint={new Vector2(0, 0.5)}
@@ -573,8 +590,14 @@ export function AdminGui(props: AdminGuiProps) {
           </textbutton>
         </frame>
 
+        {editing && (
+          <frame Position={new UDim2(0, 12, 0, 60)} Size={new UDim2(1, -24, 1, -72)} BackgroundTransparency={1}>
+            <DataEditor />
+          </frame>
+        )}
+
         {/* Body */}
-        <frame Position={new UDim2(0, 0, 0, 48)} Size={new UDim2(1, 0, 1, -48)} BackgroundTransparency={1}>
+        <frame Position={new UDim2(0, 0, 0, 48)} Size={new UDim2(1, 0, 1, -48)} BackgroundTransparency={1} Visible={!editing}>
           <uilistlayout FillDirection={Enum.FillDirection.Horizontal} Padding={new UDim(0, 12)} SortOrder={Enum.SortOrder.LayoutOrder} />
           <uipadding
             PaddingTop={new UDim(0, 12)}

@@ -1,21 +1,21 @@
 import { ServerStorage, Workspace } from "@rbxts/services";
-import { SETTINGS } from "shared/game/settings";
-import { hasStatus } from "shared/game/status";
 import { getSpectatorTeam } from "../Teams";
 import { banner, fighters, isAlive, match, playSound } from "./state";
 import { confetti } from "./silly";
-import { award } from "../data/profile";
 
 // A map is a model in ServerStorage.Maps with:
 //   Spawns/     parts named "Survivor" or "Killer"
 //   Tokens/     one part per mega token station
 //   ExitDoors/  parts that open when the tokens are done
 //   ExitZones/  invisible parts, touching one = escaped
+//   ItemSpots/  invisible parts, pickups show up on some of them
 
 export interface LoadedMap {
   model: Model;
   survivorSpawns: BasePart[];
   killerSpawns: BasePart[];
+  tokens: BasePart[];
+  itemSpots: BasePart[];
 }
 
 let current: LoadedMap | undefined;
@@ -43,6 +43,8 @@ export function loadMap(): LoadedMap | undefined {
     model,
     survivorSpawns: spawns.filter((p) => p.Name === "Survivor"),
     killerSpawns: spawns.filter((p) => p.Name === "Killer"),
+    tokens: parts(model, "Tokens"),
+    itemSpots: parts(model, "ItemSpots"),
   };
   match.SetAttribute("Map", model.Name);
   return current;
@@ -93,100 +95,10 @@ export function openExits() {
   }
 }
 
-const finishers: (() => void)[] = [];
-
-// admin: fix every token at once
-export function fixTokens() {
-  for (const finish of finishers) finish();
-}
-
-export function startTokens(needed: number) {
-  if (!current) return;
-  let done = 0;
-  match.SetAttribute("Tokens", 0);
-  match.SetAttribute("TokensNeeded", needed);
-  match.SetAttribute("ExitsOpen", false);
-
-  for (const station of parts(current.model, "Tokens")) {
-    const prompt = new Instance("ProximityPrompt");
-    prompt.ActionText = "Repair (hold)";
-    prompt.ObjectText = "Mega Token";
-    // long on purpose, the server counts the progress itself
-    prompt.HoldDuration = 600;
-    prompt.MaxActivationDistance = 9;
-    prompt.RequiresLineOfSight = false;
-    prompt.Parent = station;
-
-    const board = new Instance("BillboardGui");
-    board.Size = UDim2.fromOffset(90, 20);
-    board.StudsOffset = new Vector3(0, 5, 0);
-    board.AlwaysOnTop = false;
-    board.MaxDistance = 80;
-    const label = new Instance("TextLabel");
-    label.Size = UDim2.fromScale(1, 1);
-    label.BackgroundTransparency = 1;
-    label.Font = Enum.Font.GothamBold;
-    label.TextSize = 16;
-    label.TextColor3 = Color3.fromRGB(255, 255, 255);
-    label.TextStrokeTransparency = 0.3;
-    label.Text = "0%";
-    label.Parent = board;
-    board.Parent = station;
-
-    let progress = 0;
-    const working = new Set<Player>();
-
-    connections.push(prompt.PromptButtonHoldBegan.Connect((player) => {
-      if (fighters.get(player)?.side === "survivor") working.add(player);
-    }));
-    connections.push(prompt.PromptButtonHoldEnded.Connect((player) => working.delete(player)));
-
-    let finished = false;
-    const finish = () => {
-      if (finished || !station.IsDescendantOf(Workspace)) return;
-      finished = true;
-      progress = SETTINGS.tokenWork;
-      prompt.Destroy();
-      label.Text = "FIXED";
-      label.TextColor3 = Color3.fromRGB(90, 220, 255);
-      station.Color = Color3.fromRGB(35, 190, 255);
-      station.Material = Enum.Material.Neon;
-      playSound(station, "rbxasset://sounds/electronicpingshort.wav", 1, 1);
-
-      for (const player of working) award(player, 5);
-      done++;
-      match.SetAttribute("Tokens", done);
-      if (done === needed) openExits();
-    };
-    finishers.push(finish);
-
-    task.spawn(() => {
-      while (station.IsDescendantOf(Workspace) && progress < SETTINGS.tokenWork) {
-        const dt = task.wait(0.2);
-        for (const player of working) {
-          const character = player.Character;
-          const root = character?.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
-          if (!character || !root || !isAlive(player) || root.Position.sub(station.Position).Magnitude > 12 || hasStatus(character, "Ragdoll")) {
-            working.delete(player);
-            continue;
-          }
-          const speed = fighters.get(player)?.id === "Haylo" ? 1.4 : 1;
-          progress += dt * speed;
-        }
-        label.Text = `${math.floor(math.min(1, progress / SETTINGS.tokenWork) * 100)}%`;
-      }
-
-      if (progress >= SETTINGS.tokenWork) finish();
-    });
-  }
-}
-
 export function unloadMap() {
-  finishers.clear();
   for (const connection of connections) connection.Disconnect();
   connections.clear();
   current?.model.Destroy();
   current = undefined;
-  match.SetAttribute("Tokens", undefined);
   match.SetAttribute("ExitsOpen", false);
 }

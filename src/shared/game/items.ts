@@ -1,17 +1,18 @@
-// from the item ideas list in the lore doc
+// stuff you pick up off the floor mid round. survivors only, gone when the round ends
 export interface ItemDef {
   id: string;
   name: string;
-  price: number;
   info: string;
 }
 
 export const ITEMS: ItemDef[] = [
-  { id: "Burger", name: "Burger", price: 30, info: "Heals 30 HP." },
-  { id: "Knife", name: "Yorick's Survival Knife", price: 60, info: "Stab the killer up close. Stuns for 1.5s." },
-  { id: "LinkedSword", name: "Linked Sword", price: 50, info: "Found on SFOTH. Pushes the killer back." },
-  { id: "Illumina", name: "Illumina", price: 70, info: "Found on SFOTH. Dash forward." },
+  { id: "Burger", name: "Burger", info: "Heals 30 HP." },
+  { id: "Knife", name: "Yorick's Survival Knife", info: "Stuns for 1.5s." },
+  { id: "LinkedSword", name: "Linked Sword", info: "Pushes the killer back." },
+  { id: "Illumina", name: "Illumina", info: "Boost dash forward." },
 ];
+
+export const MAX_HELD = 2;
 
 export function getItem(id: unknown): ItemDef | undefined {
   return ITEMS.find((i) => i.id === id);

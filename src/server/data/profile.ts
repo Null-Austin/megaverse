@@ -1,8 +1,11 @@
 import { DataStoreService, Players, ReplicatedStorage, RunService } from "@rbxts/services";
-import { getCharacter } from "shared/game/characters";
-import { getItem, ITEMS } from "shared/game/items";
+import { CHARACTERS, getCharacter } from "shared/game/characters";
+import { emoteById, freeEmotes, WHEEL_SIZE } from "shared/game/emote-shop";
+import { getOption, OPTIONS } from "shared/game/options";
+import { getSkin } from "shared/game/skins";
+import { emotes } from "shared/animations";
 
-// Saved stuff: points, characters you own / have equipped, items.
+// Saved stuff: points, malice, characters, skins, emotes, settings.
 // Everything gets mirrored onto player attributes so the menu can just read them.
 // Studio needs "Enable Studio Access to API Services" on or nothing saves.
 
@@ -11,12 +14,19 @@ const STARTING_POINTS = 100;
 
 export interface Profile {
   points: number;
+  // characters you've unlocked
   owned: string[];
   survivor: string;
   killer: string;
-  items: { [id: string]: number };
-  // the two you bring into a round, "" = empty
-  slots: [string, string];
+  skins: string[];
+  // character id -> skin id you have on
+  wearing: { [character: string]: string };
+  emotes: string[];
+  // the ones on the emote wheel
+  wheel: string[];
+  // highest malice is the next killer
+  malice: number;
+  settings: { [id: string]: number };
 }
 
 const profiles = new Map<Player, Profile>();
@@ -26,30 +36,63 @@ const canSave = new Set<Player>();
 const [gotStore, store] = pcall(() => DataStoreService.GetDataStore(STORE_NAME));
 if (!gotStore) warn(`no datastore, nothing will save: ${store}`);
 
-function fresh(): Profile {
-  return { points: STARTING_POINTS, owned: [], survivor: "Haylo", killer: "DemoBot", items: {}, slots: ["", ""] };
+const keyOf = (userId: number) => `p_${userId}`;
+
+export function freshProfile(): Profile {
+  return {
+    points: STARTING_POINTS,
+    owned: [],
+    survivor: "Haylo",
+    killer: "DemoBot",
+    skins: [],
+    wearing: {},
+    emotes: [],
+    wheel: freeEmotes(),
+    malice: 1,
+    settings: {},
+  };
 }
 
-// never trust whats in the store, older versions might have saved junk
-function clean(raw: unknown): Profile {
-  const profile = fresh();
+function whole(value: unknown, fallback: number) {
+  return typeIs(value, "number") && value === value ? math.clamp(math.floor(value), 0, 1e9) : fallback;
+}
+
+function unique(list: unknown, ok: (id: string) => boolean): string[] {
+  const out: string[] = [];
+  if (!typeIs(list, "table")) return out;
+  for (const id of list as unknown[]) {
+    if (typeIs(id, "string") && ok(id) && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
+// never trust whats in the store (or whats coming from the data editor)
+export function cleanProfile(raw: unknown): Profile {
+  const profile = freshProfile();
   if (!typeIs(raw, "table")) return profile;
   const data = raw as Partial<Profile>;
 
-  if (typeIs(data.points, "number") && data.points === data.points) profile.points = math.max(0, math.floor(data.points));
-  if (typeIs(data.owned, "table")) profile.owned = data.owned.filter((id) => getCharacter(id) !== undefined);
+  profile.points = whole(data.points, profile.points);
+  profile.malice = math.max(1, whole(data.malice, 1));
+  profile.owned = unique(data.owned, (id) => getCharacter(id) !== undefined);
   if (getCharacter(data.survivor)?.side === "survivor") profile.survivor = data.survivor as string;
   if (getCharacter(data.killer)?.side === "killer") profile.killer = data.killer as string;
-  if (typeIs(data.items, "table")) {
-    for (const item of ITEMS) {
-      const count = (data.items as { [id: string]: unknown })[item.id];
-      if (typeIs(count, "number")) profile.items[item.id] = math.max(0, math.floor(count));
+  profile.skins = unique(data.skins, (id) => getSkin(id) !== undefined);
+  profile.emotes = unique(data.emotes, (id) => emoteById(id) !== undefined);
+
+  if (typeIs(data.wearing, "table")) {
+    for (const [character, skin] of pairs(data.wearing as { [k: string]: string })) {
+      if (getSkin(skin)?.character === character && profile.skins.includes(skin)) profile.wearing[character as string] = skin;
     }
   }
-  if (typeIs(data.slots, "table")) {
-    for (const i of [0, 1]) {
-      const id = (data.slots as string[])[i];
-      if (getItem(id)) profile.slots[i] = id;
+  if (typeIs(data.wheel, "table")) {
+    profile.wheel = unique(data.wheel, (id) => hasEmote(profile, id));
+    while (profile.wheel.size() > WHEEL_SIZE) profile.wheel.pop();
+  }
+  if (typeIs(data.settings, "table")) {
+    for (const option of OPTIONS) {
+      const value = (data.settings as { [k: string]: unknown })[option.id];
+      if (typeIs(value, "number") && value === value) profile.settings[option.id] = math.clamp(value, 0, 1);
     }
   }
   return profile;
@@ -60,16 +103,24 @@ export function owns(profile: Profile, id: string) {
   return def !== undefined && (def.price === 0 || profile.owned.includes(id));
 }
 
+export function hasEmote(profile: Profile, id: string) {
+  const emote = emoteById(id);
+  return emote !== undefined && (emote.price === 0 || profile.emotes.includes(id));
+}
+
 function publish(player: Player) {
   const profile = profiles.get(player);
   if (!profile) return;
   player.SetAttribute("Points", profile.points);
+  player.SetAttribute("Malice", profile.malice);
   player.SetAttribute("Owned", profile.owned.join(","));
   player.SetAttribute("EquipSurvivor", profile.survivor);
   player.SetAttribute("EquipKiller", profile.killer);
-  for (const item of ITEMS) player.SetAttribute(`Item_${item.id}`, profile.items[item.id] ?? 0);
-  player.SetAttribute("Slot0", profile.slots[0]);
-  player.SetAttribute("Slot1", profile.slots[1]);
+  player.SetAttribute("Skins", profile.skins.join(","));
+  player.SetAttribute("Emotes", emotes.filter((e) => hasEmote(profile, e.id)).map((e) => e.id).join(","));
+  player.SetAttribute("Wheel", profile.wheel.join(","));
+  for (const def of CHARACTERS) player.SetAttribute(`Wearing_${def.id}`, profile.wearing[def.id]);
+  for (const option of OPTIONS) player.SetAttribute(`Cfg_${option.id}`, profile.settings[option.id] ?? option.def);
 }
 
 export function getProfile(player: Player) {
@@ -88,32 +139,92 @@ export function award(player: Player, points: number) {
   edit(player, (profile) => (profile.points += points));
 }
 
-function load(player: Player) {
-  let loaded = false;
-  let raw: unknown;
-  if (gotStore) {
-    for (let attempt = 1; attempt <= 3 && !loaded; attempt++) {
-      const [ok, result] = pcall(() => (store as DataStore).GetAsync(`p_${player.UserId}`)[0]);
-      if (ok) {
-        loaded = true;
-        raw = result;
-      } else {
-        warn(`load failed for ${player.Name} (try ${attempt}): ${result}`);
-        task.wait(attempt);
-      }
-    }
+// false in the first result = the store didn't answer
+export function readStored(userId: number): LuaTuple<[boolean, unknown]> {
+  if (!gotStore) return $tuple(false, "no datastore");
+  let problem: unknown;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const [ok, result] = pcall(() => (store as DataStore).GetAsync(keyOf(userId))[0]);
+    if (ok) return $tuple(true, result);
+    problem = result;
+    warn(`load failed for ${userId} (try ${attempt}): ${result}`);
+    task.wait(attempt);
   }
+  return $tuple(false, problem);
+}
+
+export function writeStored(userId: number, profile: Profile): boolean {
+  if (!gotStore) return false;
+  const [ok, err] = pcall(() => (store as DataStore).UpdateAsync(keyOf(userId), () => $tuple(profile)));
+  if (!ok) warn(`save failed for ${userId}: ${err}`);
+  return ok;
+}
+
+export function removeStored(userId: number): boolean {
+  if (!gotStore) return false;
+  const [ok] = pcall(() => (store as DataStore).RemoveAsync(keyOf(userId)));
+  return ok;
+}
+
+export function save(player: Player): boolean {
+  const profile = profiles.get(player);
+  if (!profile || !canSave.has(player)) return false;
+  return writeStored(player.UserId, profile);
+}
+
+export function didLoad(player: Player) {
+  return canSave.has(player);
+}
+
+// data editor: swap the whole thing out
+export function replaceProfile(player: Player, profile: Profile) {
+  profiles.set(player, profile);
+  publish(player);
+}
+
+function load(player: Player) {
+  const [loaded, raw] = readStored(player.UserId);
   if (!player.Parent) return;
-  profiles.set(player, clean(raw));
+  profiles.set(player, cleanProfile(loaded ? raw : undefined));
   if (loaded) canSave.add(player);
   publish(player);
 }
 
-function save(player: Player) {
-  const profile = profiles.get(player);
-  if (!profile || !gotStore || !canSave.has(player)) return;
-  const [ok, err] = pcall(() => (store as DataStore).UpdateAsync(`p_${player.UserId}`, () => $tuple(profile)));
-  if (!ok) warn(`save failed for ${player.Name}: ${err}`);
+// everything the menu buttons can do
+function handle(profile: Profile, kind: unknown, id: unknown, value: unknown) {
+  if (kind === "equip") {
+    const def = getCharacter(id);
+    if (!def || !owns(profile, def.id)) return;
+    if (def.side === "killer") profile.killer = def.id;
+    else profile.survivor = def.id;
+  } else if (kind === "unlock") {
+    const def = getCharacter(id);
+    if (!def || owns(profile, def.id) || profile.points < def.price) return;
+    profile.points -= def.price;
+    profile.owned.push(def.id);
+  } else if (kind === "buySkin") {
+    const skin = getSkin(id);
+    if (!skin || profile.skins.includes(skin.id) || profile.points < skin.price) return;
+    profile.points -= skin.price;
+    profile.skins.push(skin.id);
+  } else if (kind === "wear" && typeIs(value, "string")) {
+    // value = character, id = skin or "" for the normal look
+    if (!getCharacter(value)) return;
+    if (id === "") delete profile.wearing[value];
+    else if (getSkin(id)?.character === value && profile.skins.includes(id as string)) profile.wearing[value] = id as string;
+  } else if (kind === "buyEmote") {
+    const emote = emoteById(id);
+    if (!emote || hasEmote(profile, emote.id) || profile.points < emote.price) return;
+    profile.points -= emote.price;
+    profile.emotes.push(emote.id);
+  } else if (kind === "wheel" && typeIs(id, "string")) {
+    const at = profile.wheel.indexOf(id);
+    if (at >= 0) profile.wheel.remove(at);
+    else if (hasEmote(profile, id) && profile.wheel.size() < WHEEL_SIZE) profile.wheel.push(id);
+  } else if (kind === "setting" && typeIs(value, "number") && value === value) {
+    const option = getOption(id);
+    if (option) profile.settings[option.id] = math.clamp(value, 0, 1);
+  }
 }
 
 export function startProfiles() {
@@ -151,39 +262,19 @@ export function startProfiles() {
   // menu buttons
   const remote = new Instance("RemoteEvent");
   remote.Name = "Profile";
-  const last = new Map<Player, number>();
+  // a few quick clicks are fine, hammering it isn't
+  const budget = new Map<Player, [number, number]>();
   remote.OnServerEvent.Connect((player, ...args: unknown[]) => {
-    const [kind, id, slot] = args as [unknown, unknown, unknown];
-    if (os.clock() - (last.get(player) ?? 0) < 0.15) return;
-    last.set(player, os.clock());
+    const [kind, id, value] = args as [unknown, unknown, unknown];
+    let [left, at] = budget.get(player) ?? [8, os.clock()];
+    left = math.min(8, left + (os.clock() - at) * 6);
+    if (left < 1) return;
+    budget.set(player, [left - 1, os.clock()]);
 
-    edit(player, (profile) => {
-      if (kind === "equip") {
-        const def = getCharacter(id);
-        if (!def || !owns(profile, def.id)) return;
-        if (def.side === "killer") profile.killer = def.id;
-        else profile.survivor = def.id;
-      } else if (kind === "unlock") {
-        const def = getCharacter(id);
-        if (!def || owns(profile, def.id) || profile.points < def.price) return;
-        profile.points -= def.price;
-        profile.owned.push(def.id);
-      } else if (kind === "buy") {
-        const item = getItem(id);
-        if (!item || profile.points < item.price || (profile.items[item.id] ?? 0) >= 99) return;
-        profile.points -= item.price;
-        profile.items[item.id] = (profile.items[item.id] ?? 0) + 1;
-      } else if (kind === "slot" && (slot === 0 || slot === 1)) {
-        const item = getItem(id);
-        if (id !== "" && !item) return;
-        // same item can't sit in both
-        const other = slot === 0 ? 1 : 0;
-        if (item && profile.slots[other] === item.id) profile.slots[other] = "";
-        profile.slots[slot] = item?.id ?? "";
-      }
-    });
+    edit(player, (profile) => handle(profile, kind, id, value));
   });
   remote.Parent = ReplicatedStorage;
+  Players.PlayerRemoving.Connect((player) => budget.delete(player));
 
   if (RunService.IsStudio()) print("[profile] turn on API access in game settings if you want studio to save");
 }

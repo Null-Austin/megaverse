@@ -10,7 +10,16 @@ import { playAnimation } from "shared/lib/animations";
 import { SmallSelector } from "./small-selector";
 
 function EmoteWheel() {
-  const selectors = emotes.map((emote) => ({
+  // only the ones you put on the wheel in your inventory
+  const readWheel = () => ((Players.LocalPlayer.GetAttribute("Wheel") as string | undefined) ?? "").split(",");
+  const [wheel, setWheel] = React.useState(readWheel);
+  React.useEffect(() => {
+    const conn = Players.LocalPlayer.GetAttributeChangedSignal("Wheel").Connect(() => setWheel(readWheel()));
+    setWheel(readWheel());
+    return () => conn.Disconnect();
+  }, []);
+
+  const selectors = emotes.filter((emote) => wheel.includes(emote.id)).map((emote) => ({
     text: emote.text,
     callback: () => {
       playAnimation(emote.animationId, true);
@@ -97,6 +106,10 @@ function EmoteWheel() {
           MaxSize={new Vector2(800, 800)}
         />
 
+        {totalButtons === 0 && (
+          <textlabel Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1} Text="no emotes on your wheel" TextColor3={new Color3(1, 1, 1)}
+            Font={Enum.Font.GothamBold} TextSize={16} />
+        )}
         {selectors.map((selector, index) => {
           const layout = arrangeButtons(index, totalButtons);
 

@@ -2,6 +2,7 @@
 
 import { Players, ReplicatedStorage, Workspace } from "@rbxts/services";
 import { findEmote } from "shared/animations";
+import { getProfile, hasEmote } from "./data/profile";
 
 const MAX_DISTANCE = 10;
 
@@ -75,7 +76,11 @@ remote.OnServerEvent.Connect((player, ...args: unknown[]) => {
   }
 
   if (action !== "play" || !typeIs(animationId, "string")) return;
-  if (!findEmote(animationId)) return;
+  const wanted = findEmote(animationId);
+  if (!wanted) return;
+  // have to actually own it
+  const profile = getProfile(player);
+  if (wanted.price > 0 && (!profile || !hasEmote(profile, wanted.id))) return;
 
   // Replacing an emote ends the old one first
   endEmote(player);

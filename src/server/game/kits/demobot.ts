@@ -27,7 +27,7 @@ const crush: AbilityFn = (info) => {
   task.delay(0.55, () => {
     if (interrupted(info)) return;
     const look = info.root.CFrame.LookVector;
-    const target = meleeTarget(info.root, look, survivors(), 8.5);
+    const target = meleeTarget(info.root, look, survivors(), 8.5, 7);
     if (target) damage(target, 30 * power(info));
   });
 };
@@ -51,7 +51,7 @@ const grab: AbilityFn = (info) => {
     spike.Parent = debrisFolder();
     task.delay(0.25, () => spike.Destroy());
 
-    const target = meleeTarget(info.root, info.root.CFrame.LookVector, survivors(), 12, 0.7);
+    const target = meleeTarget(info.root, info.root.CFrame.LookVector, survivors(), 12, 4);
     if (!target) return;
     const victim = target.Character;
     if (!victim || !damage(target, 5 * power(info))) return;
