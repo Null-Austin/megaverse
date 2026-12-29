@@ -63,7 +63,7 @@ export function UtgGui() {
     const conn = UserInputService.InputBegan.Connect((input, processed) => {
       if (processed || input.UserInputType !== Enum.UserInputType.MouseButton1) return;
       const char = Players.LocalPlayer.Character;
-      if (!char?.FindFirstChild("StormtrooperBlaster")) return;
+      if (!char?.FindFirstChild("StormtrooperBlaster") && !char?.FindFirstChild("BigIron")) return;
       const mouse = Players.LocalPlayer.GetMouse();
       const folder = ReplicatedStorage.FindFirstChild("UtgRemotes");
       const fire = folder?.FindFirstChild("UtgBlasterFire") as RemoteEvent | undefined;
@@ -109,7 +109,7 @@ export function UtgGui() {
       <ModalShell
         title="UTG // ADMIN ABUSE"
         accent={RED}
-        size={UDim2.fromOffset(620, 390)}
+        size={UDim2.fromOffset(650, 448)}
         scale={scale}
         scrim={true}
         rightSlot={
@@ -182,13 +182,42 @@ export function UtgGui() {
               />
             </Panel>
 
-            <Divider order={1} />
+            <Panel order={1} size={new UDim2(1, 0, 0, 118)} accentLeft={GOLD} padding={10}>
+              <PreviewImage
+                image={DEFAULT_PREVIEW_IMAGE}
+                size={UDim2.fromOffset(92, 92)}
+                accent={GOLD}
+                overlayText="R15 MORPH"
+              />
+              <Label text="NCR Ranger" position={UDim2.fromOffset(104, 2)} size={new UDim2(1, -108, 0, 22)} textSize={16} color={WHITE} />
+              <Label
+                text="Strips original outfit, equips all 8 Ranger armor/duster/Winchester pieces, sets 400 HP / 22 SPD, and equips Big Iron."
+                position={UDim2.fromOffset(104, 26)}
+                size={new UDim2(1, -108, 0, 38)}
+                textSize={11}
+                color={PUTTY}
+                body
+              />
+              <Button
+                text={busy ? "..." : "EQUIP NCR RANGER"}
+                position={UDim2.fromOffset(104, 68)}
+                size={new UDim2(1, -108, 0, 30)}
+                color={GOLD}
+                borderColor={GOLD}
+                textColor={BG_BASE}
+                textSize={11}
+                mono
+                onClick={() => runAction("ncr_ranger")}
+              />
+            </Panel>
 
-            <frame LayoutOrder={2} Size={new UDim2(1, 0, 0, 42)} BackgroundTransparency={1}>
+            <Divider order={2} />
+
+            <frame LayoutOrder={3} Size={new UDim2(1, 0, 0, 40)} BackgroundTransparency={1}>
               <uilistlayout FillDirection={Enum.FillDirection.Horizontal} Padding={new UDim(0, 6)} />
               <Button
-                text="GIVE BLASTER"
-                size={UDim2.fromOffset(132, 36)}
+                text="BLASTER"
+                size={UDim2.fromOffset(94, 34)}
                 color={BG_SURFACE}
                 borderColor={BLUE}
                 textColor={BLUE}
@@ -197,8 +226,18 @@ export function UtgGui() {
                 onClick={() => runAction("give_blaster")}
               />
               <Button
-                text="SUPER SPEED"
-                size={UDim2.fromOffset(124, 36)}
+                text="BIG IRON"
+                size={UDim2.fromOffset(96, 34)}
+                color={BG_SURFACE}
+                borderColor={GOLD}
+                textColor={GOLD}
+                textSize={10}
+                mono
+                onClick={() => runAction("give_big_iron")}
+              />
+              <Button
+                text="SPEED"
+                size={UDim2.fromOffset(92, 34)}
                 color={BG_SURFACE}
                 borderColor={GOLD}
                 textColor={GOLD}
@@ -207,8 +246,8 @@ export function UtgGui() {
                 onClick={() => runAction("super_speed")}
               />
               <Button
-                text="RESET OUTFIT"
-                size={UDim2.fromOffset(124, 36)}
+                text="RESET"
+                size={UDim2.fromOffset(92, 34)}
                 color={BG_SURFACE}
                 borderColor={BORDER}
                 textColor={GREY}
@@ -219,8 +258,8 @@ export function UtgGui() {
             </frame>
 
             <Label
-              order={3}
-              text="Blaster fires server-verified plasma bolts (85 DMG, high knockback, 0.14s CD). Click LMB while holding it."
+              order={4}
+              text="Blaster: 85 DMG / 0.14s CD  •  Big Iron: 140 DMG / 0.42s CD + heavy knockback. Click LMB while equipped."
               size={new UDim2(1, 0, 0, 32)}
               textSize={10}
               color={GREY}
