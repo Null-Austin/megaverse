@@ -34,6 +34,7 @@ export interface CommandSpec {
   permission: RoleName;
   description: string;
   danger?: boolean;
+  category?: string;
   options: Record<string, CommandOptionSpec>;
 }
 

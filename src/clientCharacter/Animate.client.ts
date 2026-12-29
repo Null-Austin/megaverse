@@ -6,6 +6,8 @@ import {
 } from "@rbxts/services";
 
 import { ContextActionUtility as ContextActionService } from "shared/ContextActionUtility";
+import { getCharacter } from "shared/game/characters";
+import { speedMultiplier } from "shared/game/status";
 
 // ============================================================
 // CONFIGURATION
@@ -834,6 +836,11 @@ function update(dt: number): void {
   // STAMINA
   // --------------------------------------------------------
 
+  // in a round the character picks the numbers, in the lobby its CONFIG
+  const info = getCharacter(character.GetAttribute("CharacterId"));
+  const maxStamina = info?.stamina ?? CONFIG.MaxStamina;
+  const mult = speedMultiplier(character);
+
   const activelySprinting = sprinting && moving && !action;
 
   if (activelySprinting) {
@@ -848,7 +855,7 @@ function update(dt: number): void {
     }
   } else {
     stamina = math.min(
-      CONFIG.MaxStamina,
+      maxStamina,
       stamina + CONFIG.StaminaRegen * dt,
     );
 
@@ -859,7 +866,7 @@ function update(dt: number): void {
 
   // Update UI only when the displayed percentage changes
   const meterPercentage = math.floor(
-    (stamina / CONFIG.MaxStamina) * 100,
+    (stamina / maxStamina) * 100,
   );
 
   if (meterPercentage !== lastMeterPercentage) {
@@ -872,8 +879,8 @@ function update(dt: number): void {
   // --------------------------------------------------------
 
   let walkSpeed = sprinting
-    ? CONFIG.SprintSpeed
-    : CONFIG.WalkSpeed;
+    ? info?.sprint ?? CONFIG.SprintSpeed
+    : info?.walk ?? CONFIG.WalkSpeed;
 
   if (action) {
     const t = now - actionStart;
@@ -918,7 +925,9 @@ function update(dt: number): void {
     }
   }
 
-  humanoid.WalkSpeed = walkSpeed;
+  if (action && mult === 0) endAction();
+
+  humanoid.WalkSpeed = walkSpeed * mult;
 
   // --------------------------------------------------------
   // ANIMATION SELECTION

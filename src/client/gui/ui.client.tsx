@@ -6,6 +6,32 @@ import { VersionGui } from "./components/gui-version";
 import { SprintMeter } from "./components/stamina-meter";
 import { AdminController, AdminGui } from "./admin/admin-gui";
 import EffectsGui from "shared/poisonEffects";
+import { MatchHud } from "./match/hud";
+import { useScale } from "./components/use-scale";
+
+// phones have no F3
+function AdminButton() {
+  const scale = useScale(1100, 620, 0.7);
+  return (
+    <screengui key="AdminButton" ResetOnSpawn={false}>
+      <textbutton
+        AnchorPoint={new Vector2(1, 0)}
+        Position={new UDim2(1, -12, 0, 8)}
+        Size={UDim2.fromOffset(78, 34)}
+        BackgroundColor3={Color3.fromRGB(22, 27, 36)}
+        BorderSizePixel={0}
+        Text="admin"
+        TextColor3={Color3.fromRGB(236, 241, 248)}
+        TextSize={15}
+        Font={Enum.Font.GothamBold}
+        Event={{ Activated: () => AdminController.toggle() }}
+      >
+        <uiscale Scale={scale} />
+        <uicorner CornerRadius={new UDim(0, 8)} />
+      </textbutton>
+    </screengui>
+  );
+}
 
 function App() {
   const [adminState, setAdminState] = useState(() => AdminController.getSnapshot());
@@ -33,7 +59,9 @@ function App() {
       <VersionGui />
       <SprintMeter />
       {showAdmin && <AdminGui title="Admin Console" />}
+      {hasCommands && <AdminButton />}
       <EffectsGui />
+      <MatchHud />
     </>
   );
 

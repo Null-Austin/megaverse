@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "@rbxts/react";
-import { UserInputService } from "@rbxts/services";
+import { Players, UserInputService } from "@rbxts/services";
+import { useScale } from "../components/use-scale";
 
 export type PermissionLevel = "moderator" | "admin" | "superadmin" | string;
 
@@ -102,6 +103,8 @@ function normalizeOptions(
       });
     }
   }
+  // pairs() order is random
+  entries.sort((a, b) => (a.key === "who" ? b.key !== "who" : b.key !== "who" && a.key < b.key));
   return entries;
 }
 
@@ -124,10 +127,8 @@ function buildDefaults(cmd: AdminCommandDef): Record<string, unknown> {
 }
 
 interface DragSession {
-  mode: "drag" | "resize";
   startInputPos: Vector2;
   startFramePos: Vector2;
-  startFrameSize: Vector2;
 }
 
 class AdminUiController {
@@ -140,7 +141,7 @@ class AdminUiController {
   private searchQuery = "";
   private draftArgsByCommand = new Map<string, Record<string, unknown>>();
   private windowPosition = UDim2.fromScale(0.5, 0.5);
-  private windowSize = UDim2.fromOffset(860, 560);
+  private category = "all";
 
   private logs: AdminLogEntry[] = [];
   private executeHandler?: (payload: CommandExecutionPayload) => void | Promise<string | void>;
@@ -184,13 +185,21 @@ class AdminUiController {
     };
   }
 
-  public getWindowGeometry() {
-    return { position: this.windowPosition, size: this.windowSize };
+  public getWindowPosition() {
+    return this.windowPosition;
   }
 
-  public setWindowGeometry(position: UDim2, size: UDim2) {
+  public setWindowPosition(position: UDim2) {
     this.windowPosition = position;
-    this.windowSize = size;
+  }
+
+  public getCategory() {
+    return this.category;
+  }
+
+  public setCategory(category: string) {
+    this.category = category;
+    this.emitState();
   }
 
   public setSelectedCommand(commandId: string | undefined) {
@@ -333,30 +342,11 @@ function ensureWindowDragListeners() {
       return;
     }
 
-    const delta = new Vector2(
-      input.Position.X - activeDrag.startInputPos.X,
-      input.Position.Y - activeDrag.startInputPos.Y,
-    );
-
-    if (activeDrag.mode === "drag") {
-      target.Position = UDim2.fromOffset(
-        activeDrag.startFramePos.X + delta.X,
-        activeDrag.startFramePos.Y + delta.Y,
-      );
-    } else {
-      const parent = target.Parent as GuiObject;
-      const maxW = math.max(520, parent.AbsoluteSize.X - 24);
-      const maxH = math.max(360, parent.AbsoluteSize.Y - 24);
-      const width = math.clamp(activeDrag.startFrameSize.X + delta.X, 520, maxW);
-      const height = math.clamp(activeDrag.startFrameSize.Y + delta.Y, 360, maxH);
-      target.Size = UDim2.fromOffset(width, height);
-
-      // The window is anchored at its centre, so shift it to keep the top-left corner still
-      target.Position = UDim2.fromOffset(
-        activeDrag.startFramePos.X + (width - activeDrag.startFrameSize.X) * target.AnchorPoint.X,
-        activeDrag.startFramePos.Y + (height - activeDrag.startFrameSize.Y) * target.AnchorPoint.Y,
-      );
-    }
+    const parent = (target.Parent as ScreenGui).AbsoluteSize;
+    const x = activeDrag.startFramePos.X + input.Position.X - activeDrag.startInputPos.X;
+    const y = activeDrag.startFramePos.Y + input.Position.Y - activeDrag.startInputPos.Y;
+    // kept as scale so it stays on screen when the phone rotates
+    target.Position = UDim2.fromScale(math.clamp(x / parent.X, 0.1, 0.9), math.clamp(y / parent.Y, 0.1, 0.9));
   });
 
   UserInputService.InputEnded.Connect((input) => {
@@ -367,12 +357,12 @@ function ensureWindowDragListeners() {
       input.UserInputType === Enum.UserInputType.Touch
     ) {
       activeDrag = undefined;
-      AdminController.setWindowGeometry(target.Position, target.Size);
+      AdminController.setWindowPosition(target.Position);
     }
   });
 }
 
-function beginWindowAction(mode: "drag" | "resize", input: InputObject) {
+function beginDrag(input: InputObject) {
   const target = boundWindowFrame;
   if (!target || !target.Parent) return;
   if (
@@ -384,17 +374,13 @@ function beginWindowAction(mode: "drag" | "resize", input: InputObject) {
 
   ensureWindowDragListeners();
 
-  const parent = target.Parent as GuiObject;
-  const startFramePos = new Vector2(
-    target.AbsolutePosition.X - parent.AbsolutePosition.X + target.AnchorPoint.X * target.AbsoluteSize.X,
-    target.AbsolutePosition.Y - parent.AbsolutePosition.Y + target.AnchorPoint.Y * target.AbsoluteSize.Y,
-  );
-
+  const parent = (target.Parent as ScreenGui).AbsoluteSize;
   activeDrag = {
-    mode,
     startInputPos: new Vector2(input.Position.X, input.Position.Y),
-    startFramePos,
-    startFrameSize: target.AbsoluteSize,
+    startFramePos: new Vector2(
+      target.Position.X.Scale * parent.X + target.Position.X.Offset,
+      target.Position.Y.Scale * parent.Y + target.Position.Y.Offset,
+    ),
   };
 }
 
@@ -422,6 +408,8 @@ function logColor(level: AdminLogEntry["level"]): Color3 {
 export function AdminGui(props: AdminGuiProps) {
   const [tick, setTick] = useState(0);
   const [busy, setBusy] = useState(false);
+  // a bit of margin around the 720x460 window
+  const scale = useScale(750, 500, 0.3, 1.25);
 
   useEffect(() => {
     if (!AdminController.consumeInitFlag()) return;
@@ -451,14 +439,15 @@ export function AdminGui(props: AdminGuiProps) {
 
   const filteredCommands = useMemo(() => {
     const q = snap.searchQuery.lower().gsub("^%s+", "")[0].gsub("%s+$", "")[0];
-    return snap.commands.filter((cmd) => {
+    const category = AdminController.getCategory();
+    const list = snap.commands.filter((cmd) => {
+      if (category !== "all" && cmd.category !== category) return false;
       if (q === "") return true;
-      return (
-        cmd.name.lower().find(q)[0] !== undefined ||
-        cmd.id.lower().find(q)[0] !== undefined ||
-        cmd.description.lower().find(q)[0] !== undefined
-      );
+      // plain find, typing "(" used to break the whole menu
+      const has = (text: string) => text.lower().find(q, 1, true)[0] !== undefined;
+      return has(cmd.name) || has(cmd.id) || has(cmd.description);
     });
+    return list.sort((x, y) => x.name < y.name);
   }, [snap.commands, snap.searchQuery, tick]);
 
   const selectedCommand = useMemo(() => {
@@ -470,7 +459,6 @@ export function AdminGui(props: AdminGuiProps) {
     return undefined;
   }
 
-  const geometry = AdminController.getWindowGeometry();
   const formValues = selectedCommand
     ? AdminController.getDraftArgs(selectedCommand.id) ?? buildDefaults(selectedCommand)
     : {};
@@ -525,17 +513,18 @@ export function AdminGui(props: AdminGuiProps) {
   const optionEntries = normalizeOptions(selectedCommand?.options);
 
   return (
-    <screengui ResetOnSpawn={false} ZIndexBehavior={Enum.ZIndexBehavior.Sibling} Enabled={visible}>
+    <screengui ResetOnSpawn={false} DisplayOrder={10} ZIndexBehavior={Enum.ZIndexBehavior.Sibling} Enabled={visible}>
       <frame
         ref={(rbx) => {
           boundWindowFrame = rbx;
         }}
-        Size={geometry.size}
-        Position={geometry.position}
+        Size={UDim2.fromOffset(720, 460)}
+        Position={AdminController.getWindowPosition()}
         AnchorPoint={new Vector2(0.5, 0.5)}
         BackgroundColor3={THEME.bg}
         BorderSizePixel={0}
       >
+        <uiscale Scale={scale} />
         <uicorner CornerRadius={new UDim(0, 12)} />
         <uistroke Color={THEME.border} Thickness={1} />
 
@@ -545,7 +534,7 @@ export function AdminGui(props: AdminGuiProps) {
           BackgroundColor3={THEME.panel}
           BorderSizePixel={0}
           Active={true}
-          Event={{ InputBegan: (_rbx, input) => beginWindowAction("drag", input) }}
+          Event={{ InputBegan: (_rbx, input) => beginDrag(input) }}
         >
           <uipadding PaddingLeft={new UDim(0, 16)} PaddingRight={new UDim(0, 16)} />
           <textlabel
@@ -586,7 +575,7 @@ export function AdminGui(props: AdminGuiProps) {
 
         {/* Body */}
         <frame Position={new UDim2(0, 0, 0, 48)} Size={new UDim2(1, 0, 1, -48)} BackgroundTransparency={1}>
-          <uilistlayout FillDirection={Enum.FillDirection.Horizontal} Padding={new UDim(0, 12)} />
+          <uilistlayout FillDirection={Enum.FillDirection.Horizontal} Padding={new UDim(0, 12)} SortOrder={Enum.SortOrder.LayoutOrder} />
           <uipadding
             PaddingTop={new UDim(0, 12)}
             PaddingBottom={new UDim(0, 12)}
@@ -620,22 +609,42 @@ export function AdminGui(props: AdminGuiProps) {
               <uipadding PaddingLeft={new UDim(0, 10)} PaddingRight={new UDim(0, 10)} />
             </textbox>
 
+            <frame Position={new UDim2(0, 0, 0, 42)} Size={new UDim2(1, 0, 0, 28)} BackgroundTransparency={1}>
+              <uilistlayout FillDirection={Enum.FillDirection.Horizontal} Padding={new UDim(0, 3)} SortOrder={Enum.SortOrder.LayoutOrder} />
+              {["all", "players", "game", "round", "silly"].map((name, i) => (
+                <textbutton
+                  key={name}
+                  LayoutOrder={i}
+                  Size={new UDim2(0.2, -3, 1, 0)}
+                  BackgroundColor3={AdminController.getCategory() === name ? THEME.accent : THEME.card}
+                  Text={name}
+                  TextColor3={AdminController.getCategory() === name ? THEME.bg : THEME.text}
+                  TextSize={12}
+                  Font={Enum.Font.GothamBold}
+                  Event={{ MouseButton1Click: () => AdminController.setCategory(name) }}
+                >
+                  <uicorner CornerRadius={new UDim(0, 5)} />
+                </textbutton>
+              ))}
+            </frame>
+
             <scrollingframe
-              Position={new UDim2(0, 0, 0, 46)}
-              Size={new UDim2(1, 0, 1, -46)}
+              Position={new UDim2(0, 0, 0, 76)}
+              Size={new UDim2(1, 0, 1, -76)}
               BackgroundTransparency={1}
               ScrollBarThickness={4}
               CanvasSize={UDim2.fromOffset(0, 0)}
               AutomaticCanvasSize={Enum.AutomaticSize.Y}
             >
-              <uilistlayout Padding={new UDim(0, 8)} />
+              <uilistlayout Padding={new UDim(0, 8)} SortOrder={Enum.SortOrder.LayoutOrder} />
 
-              {filteredCommands.map((cmd) => {
+              {filteredCommands.map((cmd, order) => {
                 const active = selectedCommand?.id === cmd.id;
                 const allowed = hasPermission(snap.userPermission, cmd.permission);
                 return (
                   <textbutton
                     key={cmd.id}
+                    LayoutOrder={order}
                     Size={new UDim2(1, -6, 0, 62)}
                     BackgroundColor3={active ? THEME.cardActive : THEME.card}
                     AutoButtonColor={true}
@@ -685,7 +694,7 @@ export function AdminGui(props: AdminGuiProps) {
 
           {/* Right: Command Inspector + Console Log */}
           <frame LayoutOrder={1} Size={new UDim2(0.64, -6, 1, 0)} BackgroundTransparency={1}>
-            <uilistlayout FillDirection={Enum.FillDirection.Vertical} Padding={new UDim(0, 12)} />
+            <uilistlayout FillDirection={Enum.FillDirection.Vertical} Padding={new UDim(0, 12)} SortOrder={Enum.SortOrder.LayoutOrder} />
 
             {/* Inspector */}
             <frame Size={new UDim2(1, 0, 0.65, -6)} BackgroundColor3={THEME.panel} BorderSizePixel={0}>
@@ -728,9 +737,9 @@ export function AdminGui(props: AdminGuiProps) {
                     CanvasSize={UDim2.fromOffset(0, 0)}
                     AutomaticCanvasSize={Enum.AutomaticSize.Y}
                   >
-                    <uilistlayout Padding={new UDim(0, 10)} />
+                    <uilistlayout Padding={new UDim(0, 10)} SortOrder={Enum.SortOrder.LayoutOrder} />
 
-                    {optionEntries.map(({ key, spec }) => {
+                    {optionEntries.map(({ key, spec }, order) => {
                       const val = formValues[key];
                       const choices = spec.choices ?? [];
                       const isMultiSelect = spec.type === "players" || spec.type === "tools";
@@ -740,7 +749,8 @@ export function AdminGui(props: AdminGuiProps) {
 
                       return (
                         <frame
-                          key={key}
+                          key={`${selectedCommand.id}_${key}`}
+                          LayoutOrder={order}
                           Size={new UDim2(1, -6, 0, 0)}
                           AutomaticSize={Enum.AutomaticSize.Y}
                           BackgroundColor3={THEME.card}
@@ -752,20 +762,48 @@ export function AdminGui(props: AdminGuiProps) {
                             PaddingLeft={new UDim(0, 10)}
                             PaddingRight={new UDim(0, 10)}
                           />
-                          <uilistlayout Padding={new UDim(0, 6)} />
+                          <uilistlayout Padding={new UDim(0, 6)} SortOrder={Enum.SortOrder.LayoutOrder} />
 
                           <textlabel
+                            LayoutOrder={0}
                             Size={new UDim2(1, 0, 0, 18)}
                             BackgroundTransparency={1}
-                            Text={`${spec.label ?? key} (${spec.type})`}
+                            Text={spec.label ?? key}
                             TextColor3={THEME.text}
                             TextSize={13}
                             Font={Enum.Font.GothamMedium}
                             TextXAlignment={Enum.TextXAlignment.Left}
                           />
 
+                          {spec.type === "players" && (
+                            <frame LayoutOrder={1} Size={new UDim2(1, 0, 0, 30)} BackgroundTransparency={1}>
+                              <uilistlayout FillDirection={Enum.FillDirection.Horizontal} Padding={new UDim(0, 6)} SortOrder={Enum.SortOrder.LayoutOrder} />
+                              {["me", "everyone", "nobody"].map((quick, i) => (
+                                <textbutton
+                                  key={quick}
+                                  LayoutOrder={i}
+                                  Size={UDim2.fromOffset(90, 30)}
+                                  BackgroundColor3={THEME.cardActive}
+                                  Text={quick}
+                                  TextColor3={THEME.accent}
+                                  TextSize={13}
+                                  Font={Enum.Font.GothamBold}
+                                  Event={{
+                                    MouseButton1Click: () => {
+                                      const picked =
+                                        quick === "me" ? [Players.LocalPlayer.Name] : quick === "everyone" ? [...choices] : [];
+                                      updateDraft((prev) => ({ ...prev, [key]: picked }));
+                                    },
+                                  }}
+                                >
+                                  <uicorner CornerRadius={new UDim(0, 6)} />
+                                </textbutton>
+                              ))}
+                            </frame>
+                          )}
+
                           {(spec.type === "players" || spec.type === "tools" || spec.type === "enum") && choices.size() > 0 ? (
-                            <frame Size={new UDim2(1, 0, 0, 0)} AutomaticSize={Enum.AutomaticSize.Y} BackgroundTransparency={1}>
+                            <frame LayoutOrder={2} Size={new UDim2(1, 0, 0, 0)} AutomaticSize={Enum.AutomaticSize.Y} BackgroundTransparency={1}>
                               <uigridlayout CellSize={UDim2.fromOffset(120, 30)} CellPadding={UDim2.fromOffset(6, 6)} />
                               {choices.map((choice) => {
                                 const isAllChip = choice.lower() === "all";
@@ -805,6 +843,7 @@ export function AdminGui(props: AdminGuiProps) {
                             </frame>
                           ) : spec.type === "boolean" ? (
                             <textbutton
+                              LayoutOrder={2}
                               Size={new UDim2(0, 140, 0, 32)}
                               BackgroundColor3={val ? THEME.success : THEME.panel}
                               Text={val ? "Enabled (true)" : "Disabled (false)"}
@@ -817,6 +856,7 @@ export function AdminGui(props: AdminGuiProps) {
                             </textbutton>
                           ) : (
                             <textbox
+                              LayoutOrder={2}
                               Size={new UDim2(1, 0, 0, 34)}
                               BackgroundColor3={THEME.panel}
                               PlaceholderText={spec.placeholder ?? `Enter ${key}...`}
@@ -889,10 +929,11 @@ export function AdminGui(props: AdminGuiProps) {
                 CanvasSize={UDim2.fromOffset(0, 0)}
                 AutomaticCanvasSize={Enum.AutomaticSize.Y}
               >
-                <uilistlayout Padding={new UDim(0, 4)} />
-                {snap.logs.map((entry) => (
+                <uilistlayout Padding={new UDim(0, 4)} SortOrder={Enum.SortOrder.LayoutOrder} />
+                {snap.logs.map((entry, i) => (
                   <textlabel
                     key={entry.id}
+                    LayoutOrder={i}
                     Size={new UDim2(1, -4, 0, 18)}
                     BackgroundTransparency={1}
                     Text={`[${entry.timestamp}] ${entry.message}`}
@@ -908,20 +949,6 @@ export function AdminGui(props: AdminGuiProps) {
           </frame>
         </frame>
 
-        {/* Bottom-Right Resize Handle */}
-        <textbutton
-          Position={new UDim2(1, -4, 1, -4)}
-          AnchorPoint={new Vector2(1, 1)}
-          Size={new UDim2(0, 18, 0, 18)}
-          BackgroundColor3={THEME.card}
-          Text="↘"
-          TextColor3={THEME.muted}
-          TextSize={12}
-          ZIndex={10}
-          Event={{ InputBegan: (_rbx, input) => beginWindowAction("resize", input) }}
-        >
-          <uicorner CornerRadius={new UDim(0, 4)} />
-        </textbutton>
       </frame>
     </screengui>
   );

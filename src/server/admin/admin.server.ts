@@ -52,6 +52,7 @@ function buildCommandsForRole(role: RoleName): CommandSpec[] {
       permission: mod.spec.permission,
       description: mod.spec.description,
       danger: mod.spec.danger,
+      category: mod.spec.category ?? "players",
       options: filteredOptions,
     };
   });

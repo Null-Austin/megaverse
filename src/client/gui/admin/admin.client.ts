@@ -119,7 +119,6 @@ if (!adminEvent || !stateEvent) {
   const unsubExec = AdminController.subscribeExecute((payload) => {
     if (tornDown) return;
     adminEvent.FireServer(payload.commandId, payload.args);
-    AdminController.log(`Sent ${payload.commandName}`, "info");
   });
 
   // Start closed; your main UI tree controls when <AdminGui /> mounts/renders

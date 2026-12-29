@@ -1,4 +1,4 @@
-import { AssetService, Players } from "@rbxts/services";
+import { AssetService, Players, ReplicatedStorage } from "@rbxts/services";
 
 const BUNDLE_ID = 2589676473001;
 
@@ -25,6 +25,9 @@ Players.PlayerAdded.Connect((player) => {
     const appearance = await Players.GetCharacterAppearanceInfoAsync(
       player.UserId
     );
+
+    // round characters get their own look, leave them alone
+    if (ReplicatedStorage.FindFirstChild("Match")?.GetAttribute("Phase") === "loading") return;
 
     // Only apply the bundle to R6 avatars.
     if (appearance.playerAvatarType !== "R6") return;

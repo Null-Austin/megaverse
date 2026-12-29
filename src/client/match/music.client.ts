@@ -1,0 +1,43 @@
+import { Players, RunService, SoundService } from "@rbxts/services";
+import { getMatch } from "shared/game/net";
+import { SETTINGS } from "shared/game/settings";
+
+const player = Players.LocalPlayer;
+const match = getMatch();
+
+const sound = new Instance("Sound");
+sound.Name = "Music";
+sound.Looped = true;
+sound.Parent = SoundService;
+
+function pick(): [string, number] {
+  const phase = match.GetAttribute("Phase");
+  if (phase !== "round") return [SETTINGS.music.lobby, 0.3];
+
+  if (match.GetAttribute("LMS") === true) {
+    const special = match.GetAttribute("LMSName") === "DISASSEMBLY";
+    return [special ? SETTINGS.music.disassembly : SETTINGS.music.lms, 0.6];
+  }
+
+  // chase theme gets louder the closer the killer is
+  if (player.GetAttribute("Role") === "survivor") {
+    const me = player.Character?.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
+    const killer = Players.GetPlayers().find((p) => p.GetAttribute("Role") === "killer");
+    const them = killer?.Character?.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
+    if (me && them) {
+      const dist = me.Position.sub(them.Position).Magnitude;
+      if (dist < 60) return [SETTINGS.music.chase, 0.6 * (1 - dist / 60)];
+    }
+  }
+  return ["", 0];
+}
+
+RunService.Heartbeat.Connect(() => {
+  const [id, volume] = pick();
+  if (sound.SoundId !== id) {
+    sound.Stop();
+    sound.SoundId = id;
+    if (id !== "") sound.Play();
+  }
+  sound.Volume = volume;
+});
