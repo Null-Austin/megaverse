@@ -24,8 +24,10 @@ function toggleTag(player: Player) {
   const tagLabel = nametag?.FindFirstChild("Tag", true) as TextLabel | undefined;
   if (!nametag || !tagLabel) return;
 
+  // Only staff can toggle tags; regular clients see empty tag by default
   const roleTag = getRoleTag(player);
-  if (tagLabel.Text === "" && roleTag !== "Player") {
+  if (roleTag === "Player") return;
+  if (tagLabel.Text === "") {
     tagLabel.Text = roleTag;
     tagLabel.Visible = true;
   } else {

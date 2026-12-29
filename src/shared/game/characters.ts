@@ -9,20 +9,19 @@ export interface AbilityDef {
   name: string;
   cooldown: number;
   info: string;
-  // meter charges (bacon)
   cost?: number;
-  // only shows up in this character's LMS
   lmsOnly?: boolean;
 }
 
 export interface CharacterDef {
   id: string;
+  /** Exact Studio rig name inside Workspace.characters (e.g. Rig2, bacon, haylo, null). */
+  rigName: string;
   name: string;
   side: Side;
   quote: string;
   style: string;
   stars: number;
-  // player points, 0 = everyone has it
   price: number;
   health: number;
   walk: number;
@@ -32,25 +31,24 @@ export interface CharacterDef {
   wallKick: WallKickType;
   fall: FallType;
   passive?: string;
-  // order matters, the server kits use the same slot numbers
   abilities: AbilityDef[];
-  // optional metadata for community/authored identity
   author?: string;
   accentColor?: [number, number, number];
-  badgeId?: number;
-  testingOnly?: boolean;
   order?: number;
   rigSource?: "workspace" | "starter" | "fallback";
 }
 
 /**
- * Built-in baseline defaults. Adding or replacing a Model inside `Workspace.characters`
- * overrides matching IDs dynamically (or adds brand-new characters if you set attributes
- * like `Side`, `DisplayName`, `Health`, `WalkSpeed`, `SprintSpeed`, etc.).
+ * Matches the actual rigs inside `Workspace.characters`:
+ *   Rig2  -> DemoBot (killer)
+ *   null  -> Null (killer)
+ *   bacon -> Bacon (survivor)
+ *   haylo -> Haylo (survivor)
  */
 export const DEFAULT_CHARACTERS: CharacterDef[] = [
   {
     id: "DemoBot",
+    rigName: "Rig2",
     name: "DemoBot",
     side: "killer",
     quote: "I swear i had more limbs than this",
@@ -64,8 +62,8 @@ export const DEFAULT_CHARACTERS: CharacterDef[] = [
     jump: "Boost",
     wallKick: "None",
     fall: "Normal",
-    author: "Megaverse Crew",
-    accentColor: [224, 62, 62],
+    author: "Megaverse",
+    accentColor: [215, 70, 70],
     order: 1,
     abilities: [
       { name: "Crush", cooldown: 1.8, info: "Slow swing. Hurts a lot." },
@@ -75,7 +73,35 @@ export const DEFAULT_CHARACTERS: CharacterDef[] = [
     ],
   },
   {
+    id: "Null",
+    rigName: "null",
+    name: "Null",
+    side: "killer",
+    quote: "Error: player not found",
+    style: "Ambush / Disruption",
+    stars: 4,
+    price: 0,
+    health: 1150,
+    walk: 16,
+    sprint: 28,
+    stamina: 115,
+    jump: "Normal",
+    wallKick: "Grip",
+    fall: "Glitched",
+    author: "Megaverse",
+    accentColor: [180, 60, 75],
+    order: 2,
+    passive: "Silent Step: harder to read at a distance",
+    abilities: [
+      { name: "Slash", cooldown: 1.5, info: "Fast close swing." },
+      { name: "Corrupt", cooldown: 18, info: "Short lunge that poisons on hit." },
+      { name: "Static", cooldown: 24, info: "Brief invisibility burst for positioning." },
+      { name: "Desync", cooldown: 38, info: "Speed surge and slow on nearby survivors." },
+    ],
+  },
+  {
     id: "Haylo",
+    rigName: "haylo",
     name: "Haylo",
     side: "survivor",
     quote: "Haylo WILL win!!",
@@ -89,8 +115,8 @@ export const DEFAULT_CHARACTERS: CharacterDef[] = [
     jump: "Normal",
     wallKick: "Normal",
     fall: "Flutter",
-    author: "Megaverse Crew",
-    accentColor: [62, 166, 255],
+    author: "Megaverse",
+    accentColor: [70, 165, 235],
     order: 1,
     passive: "Bluetooth: tokens take you less time",
     abilities: [
@@ -101,6 +127,7 @@ export const DEFAULT_CHARACTERS: CharacterDef[] = [
   },
   {
     id: "Bacon",
+    rigName: "bacon",
     name: "Bacon",
     side: "survivor",
     quote: "Next time eat a salad",
@@ -114,8 +141,8 @@ export const DEFAULT_CHARACTERS: CharacterDef[] = [
     jump: "Normal",
     wallKick: "Grip",
     fall: "Normal",
-    author: "Megaverse Crew",
-    accentColor: [242, 184, 75],
+    author: "Megaverse",
+    accentColor: [230, 180, 75],
     order: 2,
     passive: "Meter: +1 charge every 20s, max 5",
     abilities: [
@@ -126,159 +153,120 @@ export const DEFAULT_CHARACTERS: CharacterDef[] = [
   },
 ];
 
+// Map Workspace.characters rig names (lowercase) -> canonical character ID
+const RIG_TO_ID = new Map<string, string>();
+for (const c of DEFAULT_CHARACTERS) {
+  RIG_TO_ID.set(c.rigName.lower(), c.id);
+  RIG_TO_ID.set(c.id.lower(), c.id);
+}
+
 const DEFAULT_MAP = new Map<string, CharacterDef>(DEFAULT_CHARACTERS.map((c) => [c.id, c]));
 
-function attrStr(inst: Instance, key: string, fallback: string): string {
-  const v = inst.GetAttribute(key);
-  return typeIs(v, "string") && v.size() > 0 ? v : fallback;
-}
-
-function attrNum(inst: Instance, key: string, fallback: number): number {
-  const v = inst.GetAttribute(key);
-  return typeIs(v, "number") && v === v ? v : fallback;
-}
-
-function attrBool(inst: Instance, key: string, fallback: boolean): boolean {
-  const v = inst.GetAttribute(key);
-  return typeIs(v, "boolean") ? v : fallback;
-}
-
-function readAbilities(inst: Instance, fallback: AbilityDef[]): AbilityDef[] {
-  const folder = inst.FindFirstChild("Abilities");
-  if (!folder) return fallback;
-
-  const parsed: { slot: number; def: AbilityDef }[] = [];
-  for (const child of folder.GetChildren()) {
-    const slot = attrNum(child, "Slot", parsed.size());
-    parsed.push({
-      slot,
-      def: {
-        name: attrStr(child, "DisplayName", child.Name),
-        cooldown: attrNum(child, "Cooldown", 10),
-        info: attrStr(child, "Info", "No notes yet."),
-        cost: typeIs(child.GetAttribute("Cost"), "number") ? (child.GetAttribute("Cost") as number) : undefined,
-        lmsOnly: attrBool(child, "LmsOnly", false) || undefined,
-      },
-    });
-  }
-  if (parsed.size() === 0) return fallback;
-  parsed.sort((a, b) => a.slot < b.slot);
-  return parsed.map((entry) => entry.def);
-}
-
-function buildFromInstance(inst: Instance): CharacterDef | undefined {
-  // Ignore helper notes or non-character containers inside Workspace.characters
-  if (!inst.IsA("Model") && !inst.IsA("Folder")) return undefined;
-
-  const base = DEFAULT_MAP.get(inst.Name);
-  const rawSide = inst.GetAttribute("Side");
-  const side: Side | undefined =
-    rawSide === "killer" || rawSide === "survivor" ? rawSide : base?.side;
-  if (!side) return undefined;
-
-  const rawAccent = inst.GetAttribute("AccentColor");
-  const accentColor: [number, number, number] | undefined = typeIs(rawAccent, "Color3")
-    ? [math.round(rawAccent.R * 255), math.round(rawAccent.G * 255), math.round(rawAccent.B * 255)]
-    : base?.accentColor;
-
-  return {
-    id: inst.Name,
-    name: attrStr(inst, "DisplayName", base?.name ?? inst.Name),
-    side,
-    quote: attrStr(inst, "Quote", base?.quote ?? "..."),
-    style: attrStr(inst, "Style", base?.style ?? "Custom"),
-    stars: math.clamp(math.floor(attrNum(inst, "Stars", base?.stars ?? 2)), 1, 5),
-    price: math.max(0, math.floor(attrNum(inst, "Price", base?.price ?? 0))),
-    health: math.max(1, attrNum(inst, "Health", base?.health ?? (side === "killer" ? 1500 : 100))),
-    walk: attrNum(inst, "WalkSpeed", base?.walk ?? 14),
-    sprint: attrNum(inst, "SprintSpeed", base?.sprint ?? 26),
-    stamina: attrNum(inst, "Stamina", base?.stamina ?? 100),
-    jump: (attrStr(inst, "JumpType", base?.jump ?? "Normal") as JumpType),
-    wallKick: (attrStr(inst, "WallKickType", base?.wallKick ?? "Normal") as WallKickType),
-    fall: (attrStr(inst, "FallType", base?.fall ?? "Normal") as FallType),
-    passive: typeIs(inst.GetAttribute("Passive"), "string") ? (inst.GetAttribute("Passive") as string) : base?.passive,
-    abilities: readAbilities(inst, base?.abilities ?? []),
-    author: attrStr(inst, "Author", base?.author ?? "Community"),
-    accentColor,
-    badgeId: typeIs(inst.GetAttribute("BadgeId"), "number") ? (inst.GetAttribute("BadgeId") as number) : base?.badgeId,
-    testingOnly: attrBool(inst, "TestingOnly", base?.testingOnly ?? false),
-    order: attrNum(inst, "Order", base?.order ?? 99),
-    rigSource: "workspace",
-  };
-}
-
 export function getCharactersFolder(): Folder | undefined {
-  const found = Workspace.FindFirstChild("characters");
+  const found = Workspace.FindFirstChild("characters") ?? Workspace.FindFirstChild("Characters");
   return found && found.IsA("Folder") ? found : undefined;
 }
 
-/**
- * Resolves the live character rig instance for an ID.
- * Priority: `Workspace.characters.<id>` -> `StarterPlayer.CharacterRigs.<id>` -> undefined (uses fallback dress).
- */
-export function getCharacterRig(id: string): { rig?: Instance; source: "workspace" | "starter" | "fallback" } {
+function findChildCaseInsensitive(parent: Instance, name: string): Instance | undefined {
+  const exact = parent.FindFirstChild(name);
+  if (exact) return exact;
+  const target = name.lower();
+  for (const child of parent.GetChildren()) {
+    if (child.Name.lower() === target) return child;
+  }
+  return undefined;
+}
+
+export function getCharacterRig(idOrRig: string): { rig?: Instance; source: "workspace" | "starter" | "fallback" } {
+  const canonicalId = RIG_TO_ID.get(idOrRig.lower()) ?? idOrRig;
+  const def = DEFAULT_MAP.get(canonicalId);
   const wsFolder = getCharactersFolder();
-  const wsEntry = wsFolder?.FindFirstChild(id);
-  if (wsEntry) {
-    if (wsEntry.IsA("Model") && wsEntry.FindFirstChildOfClass("Humanoid")) {
-      return { rig: wsEntry, source: "workspace" };
-    }
-    const nested = wsEntry.FindFirstChild("Rig") ?? wsEntry.FindFirstChildOfClass("Model");
-    if (nested && nested.IsA("Model") && nested.FindFirstChildOfClass("Humanoid")) {
-      return { rig: nested, source: "workspace" };
+
+  if (wsFolder) {
+    const candidates = def ? [def.rigName, def.id, idOrRig] : [idOrRig];
+    for (const candidate of candidates) {
+      const entry = findChildCaseInsensitive(wsFolder, candidate);
+      if (entry && entry.IsA("Model") && entry.FindFirstChildOfClass("Humanoid")) {
+        return { rig: entry, source: "workspace" };
+      }
+      if (entry) {
+        const nested = entry.FindFirstChild("Rig") ?? entry.FindFirstChildOfClass("Model");
+        if (nested && nested.IsA("Model") && nested.FindFirstChildOfClass("Humanoid")) {
+          return { rig: nested, source: "workspace" };
+        }
+      }
     }
   }
 
-  const starterRig = StarterPlayer.FindFirstChild("CharacterRigs")?.FindFirstChild(id);
-  if (starterRig && starterRig.IsA("Model")) {
-    return { rig: starterRig, source: "starter" };
+  const starterFolder = StarterPlayer.FindFirstChild("CharacterRigs");
+  if (starterFolder) {
+    const candidates = def ? [def.id, def.rigName, idOrRig] : [idOrRig];
+    for (const candidate of candidates) {
+      const found = findChildCaseInsensitive(starterFolder, candidate);
+      if (found && found.IsA("Model")) return { rig: found, source: "starter" };
+    }
   }
 
   return { rig: undefined, source: "fallback" };
 }
 
-/**
- * Returns the live merged roster. Reads `Workspace.characters` dynamically so Studio edits
- * show up immediately without recompiling; falls back to `DEFAULT_CHARACTERS` for any missing IDs.
- */
-export function getAllCharacters(includeTesting = false): CharacterDef[] {
+export function getAllCharacters(): CharacterDef[] {
   const merged = new Map<string, CharacterDef>();
-
   for (const base of DEFAULT_CHARACTERS) {
-    const rigInfo = getCharacterRig(base.id);
-    merged.set(base.id, { ...base, rigSource: rigInfo.source });
+    const info = getCharacterRig(base.id);
+    merged.set(base.id, { ...base, rigSource: info.source });
   }
 
+  // Pick up any extra models added to Workspace.characters beyond the built-in 4
   const wsFolder = getCharactersFolder();
   if (wsFolder) {
     for (const child of wsFolder.GetChildren()) {
-      const def = buildFromInstance(child);
-      if (def) merged.set(def.id, def);
+      if (!child.IsA("Model") && !child.IsA("Folder")) continue;
+      if (RIG_TO_ID.has(child.Name.lower())) continue;
+      const side = child.GetAttribute("Side") === "killer" ? "killer" : "survivor";
+      merged.set(child.Name, {
+        id: child.Name,
+        rigName: child.Name,
+        name: typeIs(child.GetAttribute("DisplayName"), "string")
+          ? (child.GetAttribute("DisplayName") as string)
+          : child.Name,
+        side,
+        quote: (child.GetAttribute("Quote") as string | undefined) ?? "...",
+        style: (child.GetAttribute("Style") as string | undefined) ?? "Custom",
+        stars: 2,
+        price: 0,
+        health: side === "killer" ? 1200 : 100,
+        walk: 14,
+        sprint: 26,
+        stamina: 100,
+        jump: "Normal",
+        wallKick: "Normal",
+        fall: "Normal",
+        abilities: [],
+        rigSource: "workspace",
+        order: 99,
+      });
     }
   }
 
   const out: CharacterDef[] = [];
-  for (const [, def] of merged) {
-    if (def.testingOnly && !includeTesting) continue;
-    out.push(def);
-  }
+  for (const [, def] of merged) out.push(def);
   out.sort((a, b) => {
     const ao = a.order ?? 99;
     const bo = b.order ?? 99;
-    if (ao !== bo) return ao < bo;
-    return a.name < b.name;
+    return ao !== bo ? ao < bo : a.name < b.name;
   });
   return out;
 }
 
-// Legacy snapshot export so existing imports continue working cleanly
 export const CHARACTERS: CharacterDef[] = DEFAULT_CHARACTERS;
 
 export function getCharacter(id: unknown): CharacterDef | undefined {
   if (!typeIs(id, "string")) return undefined;
-  return getAllCharacters(true).find((c) => c.id === id);
+  const canonical = RIG_TO_ID.get(id.lower()) ?? id;
+  return getAllCharacters().find((c) => c.id === canonical);
 }
 
-export function charactersFor(side: Side, includeTesting = false): CharacterDef[] {
-  return getAllCharacters(includeTesting).filter((c) => c.side === side);
+export function charactersFor(side: Side): CharacterDef[] {
+  return getAllCharacters().filter((c) => c.side === side);
 }

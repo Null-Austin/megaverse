@@ -1,268 +1,381 @@
 import React, { useEffect, useState } from "@rbxts/react";
 import { Players, ReplicatedStorage } from "@rbxts/services";
-import type { AuditLogEntry, ModActionType, ModerationCase, PlayerReport } from "shared/moderation/types";
-import { BLUE, BORDER, CARD, CORNER_CTRL, CORNER_PANEL, DARK, GOLD, GREEN, GREY, PUTTY, RED, WHITE } from "../common/theme";
-import { Button, Label, PopIn } from "../common/widgets";
+import type { AntiCheatFlag, AuditLogEntry, BanRecord, ModActionType, ModerationCase, PlayerReport } from "shared/moderation/types";
 import { useScale } from "../components/use-scale";
 
-type Tab = "reports" | "cases" | "audit";
+// Classic utilitarian 2013-2016 Roblox Admin Portal palette — intentionally raw, dense, functional
+const SHEET = Color3.fromRGB(238, 240, 244);
+const HEADER = Color3.fromRGB(56, 86, 134);
+const PANEL = Color3.fromRGB(255, 255, 255);
+const ROW_ALT = Color3.fromRGB(228, 234, 244);
+const LINE = Color3.fromRGB(162, 174, 194);
+const INK = Color3.fromRGB(24, 28, 36);
+const MUTED = Color3.fromRGB(92, 102, 118);
+const LINK = Color3.fromRGB(36, 84, 178);
+const WARN_RED = Color3.fromRGB(178, 48, 48);
+const PROTECTED_BG = Color3.fromRGB(205, 86, 82);
+
+type Tab = "queue" | "user" | "ac" | "global" | "audit";
+
+interface BanWaveItem {
+  userId: number;
+  userName: string;
+  score: number;
+  reasons: string[];
+}
+
+function Btn({ text, size, pos, onClick, bg, fg }: { text: string; size: UDim2; pos?: UDim2; onClick: () => void; bg?: Color3; fg?: Color3 }) {
+  return (
+    <textbutton
+      Size={size}
+      Position={pos}
+      BackgroundColor3={bg ?? Color3.fromRGB(224, 228, 236)}
+      BorderSizePixel={1}
+      BorderColor3={LINE}
+      Font={Enum.Font.GothamMedium}
+      Text={text}
+      TextSize={11}
+      TextColor3={fg ?? INK}
+      Event={{ Activated: onClick }}
+    />
+  );
+}
 
 export function ModerationPanel({ onClose }: { onClose: () => void }) {
-  const scale = useScale(860, 520, 0.5, 1.1);
-  const [tab, setTab] = useState<Tab>("reports");
+  const scale = useScale(900, 560, 0.5, 1.05);
+  const [advanced, setAdvanced] = useState(false);
+  const [tab, setTab] = useState<Tab>("queue");
   const [backend, setBackend] = useState("...");
+  const [acEnabled, setAcEnabled] = useState(true);
   const [reports, setReports] = useState<PlayerReport[]>([]);
   const [audit, setAudit] = useState<AuditLogEntry[]>([]);
+  const [banWave, setBanWave] = useState<BanWaveItem[]>([]);
+  const [target, setTarget] = useState<Player | undefined>(Players.GetPlayers()[0]);
+  const [targetProtected, setTargetProtected] = useState(false);
+  const [targetBan, setTargetBan] = useState<BanRecord>();
   const [history, setHistory] = useState<ModerationCase[]>([]);
-  const [selected, setSelected] = useState<Player | undefined>(Players.GetPlayers()[0]);
-  const [reason, setReason] = useState("");
-  const [armedAction, setArmedAction] = useState<ModActionType>();
+  const [flags, setFlags] = useState<AntiCheatFlag[]>([]);
+  const [noteInput, setNoteInput] = useState("");
+  const [announceText, setAnnounceText] = useState("");
+  const [joinQuery, setJoinQuery] = useState("");
   const [status, setStatus] = useState("");
 
   const invoke = (action: string, payload?: unknown) => {
     const remote = ReplicatedStorage.FindFirstChild("ModerationRemotes")?.FindFirstChild("StaffQuery") as RemoteFunction | undefined;
-    if (!remote) {
-      setStatus("ModerationRemotes missing.");
-      return undefined;
-    }
+    if (!remote) return undefined;
     const [ok, res] = pcall(() => remote.InvokeServer(action, payload) as Record<string, unknown>);
-    if (!ok) {
-      setStatus("Server call failed.");
-      return undefined;
-    }
-    return res;
+    return ok ? res : undefined;
   };
 
   const refresh = () => {
     task.spawn(() => {
       const res = invoke("overview");
-      if (!res || res.ok !== true) {
-        setStatus((res?.message as string | undefined) ?? "No access.");
-        return;
-      }
+      if (!res || res.ok !== true) return setStatus("Denied");
       setBackend(tostring(res.backend ?? "memory"));
+      setAcEnabled(res.acEnabled !== false);
       setReports((res.reports as PlayerReport[] | undefined) ?? []);
       setAudit((res.audit as AuditLogEntry[] | undefined) ?? []);
+      setBanWave((res.banWave as BanWaveItem[] | undefined) ?? []);
     });
   };
 
-  const loadHistory = (p: Player) => {
-    setSelected(p);
-    setArmedAction(undefined);
+  const loadDossier = (p: Player) => {
+    setTarget(p);
     task.spawn(() => {
-      const res = invoke("history", p.UserId);
-      if (res && res.ok === true) {
-        setHistory((res.history as ModerationCase[] | undefined) ?? []);
-      }
+      const res = invoke("dossier", p.UserId);
+      if (!res || res.ok !== true) return;
+      setTargetProtected(res.protectedUser === true);
+      setTargetBan(res.ban as BanRecord | undefined);
+      setHistory((res.history as ModerationCase[] | undefined) ?? []);
+      setFlags((res.flags as AntiCheatFlag[] | undefined) ?? []);
     });
   };
 
-  const runAction = (kind: ModActionType, durationSeconds?: number) => {
-    if (!selected) return;
-    if ((kind === "ban" || kind === "kick") && armedAction !== kind) {
-      setArmedAction(kind);
-      setStatus(`Click ${kind.upper()} again to confirm.`);
-      return;
-    }
-    setArmedAction(undefined);
+  const act = (kind: ModActionType, durationSeconds?: number) => {
+    if (!target) return;
     task.spawn(() => {
       const res = invoke("act", {
-        targetId: selected.UserId,
-        targetName: selected.Name,
+        targetId: target.UserId,
+        targetName: target.Name,
         kind,
-        reason: reason.size() > 0 ? reason : "Reviewed by staff",
+        reason: noteInput.size() > 0 ? noteInput : `${kind} via console`,
         durationSeconds,
       });
-      setStatus((res?.message as string | undefined) ?? "Done.");
-      setReason("");
-      loadHistory(selected);
+      setStatus(tostring(res?.message ?? "Done"));
+      setNoteInput("");
+      loadDossier(target);
       refresh();
     });
   };
 
   const triage = (reportId: string, state: "resolved" | "dismissed") => {
     task.spawn(() => {
-      const res = invoke("triage", { reportId, status: state });
-      setStatus((res?.message as string | undefined) ?? "Updated.");
+      invoke("triage", { reportId, status: state });
       refresh();
+    });
+  };
+
+  const toggleAc = () => {
+    task.spawn(() => {
+      const res = invoke("toggle_ac", !acEnabled);
+      if (res && res.ok === true) {
+        setAcEnabled(res.acEnabled !== false);
+        setStatus(tostring(res.message ?? ""));
+      }
+    });
+  };
+
+  const runWave = () => {
+    task.spawn(() => {
+      const res = invoke("execute_wave");
+      setStatus(tostring(res?.message ?? ""));
+      refresh();
+    });
+  };
+
+  const sendAnnounce = (global: boolean) => {
+    task.spawn(() => {
+      const res = invoke("announce", { text: announceText, global });
+      setStatus(tostring(res?.message ?? ""));
+      if (res?.ok === true) setAnnounceText("");
+    });
+  };
+
+  const joinUser = () => {
+    task.spawn(() => {
+      const res = invoke("join_user", joinQuery);
+      setStatus(tostring(res?.message ?? ""));
     });
   };
 
   useEffect(() => {
     refresh();
-    if (selected) loadHistory(selected);
+    if (target) loadDossier(target);
   }, []);
 
-  const tabs: [Tab, string][] = [
-    ["reports", `Reports (${reports.filter((r) => r.status === "open").size()})`],
-    ["cases", "Players & Cases"],
-    ["audit", "Audit Log"],
-  ];
+  const tabs: [Tab, string][] = advanced
+    ? [
+        ["queue", `Reports / Calls (${reports.filter((r) => r.status === "open").size()})`],
+        ["user", "User Admin"],
+        ["ac", `Anti-Cheat (${banWave.size()})`],
+        ["global", "Server / Global"],
+        ["audit", "Audit Log"],
+      ]
+    : [
+        ["queue", `Queue (${reports.filter((r) => r.status === "open").size()})`],
+        ["user", "Players"],
+      ];
 
   return (
-    <screengui key="ModerationPanel" ResetOnSpawn={false} DisplayOrder={12} ZIndexBehavior={Enum.ZIndexBehavior.Sibling}>
+    <screengui key="ModerationPanel" ResetOnSpawn={false} IgnoreGuiInset={true} DisplayOrder={12}>
       <frame
         AnchorPoint={new Vector2(0.5, 0.5)}
         Position={UDim2.fromScale(0.5, 0.5)}
-        Size={UDim2.fromOffset(720, 440)}
-        BackgroundColor3={DARK}
-        BorderSizePixel={0}
+        Size={UDim2.fromOffset(advanced ? 800 : 540, advanced ? 480 : 380)}
+        BackgroundColor3={SHEET}
+        BorderSizePixel={1}
+        BorderColor3={LINE}
         Active={true}
       >
-        <PopIn scale={scale} />
-        <uicorner CornerRadius={CORNER_PANEL} />
-        <uistroke Color={BORDER} Thickness={1} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
+        <uiscale Scale={scale} />
 
-        {/* Header */}
-        <frame Size={new UDim2(1, 0, 0, 36)} BackgroundColor3={CARD} BorderSizePixel={0}>
-          <uicorner CornerRadius={CORNER_PANEL} />
-          <Label text={`STAFF DESK  //  BACKEND: ${backend.upper()}`} size={new UDim2(1, -180, 1, 0)} position={UDim2.fromOffset(12, 0)} textSize={12} color={GOLD} mono />
-          <Button text="Refresh" size={UDim2.fromOffset(74, 24)} position={new UDim2(1, -116, 0, 6)} textSize={11} onClick={refresh} />
-          <Button text="X" size={UDim2.fromOffset(28, 24)} position={new UDim2(1, -36, 0, 6)} onClick={onClose} />
+        {/* Classic Admin Header */}
+        <frame Size={new UDim2(1, 0, 0, 28)} BackgroundColor3={HEADER} BorderSizePixel={0}>
+          <textlabel
+            Position={UDim2.fromOffset(8, 0)}
+            Size={new UDim2(1, -240, 1, 0)}
+            BackgroundTransparency={1}
+            Font={Enum.Font.GothamBold}
+            Text={`Moderation  |  store=${backend}  |  ac=${acEnabled ? "ON" : "OFF"}`}
+            TextSize={12}
+            TextColor3={new Color3(1, 1, 1)}
+            TextXAlignment={Enum.TextXAlignment.Left}
+          />
+          <Btn
+            text={advanced ? "Simple" : "Advanced"}
+            size={UDim2.fromOffset(72, 20)}
+            pos={new UDim2(1, -162, 0, 4)}
+            onClick={() => {
+              setAdvanced((v) => !v);
+              setTab("queue");
+            }}
+          />
+          <Btn text="Refresh" size={UDim2.fromOffset(58, 20)} pos={new UDim2(1, -86, 0, 4)} onClick={refresh} />
+          <Btn text="X" size={UDim2.fromOffset(22, 20)} pos={new UDim2(1, -25, 0, 4)} onClick={onClose} />
         </frame>
 
-        {/* Tab Bar */}
-        <frame Position={UDim2.fromOffset(12, 44)} Size={new UDim2(1, -24, 0, 28)} BackgroundTransparency={1}>
-          <uilistlayout FillDirection={Enum.FillDirection.Horizontal} Padding={new UDim(0, 6)} />
+        {/* Tab Strip */}
+        <frame Position={UDim2.fromOffset(8, 34)} Size={new UDim2(1, -16, 0, 24)} BackgroundTransparency={1}>
+          <uilistlayout FillDirection={Enum.FillDirection.Horizontal} Padding={new UDim(0, 4)} />
           {tabs.map(([id, label]) => (
-            <Button
+            <Btn
               key={id}
               text={label}
-              size={UDim2.fromOffset(146, 28)}
-              color={tab === id ? DARK : CARD}
-              borderColor={tab === id ? BLUE : BORDER}
-              textColor={tab === id ? BLUE : PUTTY}
+              size={UDim2.fromOffset(122, 22)}
+              bg={tab === id ? PANEL : ROW_ALT}
+              fg={tab === id ? LINK : INK}
               onClick={() => setTab(id)}
             />
           ))}
-          <Label text={status} size={new UDim2(0, 240, 1, 0)} color={GREEN} textSize={11} mono />
+          <textlabel Size={UDim2.fromOffset(180, 22)} BackgroundTransparency={1} Font={Enum.Font.RobotoMono} Text={status} TextSize={10} TextColor3={WARN_RED} TextXAlignment={Enum.TextXAlignment.Left} />
         </frame>
 
-        {/* Content */}
-        <frame Position={UDim2.fromOffset(12, 80)} Size={new UDim2(1, -24, 1, -92)} BackgroundTransparency={1}>
-          {tab === "reports" && (
-            <scrollingframe Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1} BorderSizePixel={0} ScrollBarThickness={3} CanvasSize={new UDim2()} AutomaticCanvasSize={Enum.AutomaticSize.Y}>
-              <uilistlayout Padding={new UDim(0, 6)} />
-              {reports.size() === 0 && <Label text="No open reports in this server." size={new UDim2(1, 0, 0, 26)} color={GREY} mono />}
-              {reports.map((r) => (
-                <frame key={r.id} Size={new UDim2(1, -6, 0, 74)} BackgroundColor3={CARD} BorderSizePixel={0}>
-                  <uicorner CornerRadius={CORNER_CTRL} />
-                  <uistroke Color={r.status === "open" ? RED : BORDER} Thickness={1} />
-                  <Label text={`${r.id}  •  ${r.category.upper()}  •  ${r.status.upper()}  (${r.contextPhase})`} size={new UDim2(1, -210, 0, 16)} position={UDim2.fromOffset(10, 6)} color={r.status === "open" ? RED : GREY} textSize={10} mono />
-                  <Label text={`${r.reporterName} -> ${r.targetName}`} size={new UDim2(1, -210, 0, 18)} position={UDim2.fromOffset(10, 23)} textSize={13} />
-                  <Label text={r.note.size() > 0 ? r.note : "(No note attached)"} size={new UDim2(1, -210, 0, 26)} position={UDim2.fromOffset(10, 42)} textSize={11} color={PUTTY} />
+        {/* Body */}
+        <frame Position={UDim2.fromOffset(8, 64)} Size={new UDim2(1, -16, 1, -72)} BackgroundColor3={PANEL} BorderSizePixel={1} BorderColor3={LINE}>
+          {tab === "queue" && (
+            <scrollingframe Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1} BorderSizePixel={0} ScrollBarThickness={4} CanvasSize={new UDim2()} AutomaticCanvasSize={Enum.AutomaticSize.Y}>
+              <uilistlayout Padding={new UDim(0, 2)} />
+              {reports.size() === 0 && (
+                <textlabel Size={new UDim2(1, 0, 0, 28)} BackgroundTransparency={1} Font={Enum.Font.RobotoMono} Text="  No reports or modcalls." TextSize={11} TextColor3={MUTED} TextXAlignment={Enum.TextXAlignment.Left} />
+              )}
+              {reports.map((r, i) => (
+                <frame key={r.id} Size={new UDim2(1, 0, 0, 44)} BackgroundColor3={i % 2 === 0 ? PANEL : ROW_ALT} BorderSizePixel={0}>
+                  <textlabel
+                    Position={UDim2.fromOffset(6, 3)}
+                    Size={new UDim2(1, -140, 0, 16)}
+                    BackgroundTransparency={1}
+                    Font={Enum.Font.RobotoMono}
+                    Text={`${r.kind === "modcall" ? "[MODCALL]" : "[REPORT]"} ${r.id} | ${r.reporterName} -> ${r.targetName} | ${r.category} | ${r.status}`}
+                    TextSize={10}
+                    TextColor3={r.kind === "modcall" ? WARN_RED : INK}
+                    TextXAlignment={Enum.TextXAlignment.Left}
+                  />
+                  <textlabel
+                    Position={UDim2.fromOffset(6, 21)}
+                    Size={new UDim2(1, -140, 0, 18)}
+                    BackgroundTransparency={1}
+                    Font={Enum.Font.Gotham}
+                    Text={r.note}
+                    TextSize={11}
+                    TextColor3={MUTED}
+                    TextXAlignment={Enum.TextXAlignment.Left}
+                  />
                   {r.status === "open" && (
-                    <frame AnchorPoint={new Vector2(1, 0.5)} Position={new UDim2(1, -10, 0.5, 0)} Size={UDim2.fromOffset(180, 28)} BackgroundTransparency={1}>
-                      <uilistlayout FillDirection={Enum.FillDirection.Horizontal} Padding={new UDim(0, 6)} />
-                      <Button text="Resolve" size={UDim2.fromOffset(86, 28)} color={DARK} borderColor={GREEN} textColor={GREEN} textSize={11} onClick={() => triage(r.id, "resolved")} />
-                      <Button text="Dismiss" size={UDim2.fromOffset(86, 28)} color={DARK} borderColor={BORDER} textColor={GREY} textSize={11} onClick={() => triage(r.id, "dismissed")} />
-                    </frame>
+                    <>
+                      <Btn text="Resolve" size={UDim2.fromOffset(58, 20)} pos={new UDim2(1, -124, 0, 12)} onClick={() => triage(r.id, "resolved")} />
+                      <Btn text="Dismiss" size={UDim2.fromOffset(58, 20)} pos={new UDim2(1, -62, 0, 12)} onClick={() => triage(r.id, "dismissed")} />
+                    </>
                   )}
                 </frame>
               ))}
             </scrollingframe>
           )}
 
-          {tab === "cases" && (
+          {tab === "user" && (
             <frame Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1}>
-              <scrollingframe Size={new UDim2(0, 180, 1, 0)} BackgroundColor3={CARD} BorderSizePixel={0} ScrollBarThickness={3} CanvasSize={new UDim2()} AutomaticCanvasSize={Enum.AutomaticSize.Y}>
-                <uicorner CornerRadius={CORNER_CTRL} />
-                <uistroke Color={BORDER} Thickness={1} />
-                <uilistlayout Padding={new UDim(0, 4)} />
-                <uipadding PaddingTop={new UDim(0, 6)} PaddingLeft={new UDim(0, 6)} PaddingRight={new UDim(0, 6)} />
+              <scrollingframe Size={new UDim2(0, 148, 1, 0)} BackgroundColor3={ROW_ALT} BorderSizePixel={1} BorderColor3={LINE} ScrollBarThickness={3} CanvasSize={new UDim2()} AutomaticCanvasSize={Enum.AutomaticSize.Y}>
+                <uilistlayout Padding={new UDim(0, 2)} />
                 {Players.GetPlayers().map((p) => (
-                  <Button
-                    key={p.UserId}
-                    text={p.DisplayName}
-                    size={new UDim2(1, 0, 0, 28)}
-                    color={selected === p ? DARK : CARD}
-                    borderColor={selected === p ? BLUE : BORDER}
-                    textColor={selected === p ? WHITE : PUTTY}
-                    onClick={() => loadHistory(p)}
-                  />
+                  <Btn key={p.UserId} text={p.Name} size={new UDim2(1, 0, 0, 24)} bg={target === p ? HEADER : PANEL} fg={target === p ? new Color3(1, 1, 1) : INK} onClick={() => loadDossier(p)} />
                 ))}
               </scrollingframe>
 
-              <frame Position={UDim2.fromOffset(192, 0)} Size={new UDim2(1, -192, 1, 0)} BackgroundColor3={CARD} BorderSizePixel={0}>
-                <uicorner CornerRadius={CORNER_CTRL} />
-                <uistroke Color={BORDER} Thickness={1} />
-                <uipadding PaddingTop={new UDim(0, 8)} PaddingBottom={new UDim(0, 8)} PaddingLeft={new UDim(0, 10)} PaddingRight={new UDim(0, 10)} />
-                <Label text={selected ? `${selected.Name}  (${selected.UserId})` : "Select a player"} size={new UDim2(1, 0, 0, 20)} textSize={14} mono />
+              <frame Position={UDim2.fromOffset(154, 0)} Size={new UDim2(1, -154, 1, 0)} BackgroundTransparency={1}>
+                <uipadding PaddingTop={new UDim(0, 4)} PaddingLeft={new UDim(0, 6)} PaddingRight={new UDim(0, 6)} />
+                {targetProtected && (
+                  <frame Size={new UDim2(1, 0, 0, 20)} BackgroundColor3={PROTECTED_BG} BorderSizePixel={0}>
+                    <textlabel Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1} Font={Enum.Font.GothamBold} Text="This user is a Protected User" TextSize={11} TextColor3={new Color3(1, 1, 1)} />
+                  </frame>
+                )}
+                <textlabel
+                  Position={UDim2.fromOffset(0, targetProtected ? 22 : 2)}
+                  Size={new UDim2(1, 0, 0, 18)}
+                  BackgroundTransparency={1}
+                  Font={Enum.Font.RobotoMono}
+                  Text={target ? `User: ${target.Name} (ID: ${target.UserId}) | Ban: ${targetBan ? targetBan.reason : "OK"}` : "Select user"}
+                  TextSize={11}
+                  TextColor3={INK}
+                  TextXAlignment={Enum.TextXAlignment.Left}
+                />
                 <textbox
-                  Position={UDim2.fromOffset(0, 26)}
-                  Size={new UDim2(1, 0, 0, 30)}
-                  BackgroundColor3={DARK}
-                  BorderSizePixel={0}
-                  Text={reason}
-                  PlaceholderText="Reason or internal staff note..."
-                  PlaceholderColor3={GREY}
-                  TextColor3={WHITE}
-                  TextSize={12}
-                  Font={Enum.Font.GothamMedium}
+                  Position={UDim2.fromOffset(0, targetProtected ? 42 : 22)}
+                  Size={new UDim2(1, 0, 0, 24)}
+                  BackgroundColor3={PANEL}
+                  BorderSizePixel={1}
+                  BorderColor3={LINE}
+                  Font={Enum.Font.Gotham}
+                  Text={noteInput}
+                  PlaceholderText="Note / reason..."
+                  TextSize={11}
+                  TextColor3={INK}
                   ClearTextOnFocus={false}
-                  Change={{ Text: (b) => b.Text !== reason && setReason(b.Text.sub(1, 200)) }}
-                >
-                  <uicorner CornerRadius={CORNER_CTRL} />
-                  <uistroke Color={BORDER} Thickness={1} />
-                </textbox>
-                <frame Position={UDim2.fromOffset(0, 62)} Size={new UDim2(1, 0, 0, 28)} BackgroundTransparency={1}>
-                  <uilistlayout FillDirection={Enum.FillDirection.Horizontal} Padding={new UDim(0, 6)} />
-                  <Button text="Note" size={UDim2.fromOffset(82, 28)} color={DARK} borderColor={BLUE} textColor={BLUE} textSize={11} onClick={() => runAction("note")} />
-                  <Button text="Warn" size={UDim2.fromOffset(82, 28)} color={DARK} borderColor={GOLD} textColor={GOLD} textSize={11} onClick={() => runAction("warn")} />
-                  <Button
-                    text={armedAction === "kick" ? "CONFIRM?" : "Kick"}
-                    size={UDim2.fromOffset(92, 28)}
-                    color={armedAction === "kick" ? RED : DARK}
-                    borderColor={RED}
-                    textColor={armedAction === "kick" ? WHITE : RED}
-                    textSize={11}
-                    onClick={() => runAction("kick")}
-                  />
-                  <Button
-                    text={armedAction === "ban" ? "CONFIRM?" : "Ban"}
-                    size={UDim2.fromOffset(92, 28)}
-                    color={armedAction === "ban" ? RED : DARK}
-                    borderColor={RED}
-                    textColor={armedAction === "ban" ? WHITE : RED}
-                    textSize={11}
-                    onClick={() => runAction("ban")}
-                  />
+                  Change={{ Text: (b) => b.Text !== noteInput && setNoteInput(b.Text.sub(1, 200)) }}
+                />
+                <frame Position={UDim2.fromOffset(0, targetProtected ? 70 : 50)} Size={new UDim2(1, 0, 0, 22)} BackgroundTransparency={1}>
+                  <uilistlayout FillDirection={Enum.FillDirection.Horizontal} Padding={new UDim(0, 4)} />
+                  <Btn text="Note" size={UDim2.fromOffset(52, 22)} onClick={() => act("note")} />
+                  <Btn text="Srv Note" size={UDim2.fromOffset(62, 22)} onClick={() => act("server_note")} />
+                  <Btn text="Warn" size={UDim2.fromOffset(52, 22)} onClick={() => act("warn")} />
+                  <Btn text="Kick" size={UDim2.fromOffset(52, 22)} bg={WARN_RED} fg={new Color3(1, 1, 1)} onClick={() => act("kick")} />
+                  {advanced && (
+                    <>
+                      <Btn text="Ban 1d" size={UDim2.fromOffset(54, 22)} bg={WARN_RED} fg={new Color3(1, 1, 1)} onClick={() => act("tempban", 86400)} />
+                      <Btn text="Perm Ban" size={UDim2.fromOffset(64, 22)} bg={WARN_RED} fg={new Color3(1, 1, 1)} onClick={() => act("ban")} />
+                      <Btn text="Unban" size={UDim2.fromOffset(54, 22)} onClick={() => act("unban")} />
+                    </>
+                  )}
                 </frame>
 
-                <Label text={`HISTORY (${history.size()})`} size={new UDim2(1, 0, 0, 16)} position={UDim2.fromOffset(0, 98)} color={GREY} textSize={10} mono />
-                <scrollingframe Position={UDim2.fromOffset(0, 116)} Size={new UDim2(1, 0, 1, -116)} BackgroundTransparency={1} BorderSizePixel={0} ScrollBarThickness={3} CanvasSize={new UDim2()} AutomaticCanvasSize={Enum.AutomaticSize.Y}>
-                  <uilistlayout Padding={new UDim(0, 4)} />
-                  {history.size() === 0 && <Label text="Clean record." size={new UDim2(1, 0, 0, 20)} color={GREEN} textSize={12} mono />}
-                  {history.map((c) => (
-                    <frame key={c.id} Size={new UDim2(1, -6, 0, 40)} BackgroundColor3={DARK} BorderSizePixel={0}>
-                      <uicorner CornerRadius={CORNER_CTRL} />
-                      <Label text={`${c.id}  •  ${c.action.upper()}  by ${c.actorName}`} size={new UDim2(1, -12, 0, 15)} position={UDim2.fromOffset(6, 4)} color={GOLD} textSize={10} mono />
-                      <Label text={c.reason} size={new UDim2(1, -12, 0, 16)} position={UDim2.fromOffset(6, 20)} color={PUTTY} textSize={11} />
-                    </frame>
+                {/* User Log + AC Flags Table */}
+                <scrollingframe Position={UDim2.fromOffset(0, targetProtected ? 98 : 78)} Size={new UDim2(1, 0, 1, -(targetProtected ? 102 : 82))} BackgroundColor3={SHEET} BorderSizePixel={1} BorderColor3={LINE} ScrollBarThickness={4} CanvasSize={new UDim2()} AutomaticCanvasSize={Enum.AutomaticSize.Y}>
+                  <uilistlayout Padding={new UDim(0, 1)} />
+                  {history.map((c, i) => (
+                    <textlabel
+                      key={c.id}
+                      Size={new UDim2(1, 0, 0, 18)}
+                      BackgroundColor3={i % 2 === 0 ? PANEL : ROW_ALT}
+                      BorderSizePixel={0}
+                      Font={Enum.Font.RobotoMono}
+                      Text={` ${c.action.upper()} | ${c.actorName} | ${c.reason} [${c.serverId}]`}
+                      TextSize={10}
+                      TextColor3={c.action === "ac_flag" ? WARN_RED : INK}
+                      TextXAlignment={Enum.TextXAlignment.Left}
+                    />
                   ))}
+                  {flags.size() === 0 && history.size() === 0 && (
+                    <textlabel Size={new UDim2(1, 0, 0, 22)} BackgroundTransparency={1} Font={Enum.Font.RobotoMono} Text="  No logs recorded." TextSize={10} TextColor3={MUTED} TextXAlignment={Enum.TextXAlignment.Left} />
+                  )}
                 </scrollingframe>
               </frame>
             </frame>
           )}
 
+          {tab === "ac" && (
+            <frame Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1}>
+              <uipadding PaddingTop={new UDim(0, 8)} PaddingLeft={new UDim(0, 8)} PaddingRight={new UDim(0, 8)} />
+              <Btn text={acEnabled ? "Disable AC (This Server)" : "Enable AC (This Server)"} size={UDim2.fromOffset(190, 26)} onClick={toggleAc} />
+              <Btn text={`Execute Ban Wave (${banWave.size()})`} size={UDim2.fromOffset(180, 26)} pos={UDim2.fromOffset(200, 0)} bg={WARN_RED} fg={new Color3(1, 1, 1)} onClick={runWave} />
+              <scrollingframe Position={UDim2.fromOffset(0, 34)} Size={new UDim2(1, 0, 1, -40)} BackgroundColor3={SHEET} BorderSizePixel={1} BorderColor3={LINE} ScrollBarThickness={4} CanvasSize={new UDim2()} AutomaticCanvasSize={Enum.AutomaticSize.Y}>
+                <uilistlayout Padding={new UDim(0, 2)} />
+                {banWave.size() === 0 && (
+                  <textlabel Size={new UDim2(1, 0, 0, 24)} BackgroundTransparency={1} Font={Enum.Font.RobotoMono} Text="  Ban wave queue is empty." TextSize={10} TextColor3={MUTED} TextXAlignment={Enum.TextXAlignment.Left} />
+                )}
+                {banWave.map((b) => (
+                  <textlabel key={b.userId} Size={new UDim2(1, 0, 0, 20)} BackgroundColor3={PANEL} Font={Enum.Font.RobotoMono} Text={`  ${b.userName} (${b.userId}) | score=${b.score} | ${b.reasons.join(", ")}`} TextSize={10} TextColor3={WARN_RED} TextXAlignment={Enum.TextXAlignment.Left} />
+                ))}
+              </scrollingframe>
+            </frame>
+          )}
+
+          {tab === "global" && (
+            <frame Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1}>
+              <uipadding PaddingTop={new UDim(0, 10)} PaddingLeft={new UDim(0, 10)} PaddingRight={new UDim(0, 10)} />
+              <textlabel Size={new UDim2(1, 0, 0, 16)} BackgroundTransparency={1} Font={Enum.Font.GothamBold} Text="Announcement" TextSize={12} TextColor3={INK} TextXAlignment={Enum.TextXAlignment.Left} />
+              <textbox Position={UDim2.fromOffset(0, 20)} Size={new UDim2(1, 0, 0, 26)} BackgroundColor3={PANEL} BorderSizePixel={1} BorderColor3={LINE} Text={announceText} PlaceholderText="Message..." TextSize={12} TextColor3={INK} Font={Enum.Font.Gotham} ClearTextOnFocus={false} Change={{ Text: (b) => b.Text !== announceText && setAnnounceText(b.Text.sub(1, 180)) }} />
+              <Btn text="This Server" size={UDim2.fromOffset(100, 24)} pos={UDim2.fromOffset(0, 52)} onClick={() => sendAnnounce(false)} />
+              <Btn text="All Servers (Global)" size={UDim2.fromOffset(140, 24)} pos={UDim2.fromOffset(108, 52)} bg={HEADER} fg={new Color3(1, 1, 1)} onClick={() => sendAnnounce(true)} />
+
+              <textlabel Position={UDim2.fromOffset(0, 96)} Size={new UDim2(1, 0, 0, 16)} BackgroundTransparency={1} Font={Enum.Font.GothamBold} Text="Join Player Across Servers (Username or UserId)" TextSize={12} TextColor3={INK} TextXAlignment={Enum.TextXAlignment.Left} />
+              <textbox Position={UDim2.fromOffset(0, 116)} Size={UDim2.fromOffset(260, 26)} BackgroundColor3={PANEL} BorderSizePixel={1} BorderColor3={LINE} Text={joinQuery} PlaceholderText="username or user id" TextSize={12} TextColor3={INK} Font={Enum.Font.RobotoMono} ClearTextOnFocus={false} Change={{ Text: (b) => b.Text !== joinQuery && setJoinQuery(b.Text) }} />
+              <Btn text="Join Server" size={UDim2.fromOffset(96, 26)} pos={UDim2.fromOffset(268, 116)} bg={HEADER} fg={new Color3(1, 1, 1)} onClick={joinUser} />
+            </frame>
+          )}
+
           {tab === "audit" && (
-            <scrollingframe Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1} BorderSizePixel={0} ScrollBarThickness={3} CanvasSize={new UDim2()} AutomaticCanvasSize={Enum.AutomaticSize.Y}>
-              <uilistlayout Padding={new UDim(0, 4)} />
-              {audit.size() === 0 && <Label text="No audit entries recorded yet." size={new UDim2(1, 0, 0, 22)} color={GREY} mono />}
-              {audit.map((a) => (
-                <frame key={a.id} Size={new UDim2(1, -6, 0, 38)} BackgroundColor3={CARD} BorderSizePixel={0}>
-                  <uicorner CornerRadius={CORNER_CTRL} />
-                  <uistroke Color={BORDER} Thickness={1} />
-                  <Label
-                    text={`[${a.serverId}] ${a.actorName} (${a.actorRole})  ->  ${a.action.upper()}${a.targetName ? ` on ${a.targetName}` : ""}`}
-                    size={new UDim2(1, -14, 0, 15)}
-                    position={UDim2.fromOffset(8, 4)}
-                    color={BLUE}
-                    textSize={10}
-                    mono
-                  />
-                  <Label text={a.detail} size={new UDim2(1, -14, 0, 15)} position={UDim2.fromOffset(8, 20)} color={PUTTY} textSize={11} />
-                </frame>
+            <scrollingframe Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1} BorderSizePixel={0} ScrollBarThickness={4} CanvasSize={new UDim2()} AutomaticCanvasSize={Enum.AutomaticSize.Y}>
+              <uilistlayout Padding={new UDim(0, 1)} />
+              {audit.map((a, i) => (
+                <textlabel key={a.id} Size={new UDim2(1, 0, 0, 18)} BackgroundColor3={i % 2 === 0 ? PANEL : ROW_ALT} BorderSizePixel={0} Font={Enum.Font.RobotoMono} Text={` [${a.serverId}] ${a.actorName}(${a.actorRole}) -> ${a.action} ${a.targetName ?? ""}: ${a.detail}`} TextSize={10} TextColor3={INK} TextXAlignment={Enum.TextXAlignment.Left} />
               ))}
             </scrollingframe>
           )}

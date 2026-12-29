@@ -11,6 +11,7 @@ import {
   writeStored,
 } from "../data/profile";
 import { getBaseRole } from "./roles";
+import { clearBanRecord, getBanRecord, setBanRecord } from "../moderation/service";
 
 // look at and change anyone's saved data, online or not.
 // developers only. base role on purpose, a temp rank doesn't get you in here
@@ -69,6 +70,24 @@ function handle(admin: Player, action: unknown, query: unknown, data: unknown) {
     }
     const ok = writeStored(userId, profile);
     return reply(ok, ok ? "saved" : "save failed, check output", { profile });
+  }
+
+  if (action === "ban") {
+    const req = typeIs(data, "table") ? (data as { reason?: string; durationSeconds?: number }) : {};
+    const reason = typeIs(req.reason, "string") && req.reason.size() > 0 ? req.reason : "Banned via DataEditor";
+    const expiresAt = req.durationSeconds && req.durationSeconds > 0 ? os.time() + req.durationSeconds : undefined;
+    setBanRecord({ userId, reason, actorId: admin.UserId, actorName: admin.Name, createdAt: os.time(), expiresAt, caseId: `de_${os.time()}` });
+    if (target) target.Kick(`Banned\nReason: ${reason}`);
+    return reply(true, "banned");
+  }
+
+  if (action === "unban") {
+    clearBanRecord(userId);
+    return reply(true, "unbanned");
+  }
+
+  if (action === "ban_status") {
+    return reply(true, "ok", { ban: getBanRecord(userId) });
   }
 
   if (action === "wipe") {

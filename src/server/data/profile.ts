@@ -4,6 +4,7 @@ import { emoteById, freeEmotes, WHEEL_SIZE } from "shared/game/emote-shop";
 import { getOption, OPTIONS } from "shared/game/options";
 import { getSkin } from "shared/game/skins";
 import { emotes } from "shared/animations";
+import { decodeEnvelope, encodeEnvelope } from "./crypto";
 
 // Saved stuff: points, malice, characters, skins, emotes, settings.
 // Everything gets mirrored onto player attributes so the menu can just read them.
@@ -144,10 +145,15 @@ export function readStored(userId: number): LuaTuple<[boolean, unknown]> {
   if (!gotStore) return $tuple(false, "no datastore");
   let problem: unknown;
   for (let attempt = 1; attempt <= 3; attempt++) {
-    const [ok, result] = pcall(() => (store as DataStore).GetAsync(keyOf(userId))[0]);
-    if (ok) return $tuple(true, result);
-    problem = result;
-    warn(`load failed for ${userId} (try ${attempt}): ${result}`);
+    const [ok, raw] = pcall(() => (store as DataStore).GetAsync(keyOf(userId))[0]);
+    if (ok) {
+      if (raw === undefined) return $tuple(true, undefined);
+      const [decOk, decoded] = decodeEnvelope(raw);
+      if (decOk) return $tuple(true, decoded);
+      return $tuple(false, "bad envelope");
+    }
+    problem = raw;
+    warn(`load failed for ${userId} (try ${attempt}): ${raw}`);
     task.wait(attempt);
   }
   return $tuple(false, problem);
@@ -155,7 +161,7 @@ export function readStored(userId: number): LuaTuple<[boolean, unknown]> {
 
 export function writeStored(userId: number, profile: Profile): boolean {
   if (!gotStore) return false;
-  const [ok, err] = pcall(() => (store as DataStore).UpdateAsync(keyOf(userId), () => $tuple(profile)));
+  const [ok, err] = pcall(() => (store as DataStore).UpdateAsync(keyOf(userId), () => $tuple(encodeEnvelope(profile))));
   if (!ok) warn(`save failed for ${userId}: ${err}`);
   return ok;
 }

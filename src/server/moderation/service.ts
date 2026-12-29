@@ -1,187 +1,144 @@
-import { DataStoreService, HttpService, Players, ReplicatedStorage } from "@rbxts/services";
+import { DataStoreService, HttpService, MessagingService, Players, ReplicatedStorage, TeleportService } from "@rbxts/services";
 import {
   hasPermission,
+  isProtectedRole,
+  type AntiCheatFlag,
   type AuditLogEntry,
   type BanRecord,
   type ModActionType,
-  type ModerationBackendAdapter,
   type ModerationCase,
   type PlayerReport,
   type ReportCategory,
   type RoleName,
 } from "shared/moderation/types";
 import { getRole } from "../admin/roles";
+import {
+  clearBanWaveEntry,
+  getBanWaveQueue,
+  getPlayerFlags,
+  isAcEnabled,
+  setAcEnabled,
+  setOnAcFlag,
+  startAntiCheat,
+} from "../anticheat/engine";
+import { decodeEnvelope, encodeEnvelope } from "../data/crypto";
 
-/**
- * Moderation Service with clean adapter boundary.
- * Swap `createDefaultAdapter()` with a first-party HTTP adapter when ready —
- * commands, UI, reports, history, and audit logging stay unchanged.
- */
-
-const STORE_BANS = "megaverse_mod_bans_v1";
-const STORE_HISTORY = "megaverse_mod_history_v1";
-const STORE_AUDIT = "megaverse_mod_audit_v1";
+const STORE_BANS = "mv_mod_bans_v2";
+const STORE_LOGS = "mv_mod_logs_v2";
+const STORE_AUDIT = "mv_mod_audit_v2";
+const ANNOUNCE_TOPIC = "mv_global_announce_v1";
 
 function newId(prefix: string): string {
   return `${prefix}_${HttpService.GenerateGUID(false).sub(1, 8)}`;
 }
 
-function serverId(): string {
+function srvId(): string {
   return game.JobId.size() > 0 ? game.JobId.sub(1, 8) : "studio";
 }
 
-function createDefaultAdapter(): ModerationBackendAdapter {
-  const memHistory = new Map<number, ModerationCase[]>();
-  const memAudit: AuditLogEntry[] = [];
-  const memReports: PlayerReport[] = [];
-  const memBans = new Map<number, BanRecord>();
+const memHistory = new Map<number, ModerationCase[]>();
+const memAudit: AuditLogEntry[] = [];
+const memReports: PlayerReport[] = [];
+const memBans = new Map<number, BanRecord>();
 
-  const [okBans, bansStore] = pcall(() => DataStoreService.GetDataStore(STORE_BANS));
-  const [okHist, histStore] = pcall(() => DataStoreService.GetDataStore(STORE_HISTORY));
-  const [okAudit, auditStore] = pcall(() => DataStoreService.GetDataStore(STORE_AUDIT));
+const [okBans, bansStore] = pcall(() => DataStoreService.GetDataStore(STORE_BANS));
+const [okLogs, logsStore] = pcall(() => DataStoreService.GetDataStore(STORE_LOGS));
+const [okAudit, auditStore] = pcall(() => DataStoreService.GetDataStore(STORE_AUDIT));
+const useStore = okBans && okLogs && okAudit;
 
-  const useStore = okBans && okHist && okAudit;
-  if (!useStore) {
-    warn("[moderation] DataStore unavailable — running in-memory fallback for this session.");
+function appendCase(entry: ModerationCase) {
+  const list = memHistory.get(entry.targetId) ?? [];
+  list.insert(0, entry);
+  while (list.size() > 80) list.pop();
+  memHistory.set(entry.targetId, list);
+  if (!useStore) return;
+
+  pcall(() =>
+    (logsStore as DataStore).UpdateAsync(`u_${entry.targetId}`, (old) => {
+      const [ok, dec] = decodeEnvelope<ModerationCase[]>(old);
+      const arr = ok && dec ? dec : [];
+      arr.insert(0, entry);
+      while (arr.size() > 80) arr.pop();
+      return $tuple(encodeEnvelope(arr));
+    }),
+  );
+}
+
+function getHistory(userId: number): ModerationCase[] {
+  if (useStore) {
+    const [ok, raw] = pcall(() => (logsStore as DataStore).GetAsync(`u_${userId}`)[0]);
+    if (ok && raw !== undefined) {
+      const [decOk, arr] = decodeEnvelope<ModerationCase[]>(raw);
+      if (decOk && arr) return arr;
+    }
   }
+  return memHistory.get(userId) ?? [];
+}
 
-  return {
-    kind: useStore ? "datastore" : "memory",
+function appendAudit(entry: AuditLogEntry) {
+  memAudit.insert(0, entry);
+  while (memAudit.size() > 120) memAudit.pop();
+  if (!useStore) return;
+  pcall(() =>
+    (auditStore as DataStore).UpdateAsync("recent", (old) => {
+      const [ok, dec] = decodeEnvelope<AuditLogEntry[]>(old);
+      const arr = ok && dec ? dec : [];
+      arr.insert(0, entry);
+      while (arr.size() > 120) arr.pop();
+      return $tuple(encodeEnvelope(arr));
+    }),
+  );
+}
 
-    appendCase(entry: ModerationCase) {
-      const list = memHistory.get(entry.targetId) ?? [];
-      list.insert(0, entry);
-      while (list.size() > 50) list.pop();
-      memHistory.set(entry.targetId, list);
+function getRecentAudit(limit: number): AuditLogEntry[] {
+  let src = memAudit;
+  if (useStore) {
+    const [ok, raw] = pcall(() => (auditStore as DataStore).GetAsync("recent")[0]);
+    if (ok && raw !== undefined) {
+      const [decOk, arr] = decodeEnvelope<AuditLogEntry[]>(raw);
+      if (decOk && arr) src = arr;
+    }
+  }
+  const out: AuditLogEntry[] = [];
+  for (let i = 0; i < math.min(limit, src.size()); i++) out.push(src[i]);
+  return out;
+}
 
-      if (!useStore) return true;
-      const [ok] = pcall(() =>
-        (histStore as DataStore).UpdateAsync(`u_${entry.targetId}`, (old) => {
-          const arr = typeIs(old, "table") ? (old as ModerationCase[]) : [];
-          arr.insert(0, entry);
-          while (arr.size() > 50) arr.pop();
-          return $tuple(arr);
-        }),
-      );
-      return ok;
-    },
+export function setBanRecord(record: BanRecord) {
+  memBans.set(record.userId, record);
+  if (!useStore) return;
+  pcall(() => (bansStore as DataStore).SetAsync(`b_${record.userId}`, encodeEnvelope(record)));
+}
 
-    getHistory(userId: number) {
-      if (useStore) {
-        const [ok, raw] = pcall(() => (histStore as DataStore).GetAsync(`u_${userId}`)[0]);
-        if (ok && typeIs(raw, "table")) return raw as ModerationCase[];
-      }
-      return memHistory.get(userId) ?? [];
-    },
+export function clearBanRecord(userId: number) {
+  memBans.delete(userId);
+  if (!useStore) return;
+  pcall(() => (bansStore as DataStore).RemoveAsync(`b_${userId}`));
+}
 
-    appendAudit(entry: AuditLogEntry) {
-      memAudit.insert(0, entry);
-      while (memAudit.size() > 100) memAudit.pop();
-
-      if (!useStore) return true;
-      const [ok] = pcall(() =>
-        (auditStore as DataStore).UpdateAsync("recent", (old) => {
-          const arr = typeIs(old, "table") ? (old as AuditLogEntry[]) : [];
-          arr.insert(0, entry);
-          while (arr.size() > 100) arr.pop();
-          return $tuple(arr);
-        }),
-      );
-      return ok;
-    },
-
-    getRecentAudit(limit: number) {
-      let source = memAudit;
-      if (useStore) {
-        const [ok, raw] = pcall(() => (auditStore as DataStore).GetAsync("recent")[0]);
-        if (ok && typeIs(raw, "table")) source = raw as AuditLogEntry[];
-      }
-      const out: AuditLogEntry[] = [];
-      for (let i = 0; i < math.min(limit, source.size()); i++) out.push(source[i]);
-      return out;
-    },
-
-    saveReport(report: PlayerReport) {
-      const idx = memReports.findIndex((r) => r.id === report.id);
-      if (idx >= 0) memReports[idx] = report;
-      else memReports.insert(0, report);
-      while (memReports.size() > 60) memReports.pop();
-      return true;
-    },
-
-    getReports() {
-      return [...memReports];
-    },
-
-    setBan(record: BanRecord) {
-      memBans.set(record.userId, record);
-      if (!useStore) return true;
-      const [ok] = pcall(() => (bansStore as DataStore).SetAsync(`b_${record.userId}`, record));
-      return ok;
-    },
-
-    clearBan(userId: number) {
-      memBans.delete(userId);
-      if (!useStore) return true;
-      const [ok] = pcall(() => (bansStore as DataStore).RemoveAsync(`b_${userId}`));
-      return ok;
-    },
-
-    getBan(userId: number) {
-      if (useStore) {
-        const [ok, raw] = pcall(() => (bansStore as DataStore).GetAsync(`b_${userId}`)[0]);
-        if (ok && typeIs(raw, "table")) {
-          const rec = raw as BanRecord;
-          if (rec.expiresAt !== undefined && os.time() > rec.expiresAt) {
-            this.clearBan(userId);
-            return undefined;
-          }
-          return rec;
+export function getBanRecord(userId: number): BanRecord | undefined {
+  if (useStore) {
+    const [ok, raw] = pcall(() => (bansStore as DataStore).GetAsync(`b_${userId}`)[0]);
+    if (ok && raw !== undefined) {
+      const [decOk, rec] = decodeEnvelope<BanRecord>(raw);
+      if (decOk && rec) {
+        if (rec.expiresAt !== undefined && os.time() > rec.expiresAt) {
+          clearBanRecord(userId);
+          return undefined;
         }
+        return rec;
       }
-      const localBan = memBans.get(userId);
-      if (localBan && localBan.expiresAt !== undefined && os.time() > localBan.expiresAt) {
-        memBans.delete(userId);
-        return undefined;
-      }
-      return localBan;
-    },
-  };
+    }
+  }
+  const localBan = memBans.get(userId);
+  if (localBan && localBan.expiresAt !== undefined && os.time() > localBan.expiresAt) {
+    memBans.delete(userId);
+    return undefined;
+  }
+  return localBan;
 }
 
-let adapter: ModerationBackendAdapter = createDefaultAdapter();
-
-export function setModerationAdapter(nextAdapter: ModerationBackendAdapter) {
-  adapter = nextAdapter;
-}
-
-export function getModerationAdapterKind() {
-  return adapter.kind;
-}
-
-export function logAudit(
-  actor: Player,
-  action: string,
-  detail: string,
-  target?: { id: number; name: string },
-  caseId?: string,
-) {
-  adapter.appendAudit({
-    id: newId("aud"),
-    timestamp: os.time(),
-    serverId: serverId(),
-    actorId: actor.UserId,
-    actorName: actor.Name,
-    actorRole: getRole(actor) as RoleName,
-    action,
-    targetId: target?.id,
-    targetName: target?.name,
-    detail,
-    caseId,
-  });
-}
-
-export function recordCase(
+function recordCase(
   actor: Player,
   targetId: number,
   targetName: string,
@@ -190,7 +147,7 @@ export function recordCase(
   durationSeconds?: number,
 ): ModerationCase {
   const entry: ModerationCase = {
-    id: newId("case"),
+    id: newId("c"),
     targetId,
     targetName,
     actorId: actor.UserId,
@@ -200,11 +157,28 @@ export function recordCase(
     reason,
     durationSeconds,
     createdAt: os.time(),
-    serverId: serverId(),
+    serverId: srvId(),
   };
-  adapter.appendCase(entry);
-  logAudit(actor, action, reason, { id: targetId, name: targetName }, entry.id);
+  appendCase(entry);
+  appendAudit({
+    id: newId("a"),
+    timestamp: os.time(),
+    serverId: srvId(),
+    actorId: actor.UserId,
+    actorName: actor.Name,
+    actorRole: entry.actorRole,
+    action,
+    targetId,
+    targetName,
+    detail: reason,
+    caseId: entry.id,
+  });
   return entry;
+}
+
+function broadcastLocal(text: string) {
+  const fx = ReplicatedStorage.FindFirstChild("Match")?.FindFirstChild("Effect") as RemoteEvent | undefined;
+  fx?.FireAllClients("banner", text);
 }
 
 export function startModerationService() {
@@ -216,68 +190,134 @@ export function startModerationService() {
   submitReport.Name = "SubmitReport";
   submitReport.Parent = folder;
 
+  const submitModcall = new Instance("RemoteFunction");
+  submitModcall.Name = "SubmitModcall";
+  submitModcall.Parent = folder;
+
   const staffQuery = new Instance("RemoteFunction");
   staffQuery.Name = "StaffQuery";
   staffQuery.Parent = folder;
 
-  const reportCooldown = new Map<Player, number>();
+  // Hook AC flags into per-user dossiers automatically
+  setOnAcFlag((flag: AntiCheatFlag) => {
+    appendCase({
+      id: flag.id,
+      targetId: flag.userId,
+      targetName: flag.userName,
+      actorId: 0,
+      actorName: "AC",
+      actorRole: "developer",
+      action: "ac_flag",
+      reason: `[${flag.check} ${flag.confidence}%] ${flag.evidence}`,
+      createdAt: flag.timestamp,
+      serverId: flag.serverId,
+    });
+  });
+  startAntiCheat();
+
+  // Cross-server global announcements
+  pcall(() =>
+    MessagingService.SubscribeAsync(ANNOUNCE_TOPIC, (msg) => {
+      if (typeIs(msg.Data, "string")) broadcastLocal(msg.Data);
+    }),
+  );
 
   // Enforce active bans on join
   Players.PlayerAdded.Connect((player) => {
-    const ban = adapter.getBan(player.UserId);
+    const ban = getBanRecord(player.UserId);
     if (!ban) return;
     const expiresLabel = ban.expiresAt ? os.date("%Y-%m-%d %H:%M UTC", ban.expiresAt) : "Permanent";
-    player.Kick(`Megaverse — Removed from server\nReason: ${ban.reason}\nExpires: ${expiresLabel}\nCase: ${ban.caseId}`);
+    player.Kick(`Removed from game\nReason: ${ban.reason}\nExpires: ${expiresLabel}\nRef: ${ban.caseId}`);
   });
 
-  Players.PlayerRemoving.Connect((p) => reportCooldown.delete(p));
-
+  const cooldown = new Map<Player, number>();
+  Players.PlayerRemoving.Connect((p) => cooldown.delete(p));
   const validCats = new Set<string>(["griefing", "exploiting", "harassment", "bug", "other"]);
 
   submitReport.OnServerInvoke = (reporter, targetName: unknown, category: unknown, note: unknown) => {
-    if (os.clock() - (reportCooldown.get(reporter) ?? 0) < 20) {
-      return { ok: false, message: "Wait a moment before sending another report." };
-    }
+    if (os.clock() - (cooldown.get(reporter) ?? 0) < 15) return { ok: false, message: "Wait a moment." };
     if (!typeIs(targetName, "string") || !typeIs(category, "string") || !validCats.has(category)) {
-      return { ok: false, message: "Pick a valid player and category." };
+      return { ok: false, message: "Invalid input." };
     }
-    const cleanNote = typeIs(note, "string") ? note.sub(1, 240) : "";
     const target = Players.FindFirstChild(targetName) as Player | undefined;
     const phase = (ReplicatedStorage.FindFirstChild("Match")?.GetAttribute("Phase") as string | undefined) ?? "lobby";
-
-    const report: PlayerReport = {
-      id: newId("rep"),
+    const rep: PlayerReport = {
+      id: newId("r"),
       createdAt: os.time(),
-      serverId: serverId(),
+      serverId: srvId(),
       reporterId: reporter.UserId,
       reporterName: reporter.Name,
       targetId: target ? target.UserId : 0,
       targetName: target ? target.Name : targetName,
       category: category as ReportCategory,
-      note: cleanNote,
+      note: typeIs(note, "string") ? note.sub(1, 240) : "",
       contextPhase: phase,
       status: "open",
+      kind: "report",
     };
-    adapter.saveReport(report);
-    reportCooldown.set(reporter, os.clock());
-    return { ok: true, message: `Report logged (${report.id}). Staff can see it now.` };
+    memReports.insert(0, rep);
+    while (memReports.size() > 80) memReports.pop();
+    cooldown.set(reporter, os.clock());
+    return { ok: true, message: `Sent (${rep.id}).` };
+  };
+
+  submitModcall.OnServerInvoke = (caller, reason: unknown) => {
+    if (os.clock() - (cooldown.get(caller) ?? 0) < 30) return { ok: false, message: "Wait before calling again." };
+    const text = typeIs(reason, "string") && reason.size() > 0 ? reason.sub(1, 200) : "Assistance requested";
+    const phase = (ReplicatedStorage.FindFirstChild("Match")?.GetAttribute("Phase") as string | undefined) ?? "lobby";
+    const call: PlayerReport = {
+      id: newId("mc"),
+      createdAt: os.time(),
+      serverId: srvId(),
+      reporterId: caller.UserId,
+      reporterName: caller.Name,
+      targetId: caller.UserId,
+      targetName: caller.Name,
+      category: "other",
+      note: text,
+      contextPhase: phase,
+      status: "open",
+      kind: "modcall",
+    };
+    memReports.insert(0, call);
+    cooldown.set(caller, os.clock());
+
+    // Silently notify online staff only
+    const fx = ReplicatedStorage.FindFirstChild("Match")?.FindFirstChild("Effect") as RemoteEvent | undefined;
+    for (const p of Players.GetPlayers()) {
+      if (hasPermission(getRole(p) as RoleName, "modcall.receive")) {
+        fx?.FireClient(p, "banner", `[ModCall] ${caller.Name}: ${text}`);
+      }
+    }
+    return { ok: true, message: `Modcall sent (${call.id}).` };
   };
 
   staffQuery.OnServerInvoke = (staff, action: unknown, payload: unknown) => {
     const role = getRole(staff) as RoleName;
+    if (!hasPermission(role, "player.view")) return { ok: false, message: "Denied." };
+
     if (action === "overview") {
-      if (!hasPermission(role, "player.view")) return { ok: false, message: "Staff only." };
       return {
         ok: true,
-        backend: adapter.kind,
-        reports: hasPermission(role, "reports.triage") ? adapter.getReports() : [],
-        audit: hasPermission(role, "audit.view") ? adapter.getRecentAudit(30) : [],
+        backend: useStore ? "encrypted-ds" : "memory",
+        acEnabled: isAcEnabled(),
+        reports: hasPermission(role, "reports.triage") ? [...memReports] : [],
+        audit: hasPermission(role, "audit.view") ? getRecentAudit(40) : [],
+        banWave: hasPermission(role, "ac.manage") ? getBanWaveQueue() : [],
       };
     }
 
-    if (action === "history" && typeIs(payload, "number")) {
-      if (!hasPermission(role, "player.view")) return { ok: false, message: "Staff only." };
-      return { ok: true, history: adapter.getHistory(payload) };
+    if (action === "dossier" && typeIs(payload, "number")) {
+      const targetPlayer = Players.GetPlayerByUserId(payload);
+      const targetRole = targetPlayer ? (getRole(targetPlayer) as RoleName) : "user";
+      return {
+        ok: true,
+        userId: payload,
+        protectedUser: isProtectedRole(targetRole),
+        ban: getBanRecord(payload),
+        history: getHistory(payload),
+        flags: getPlayerFlags(payload),
+      };
     }
 
     if (action === "act" && typeIs(payload, "table")) {
@@ -288,29 +328,29 @@ export function startModerationService() {
         reason?: string;
         durationSeconds?: number;
       };
-      if (!req.targetId || !req.targetName || !req.kind) {
-        return { ok: false, message: "Missing target or action." };
-      }
-      const reason = typeIs(req.reason, "string") && req.reason.size() > 0 ? req.reason.sub(1, 200) : "No reason given";
+      if (!req.targetId || !req.targetName || !req.kind) return { ok: false, message: "Missing fields." };
+      const reason = typeIs(req.reason, "string") && req.reason.size() > 0 ? req.reason.sub(1, 200) : "No reason";
 
-      if (req.kind === "warn" && !hasPermission(role, "player.warn")) return { ok: false, message: "No warn permission." };
-      if (req.kind === "kick" && !hasPermission(role, "player.kick")) return { ok: false, message: "No kick permission." };
-      if ((req.kind === "ban" || req.kind === "unban") && !hasPermission(role, "player.ban")) {
-        return { ok: false, message: "No ban permission." };
+      if (req.kind === "warn" && !hasPermission(role, "player.warn")) return { ok: false, message: "Denied." };
+      if (req.kind === "kick" && !hasPermission(role, "player.kick")) return { ok: false, message: "Denied." };
+      if ((req.kind === "ban" || req.kind === "tempban" || req.kind === "unban") && !hasPermission(role, "player.ban")) {
+        return { ok: false, message: "Denied." };
       }
-      if (req.kind === "note" && !hasPermission(role, "player.note")) return { ok: false, message: "No note permission." };
 
       const entry = recordCase(staff, req.targetId, req.targetName, req.kind, reason, req.durationSeconds);
       const online = Players.GetPlayerByUserId(req.targetId);
 
       if (req.kind === "warn" && online) {
         const fx = ReplicatedStorage.FindFirstChild("Match")?.FindFirstChild("Effect") as RemoteEvent | undefined;
-        fx?.FireClient(online, "banner", `Staff warning: ${reason}`);
+        fx?.FireClient(online, "banner", `Warning: ${reason}`);
       } else if (req.kind === "kick" && online) {
-        online.Kick(`Removed by staff\nReason: ${reason}\nCase: ${entry.id}`);
-      } else if (req.kind === "ban") {
-        const expiresAt = req.durationSeconds && req.durationSeconds > 0 ? os.time() + req.durationSeconds : undefined;
-        adapter.setBan({
+        online.Kick(`Kicked\nReason: ${reason}\nRef: ${entry.id}`);
+      } else if (req.kind === "ban" || req.kind === "tempban") {
+        const expiresAt =
+          req.kind === "tempban" && req.durationSeconds && req.durationSeconds > 0
+            ? os.time() + req.durationSeconds
+            : undefined;
+        setBanRecord({
           userId: req.targetId,
           reason,
           actorId: staff.UserId,
@@ -319,31 +359,98 @@ export function startModerationService() {
           expiresAt,
           caseId: entry.id,
         });
-        if (online) online.Kick(`Banned by staff\nReason: ${reason}\nCase: ${entry.id}`);
+        if (online) online.Kick(`Banned\nReason: ${reason}\nRef: ${entry.id}`);
       } else if (req.kind === "unban") {
-        adapter.clearBan(req.targetId);
+        clearBanRecord(req.targetId);
       }
-
-      return { ok: true, message: `Logged ${req.kind} (${entry.id}).`, entry };
+      return { ok: true, message: `${req.kind} logged (${entry.id}).`, entry };
     }
 
     if (action === "triage" && typeIs(payload, "table")) {
-      if (!hasPermission(role, "reports.triage")) return { ok: false, message: "No triage permission." };
-      const req = payload as { reportId?: string; status?: "resolved" | "dismissed"; note?: string };
-      const found = adapter.getReports().find((r) => r.id === req.reportId);
-      if (!found || (req.status !== "resolved" && req.status !== "dismissed")) {
-        return { ok: false, message: "Report not found." };
-      }
+      if (!hasPermission(role, "reports.triage")) return { ok: false, message: "Denied." };
+      const req = payload as { reportId?: string; status?: "resolved" | "dismissed" };
+      const found = memReports.find((r) => r.id === req.reportId);
+      if (!found || (req.status !== "resolved" && req.status !== "dismissed")) return { ok: false, message: "Not found." };
       found.status = req.status;
-      found.handledById = staff.UserId;
       found.handledByName = staff.Name;
-      found.resolutionNote = req.note;
-      adapter.saveReport(found);
-      logAudit(staff, req.status === "resolved" ? "report_resolve" : "report_dismiss", found.note, {
-        id: found.targetId,
-        name: found.targetName,
-      });
       return { ok: true, message: `Marked ${req.status}.` };
+    }
+
+    if (action === "toggle_ac" && typeIs(payload, "boolean")) {
+      if (!hasPermission(role, "ac.manage")) return { ok: false, message: "Denied." };
+      setAcEnabled(payload);
+      appendAudit({
+        id: newId("a"),
+        timestamp: os.time(),
+        serverId: srvId(),
+        actorId: staff.UserId,
+        actorName: staff.Name,
+        actorRole: role,
+        action: payload ? "ac_enable" : "ac_disable",
+        detail: `Anti-cheat ${payload ? "enabled" : "disabled"} for this server.`,
+      });
+      return { ok: true, acEnabled: isAcEnabled(), message: `AC ${payload ? "ON" : "OFF"}` };
+    }
+
+    if (action === "execute_wave") {
+      if (!hasPermission(role, "ac.manage")) return { ok: false, message: "Denied." };
+      const queue = getBanWaveQueue();
+      for (const item of queue) {
+        const reason = `AC Wave (${item.reasons.join(", ")})`;
+        const entry = recordCase(staff, item.userId, item.userName, "ac_wave_ban", reason, 86400 * 7);
+        setBanRecord({
+          userId: item.userId,
+          reason,
+          actorId: staff.UserId,
+          actorName: "AC Wave",
+          createdAt: os.time(),
+          expiresAt: os.time() + 86400 * 7,
+          caseId: entry.id,
+        });
+        const online = Players.GetPlayerByUserId(item.userId);
+        if (online) online.Kick(`Suspended (7d)\nRef: ${entry.id}`);
+        clearBanWaveEntry(item.userId);
+      }
+      return { ok: true, message: `Executed wave (${queue.size()} accounts).` };
+    }
+
+    if (action === "announce" && typeIs(payload, "table")) {
+      if (!hasPermission(role, "server.announce")) return { ok: false, message: "Denied." };
+      const req = payload as { text?: string; global?: boolean };
+      if (!req.text || req.text.size() === 0) return { ok: false, message: "Empty text." };
+      const clean = req.text.sub(1, 180);
+      if (req.global) {
+        const [ok] = pcall(() => MessagingService.PublishAsync(ANNOUNCE_TOPIC, clean));
+        if (!ok) broadcastLocal(clean);
+      } else {
+        broadcastLocal(clean);
+      }
+      appendAudit({
+        id: newId("a"),
+        timestamp: os.time(),
+        serverId: srvId(),
+        actorId: staff.UserId,
+        actorName: staff.Name,
+        actorRole: role,
+        action: req.global ? "announce_global" : "announce_local",
+        detail: clean,
+      });
+      return { ok: true, message: req.global ? "Broadcast sent." : "Server banner sent." };
+    }
+
+    if (action === "join_user" && typeIs(payload, "string")) {
+      if (!hasPermission(role, "server.join_any")) return { ok: false, message: "Denied." };
+      let targetId = tonumber(payload);
+      if (targetId === undefined) {
+        const [ok, id] = pcall(() => Players.GetUserIdFromNameAsync(payload));
+        if (!ok) return { ok: false, message: "User not found." };
+        targetId = id;
+      }
+      const [ok, cur, , placeId, jobId] = pcall(() => TeleportService.GetPlayerPlaceInstanceAsync(targetId!));
+      if (!ok || !jobId || placeId === undefined) return { ok: false, message: "User not in an active server." };
+      if (cur) return { ok: false, message: "Already in this server." };
+      pcall(() => TeleportService.TeleportToPlaceInstance(placeId, jobId, staff));
+      return { ok: true, message: `Teleporting to ${payload}...` };
     }
 
     return { ok: false, message: "Unknown action." };

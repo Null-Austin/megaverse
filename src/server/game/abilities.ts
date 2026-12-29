@@ -4,11 +4,12 @@ import { getActionRemote } from "shared/game/net";
 import { bacon } from "./kits/bacon";
 import { demobot } from "./kits/demobot";
 import { haylo } from "./kits/haylo";
+import { nullKit } from "./kits/null";
 import type { AbilityFn } from "./kits/types";
 import { damage, slamTargets } from "./combat";
 import { canAct, fighters, match, playSound, rootOf, survivors } from "./state";
 
-const KITS: Record<string, AbilityFn[]> = { DemoBot: demobot, Haylo: haylo, Bacon: bacon };
+const KITS: Record<string, AbilityFn[]> = { DemoBot: demobot, Null: nullKit, Haylo: haylo, Bacon: bacon };
 
 const poundReady = new Map<Player, number>();
 

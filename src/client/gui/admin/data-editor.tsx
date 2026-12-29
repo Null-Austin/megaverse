@@ -131,6 +131,8 @@ export function DataEditor() {
             <Button order={7} text="Reset their settings" size={UDim2.fromOffset(180, 28)} color={DARK} onClick={() => change({ settings: {} })} />
           </scrollingframe>
 
+          <Button text="Ban" size={UDim2.fromOffset(80, 34)} position={new UDim2(1, -340, 1, -34)} color={RED} onClick={() => call("ban", who.userId, { reason: "DataEditor ban" })} />
+          <Button text="Unban" size={UDim2.fromOffset(80, 34)} position={new UDim2(1, -252, 1, -34)} color={CARD} onClick={() => call("unban", who.userId)} />
           <Button text="Save" size={UDim2.fromOffset(160, 34)} position={new UDim2(1, -160, 1, -34)} color={BLUE} onClick={save} />
           <Button text={armed ? "click again to wipe" : "Wipe data"} size={UDim2.fromOffset(180, 34)} position={new UDim2(0, 0, 1, -34)}
             color={armed ? RED : CARD} onClick={() => (armed ? call("wipe", who.userId) : setArmed(true))} />

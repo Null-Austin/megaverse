@@ -1,14 +1,16 @@
 import { Players } from "@rbxts/services";
 
-export type RoleName = "user" | "tester" | "moderator" | "admin" | "buddy" | "developer";
+export type RoleName = "user" | "contributor" | "playtester" | "tester" | "moderator" | "admin" | "buddy" | "developer";
 
 export const ROLE_RANK: Record<RoleName, number> = {
   user: 0,
-  tester: 1,
-  moderator: 2,
-  admin: 3,
-  buddy: 4,
-  developer: 5, // Max role
+  contributor: 1,
+  playtester: 2,
+  tester: 3,
+  moderator: 4,
+  admin: 5,
+  buddy: 6,
+  developer: 7,
 };
 
 export function getRoleRank(role: string): number {

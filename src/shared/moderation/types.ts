@@ -1,13 +1,18 @@
 /**
- * Shared moderation types and first-party-ready backend interface.
- *
- * Today, moderation persists locally via `DataStoreService` (with an in-memory
- * fallback when Studio API access is off). When you later stand up a first-party
- * backend (REST/gRPC/WebSocket), swap the adapter in `server/moderation/service.ts`
- * without touching commands, UI panels, or remote contracts.
+ * Shared moderation, role, and anti-cheat types.
+ * Roles distinguish external `playtester` (community testing place) from
+ * internal `tester` (super/internal testing), plus `contributor`.
  */
 
-export type RoleName = "user" | "tester" | "moderator" | "admin" | "buddy" | "developer";
+export type RoleName =
+  | "user"
+  | "contributor"
+  | "playtester"
+  | "tester"
+  | "moderator"
+  | "admin"
+  | "buddy"
+  | "developer";
 
 export type Permission =
   | "player.view"
@@ -16,69 +21,106 @@ export type Permission =
   | "player.ban"
   | "player.note"
   | "reports.triage"
+  | "modcall.receive"
   | "audit.view"
   | "round.control"
   | "fun.silly"
   | "staff.temprank"
   | "data.edit"
+  | "server.announce"
+  | "server.join_any"
+  | "ac.manage"
+  | "ac.bypass"
   | "lab.access";
 
 export const ROLE_RANK: Record<RoleName, number> = {
   user: 0,
-  tester: 1,
-  moderator: 2,
-  admin: 3,
-  buddy: 4,
-  developer: 5,
+  contributor: 1,
+  playtester: 2,
+  tester: 3,
+  moderator: 4,
+  admin: 5,
+  buddy: 6,
+  developer: 7,
 };
 
 export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
   user: [],
-  tester: ["lab.access"],
-  moderator: ["lab.access", "player.view", "player.warn", "player.kick", "player.note", "reports.triage", "audit.view"],
+  contributor: ["ac.bypass"],
+  playtester: ["ac.bypass"],
+  tester: ["lab.access", "ac.bypass"],
+  moderator: [
+    "lab.access",
+    "ac.bypass",
+    "player.view",
+    "player.warn",
+    "player.kick",
+    "player.note",
+    "reports.triage",
+    "modcall.receive",
+    "audit.view",
+    "server.join_any",
+  ],
   admin: [
     "lab.access",
+    "ac.bypass",
     "player.view",
     "player.warn",
     "player.kick",
     "player.ban",
     "player.note",
     "reports.triage",
+    "modcall.receive",
     "audit.view",
     "round.control",
     "fun.silly",
+    "server.announce",
+    "server.join_any",
   ],
   buddy: [
     "lab.access",
+    "ac.bypass",
     "player.view",
     "player.warn",
     "player.kick",
     "player.ban",
     "player.note",
     "reports.triage",
+    "modcall.receive",
     "audit.view",
     "round.control",
     "fun.silly",
     "staff.temprank",
+    "server.announce",
+    "server.join_any",
   ],
   developer: [
     "lab.access",
+    "ac.bypass",
     "player.view",
     "player.warn",
     "player.kick",
     "player.ban",
     "player.note",
     "reports.triage",
+    "modcall.receive",
     "audit.view",
     "round.control",
     "fun.silly",
     "staff.temprank",
     "data.edit",
+    "server.announce",
+    "server.join_any",
+    "ac.manage",
   ],
 };
 
 export function hasPermission(role: RoleName, perm: Permission): boolean {
   return ROLE_PERMISSIONS[role].includes(perm);
+}
+
+export function isProtectedRole(role: RoleName): boolean {
+  return role !== "user";
 }
 
 export type ReportCategory = "griefing" | "exploiting" | "harassment" | "bug" | "other";
@@ -96,12 +138,22 @@ export interface PlayerReport {
   note: string;
   contextPhase: string;
   status: ReportStatus;
-  handledById?: number;
+  kind?: "report" | "modcall";
   handledByName?: string;
-  resolutionNote?: string;
 }
 
-export type ModActionType = "warn" | "kick" | "ban" | "unban" | "note" | "report_resolve" | "report_dismiss" | "temprank" | "data_edit";
+export type ModActionType =
+  | "warn"
+  | "kick"
+  | "ban"
+  | "tempban"
+  | "unban"
+  | "note"
+  | "server_note"
+  | "ac_flag"
+  | "ac_wave_ban"
+  | "temprank"
+  | "data_edit";
 
 export interface ModerationCase {
   id: string;
@@ -114,6 +166,18 @@ export interface ModerationCase {
   reason: string;
   durationSeconds?: number;
   createdAt: number;
+  serverId: string;
+}
+
+export interface AntiCheatFlag {
+  id: string;
+  userId: number;
+  userName: string;
+  check: string;
+  category: "movement" | "visual" | "injection" | "remote";
+  confidence: number; // 0..100
+  evidence: string;
+  timestamp: number;
   serverId: string;
 }
 
@@ -137,23 +201,6 @@ export interface BanRecord {
   actorId: number;
   actorName: string;
   createdAt: number;
-  expiresAt?: number; // undefined = permanent
+  expiresAt?: number;
   caseId: string;
-}
-
-/**
- * Clean persistence contract so a future first-party server API can replace
- * Roblox DataStores without changing staff UI or moderation logic.
- */
-export interface ModerationBackendAdapter {
-  readonly kind: "datastore" | "memory" | "first_party_http";
-  appendCase(entry: ModerationCase): boolean;
-  getHistory(userId: number): ModerationCase[];
-  appendAudit(entry: AuditLogEntry): boolean;
-  getRecentAudit(limit: number): AuditLogEntry[];
-  saveReport(report: PlayerReport): boolean;
-  getReports(): PlayerReport[];
-  setBan(record: BanRecord): boolean;
-  clearBan(userId: number): boolean;
-  getBan(userId: number): BanRecord | undefined;
 }

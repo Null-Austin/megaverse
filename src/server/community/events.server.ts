@@ -1,20 +1,17 @@
-import { Players, ReplicatedStorage, RunService, TeleportService } from "@rbxts/services";
-import { COMMENDATION_KINDS, TESTING_WING, type ServerMood } from "shared/game/community";
+import { MarketplaceService, Players, ReplicatedStorage, RunService, TeleportService } from "@rbxts/services";
+import { COMMENDATION_KINDS } from "shared/game/community";
+import { DONATE_TIERS } from "shared/game/donate";
 import { getMatch } from "shared/game/net";
-import { getRole } from "../admin/roles";
 import { env } from "../env";
 
 /**
- * Community Living World server module.
- * - Uses `src/server/env.ts` to detect dev vs prod experience automatically
- * - Publishes live server mood & creator/tester presence to `ReplicatedStorage.Match`
- * - Handles safe player commendations (peer recognition beyond just grinding PP)
- * - Handles optional R&D Wing teleport requests
+ * Community server module.
+ * Staff presence is intentionally NOT broadcast publicly so players cannot
+ * fingerprint who is staff/creator from client attributes.
  */
 
 const match = getMatch();
 const isDevExperience = tostring(game.GameId) === env.dev_experience || RunService.IsStudio();
-match.SetAttribute("IsDevPlace", isDevExperience);
 match.SetAttribute("EnvName", isDevExperience ? "DEV" : "PROD");
 
 const remoteFolder = new Instance("Folder");
@@ -25,39 +22,12 @@ const commendEvent = new Instance("RemoteEvent");
 commendEvent.Name = "Commend";
 commendEvent.Parent = remoteFolder;
 
-const labEvent = new Instance("RemoteEvent");
-labEvent.Name = "JoinLab";
-labEvent.Parent = remoteFolder;
+const donateEvent = new Instance("RemoteEvent");
+donateEvent.Name = "Donate";
+donateEvent.Parent = remoteFolder;
 
 const validKinds = new Set<string>(COMMENDATION_KINDS.map((k) => k.id));
 const sentCommend = new Map<string, number>();
-
-function refreshServerPresence() {
-  let staffHere = false;
-  let creatorHere = false;
-  let testerHere = false;
-
-  for (const player of Players.GetPlayers()) {
-    const role = getRole(player);
-    if (role === "developer") {
-      creatorHere = true;
-      staffHere = true;
-    } else if (role === "admin" || role === "moderator" || role === "buddy") {
-      staffHere = true;
-    } else if (role === "tester") {
-      testerHere = true;
-    }
-  }
-
-  match.SetAttribute("CreatorPresent", creatorHere);
-  match.SetAttribute("StaffPresent", staffHere);
-  match.SetAttribute("TesterPresent", testerHere);
-
-  if (match.GetAttribute("ServerMood") === undefined) {
-    const mood: ServerMood = isDevExperience || creatorHere ? "PLAYTEST" : "CLEAR";
-    match.SetAttribute("ServerMood", mood);
-  }
-}
 
 commendEvent.OnServerEvent.Connect((sender, targetName: unknown, kind: unknown) => {
   if (!typeIs(targetName, "string") || !typeIs(kind, "string")) return;
@@ -76,40 +46,16 @@ commendEvent.OnServerEvent.Connect((sender, targetName: unknown, kind: unknown) 
 
   const label = COMMENDATION_KINDS.find((k) => k.id === kind)?.label ?? "Respect";
   const fx = match.FindFirstChild("Effect") as RemoteEvent | undefined;
-  fx?.FireClient(target, "banner", `${sender.DisplayName} gave you ${label}`);
-  fx?.FireClient(sender, "banner", `Commended ${target.DisplayName} (${label})`);
+  fx?.FireClient(target, "banner", `${sender.DisplayName}: ${label}`);
 });
 
-labEvent.OnServerEvent.Connect((player) => {
+donateEvent.OnServerEvent.Connect((player, tierId: unknown) => {
+  if (!typeIs(tierId, "string")) return;
+  const tier = DONATE_TIERS.find((t) => t.id === tierId);
   const fx = match.FindFirstChild("Effect") as RemoteEvent | undefined;
-
-  if (isDevExperience) {
-    fx?.FireClient(player, "banner", "You're already in the dev / R&D experience.");
+  if (!tier || tier.productId <= 0) {
+    fx?.FireClient(player, "banner", "Donation product IDs aren't set yet.");
     return;
   }
-
-  if (TESTING_WING.placeId <= 0) {
-    fx?.FireClient(player, "banner", `R&D experience (${env.dev_experience}) needs its root PlaceId set in TESTING_WING.`);
-    return;
-  }
-
-  const role = getRole(player);
-  const canEnter =
-    TESTING_WING.status === "OPEN_PUBLIC" ||
-    (TESTING_WING.status === "CREATOR_SESSION" && role !== "user");
-
-  if (!canEnter) {
-    fx?.FireClient(player, "banner", `R&D Wing is currently closed: ${TESTING_WING.accessRule}`);
-    return;
-  }
-
-  const [ok, err] = pcall(() => TeleportService.TeleportAsync(TESTING_WING.placeId, [player]));
-  if (!ok) {
-    warn(`[community] R&D Wing teleport failed for ${player.Name}: ${err}`);
-    fx?.FireClient(player, "banner", "Couldn't jump to the R&D Wing right now.");
-  }
+  pcall(() => MarketplaceService.PromptProductPurchase(player, tier.productId));
 });
-
-Players.PlayerAdded.Connect(() => refreshServerPresence());
-Players.PlayerRemoving.Connect(() => task.defer(refreshServerPresence));
-refreshServerPresence();
