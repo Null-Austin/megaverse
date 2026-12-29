@@ -16,7 +16,6 @@ export const SETTINGS = {
   meterEvery: 20,
   meterMax: 5,
 
-  // drop asset ids in here, blank just stays quiet
   music: {
     lobby: "",
     chase: "",
