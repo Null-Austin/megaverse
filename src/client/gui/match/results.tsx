@@ -3,8 +3,9 @@ import { TweenService } from "@rbxts/services";
 import { getEffectRemote } from "shared/game/net";
 import { SETTINGS } from "shared/game/settings";
 import { celebrate } from "../common/confetti";
-import { BG_BASE, BORDER, CORNER_CTRL, FONT_BLACK, FONT_DISPLAY, FONT_MONO, GOLD, GREEN, PUTTY, RED, TWEEN_POP } from "../common/theme";
-import { useScale } from "../components/use-scale";
+import { FONT_DISPLAY, FONT_HAND, GOLD, GREEN, PUTTY, RED, TWEEN_POP, WHITE } from "../common/theme";
+import { Stage } from "../common/stage";
+import { LongHex, Token } from "../common/token";
 
 interface Result {
   headline: string;
@@ -18,7 +19,6 @@ export function Results() {
   const [result, setResult] = useState<Result>();
   const layer = useRef<Frame>();
   const cardRef = useRef<Frame>();
-  const scale = useScale(760, 500, 0.55, 1.15);
 
   useEffect(() => {
     let timer: thread | undefined;
@@ -48,64 +48,27 @@ export function Results() {
   return (
     <screengui key="Results" ResetOnSpawn={false} IgnoreGuiInset={true} DisplayOrder={20} ZIndexBehavior={Enum.ZIndexBehavior.Sibling}>
       <frame ref={layer} Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1} ZIndex={5} />
-      {result && (
-        <frame
-          ref={cardRef}
-          AnchorPoint={new Vector2(0.5, 0.5)}
-          Position={UDim2.fromScale(0.5, 0.46)}
-          Size={UDim2.fromOffset(440, 148)}
-          BackgroundTransparency={1}
-        >
-          <uiscale Scale={scale} />
-
-          {/* MM2-style bold centered headline */}
-          <textlabel
-            Size={new UDim2(1, 0, 0, 56)}
-            BackgroundTransparency={1}
-            Font={FONT_BLACK}
-            Text={result.headline.upper()}
-            TextSize={40}
-            TextColor3={accent}
-            TextStrokeColor3={Color3.fromRGB(0, 0, 0)}
-            TextStrokeTransparency={0.25}
-          />
-
-          {/* Clean dark outcome strip underneath */}
-          <frame
-            AnchorPoint={new Vector2(0.5, 0)}
-            Position={new UDim2(0.5, 0, 0, 62)}
-            Size={UDim2.fromOffset(338, 56)}
-            BackgroundColor3={BG_BASE}
-            BackgroundTransparency={0.14}
-            BorderSizePixel={0}
-          >
-            <uicorner CornerRadius={CORNER_CTRL} />
-            <uistroke Color={BORDER} Thickness={1} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
-            <frame Size={new UDim2(1, 0, 0, 2)} BackgroundColor3={accent} BorderSizePixel={0} />
-            <textlabel
-              Position={UDim2.fromOffset(18, 12)}
-              Size={new UDim2(0.5, -18, 0, 34)}
-              BackgroundTransparency={1}
-              Font={FONT_DISPLAY}
-              Text={`+${result.points} PP`}
-              TextSize={24}
-              TextColor3={GOLD}
-              TextXAlignment={Enum.TextXAlignment.Left}
-            />
-            <textlabel
-              AnchorPoint={new Vector2(1, 0)}
-              Position={new UDim2(1, -18, 0, 12)}
-              Size={new UDim2(0.5, -18, 0, 34)}
-              BackgroundTransparency={1}
-              Font={FONT_MONO}
-              Text={result.gained > 0 ? `MALICE ${result.malice} (+${result.gained})` : `MALICE ${result.malice}`}
-              TextSize={13}
-              TextColor3={PUTTY}
-              TextXAlignment={Enum.TextXAlignment.Right}
-            />
+      <Stage>
+        {result && (
+          <frame ref={cardRef} AnchorPoint={new Vector2(0.5, 0.5)} Position={UDim2.fromScale(0.5, 0.46)}
+            Size={UDim2.fromOffset(560, 290)} BackgroundTransparency={1}>
+            <LongHex width={540} height={70} anchor={new Vector2(0.5, 0)} position={UDim2.fromScale(0.5, 0)} edge={accent}>
+              <textlabel BackgroundTransparency={1} Size={UDim2.fromScale(1, 1)} Font={FONT_DISPLAY} Text={result.headline.upper()}
+                TextSize={result.headline.size() > 22 ? 30 : 42} TextColor3={accent} />
+            </LongHex>
+            {/* win and the token goes mega (white), lose and it goes red */}
+            <Token width={176} accent={result.won ? WHITE : RED} anchor={new Vector2(0.5, 0)} position={new UDim2(0.5, 0, 0, 86)}>
+              <textlabel BackgroundTransparency={1} Position={UDim2.fromOffset(0, 40)} Size={new UDim2(1, 0, 0, 56)} Font={FONT_DISPLAY}
+                Text={`+${result.points}`} TextSize={52} TextColor3={GOLD} />
+              <textlabel BackgroundTransparency={1} Position={UDim2.fromOffset(0, 94)} Size={new UDim2(1, 0, 0, 20)} Font={FONT_DISPLAY}
+                Text="PP" TextSize={18} TextColor3={PUTTY} />
+            </Token>
+            <textlabel BackgroundTransparency={1} Position={UDim2.fromOffset(0, 248)} Size={new UDim2(1, 0, 0, 28)} Font={FONT_HAND}
+              Text={result.gained > 0 ? `malice ${result.malice}  (+${result.gained})` : `malice ${result.malice}`} TextSize={26}
+              TextColor3={WHITE} TextStrokeTransparency={0.3} />
           </frame>
-        </frame>
-      )}
+        )}
+      </Stage>
     </screengui>
   );
 }

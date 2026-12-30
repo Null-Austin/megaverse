@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from "@rbxts/react";
 import { Players, RunService, Workspace } from "@rbxts/services";
 import { getMatch } from "shared/game/net";
-import { BG_BASE, BG_ELEVATED, BLUE, BORDER, GOLD, GREY, PUTTY, RED, WHITE } from "../common/theme";
+import { BG_BASE, BLUE, BORDER, FONT_DISPLAY, GOLD, playUiSound, PUTTY, RED, WHITE } from "../common/theme";
 import { createTopbarButton } from "../common/topbar";
-import { Badge, Button, Label, ModalShell, Panel } from "../common/widgets";
-import { useScale } from "../components/use-scale";
+import { Badge, ModalShell } from "../common/widgets";
+import { useFit, useStage } from "../components/use-scale";
+import { Stage } from "../common/stage";
+import { LongHex, Token } from "../common/token";
 import { CommunityBoard } from "./community";
 import { InventoryPage, ShopPage } from "./cosmetics";
 import { ReportPage } from "./report";
@@ -28,7 +30,8 @@ const PAGE_META: Record<Page, { title: string; accent: Color3 }> = {
 export function Menu() {
   const [page, setPage] = useState<Page>();
   const [, redraw] = useState(0);
-  const scale = useScale(840, 540, 0.5, 1.1);
+  const stage = useStage();
+  const fit = useFit(700, 440);
 
   useEffect(() => {
     let waited = 0;
@@ -81,73 +84,49 @@ export function Menu() {
 
   return (
     <screengui key="Menu" ResetOnSpawn={false} IgnoreGuiInset={true} DisplayOrder={5} ZIndexBehavior={Enum.ZIndexBehavior.Sibling}>
-      {/* Clean left rail — active accent bar, zero topbar overlap, zero staff leaks */}
-      <frame
-        AnchorPoint={new Vector2(0, 0.5)}
-        Position={new UDim2(0, 12, playing ? 0.34 : 0.5, 0)}
-        Size={UDim2.fromOffset(112, 268)}
-        BackgroundTransparency={1}
-      >
-        <uiscale Scale={math.max(0.75, scale)} />
-        <uilistlayout
-          Padding={new UDim(0, 4)}
-          SortOrder={Enum.SortOrder.LayoutOrder}
-          VerticalAlignment={Enum.VerticalAlignment.Center}
-        />
-
-        {!playing && (
-          <Panel order={0} size={UDim2.fromOffset(112, 42)} accentLeft={GOLD} padding={0}>
-            <Label text={`${points} PP`} size={new UDim2(1, -14, 0, 18)} position={UDim2.fromOffset(10, 5)} color={GOLD} textSize={12} mono />
-            <Label text={`malice ${malice}`} size={new UDim2(1, -14, 0, 13)} position={UDim2.fromOffset(10, 23)} color={GREY} textSize={10} mono />
-          </Panel>
-        )}
-
-        {pages.map(([id, label], i) => {
-          const active = open === id;
-          const accent = PAGE_META[id].accent;
-          return (
-            <Button
-              key={id}
-              order={i + 1}
-              text={label}
-              size={UDim2.fromOffset(112, playing ? 26 : 30)}
-              color={active ? BG_ELEVATED : BG_BASE}
-              borderColor={active ? accent : BORDER}
-              textColor={active ? WHITE : PUTTY}
-              accentBar={active ? accent : undefined}
-              onClick={() => setPage(active ? undefined : id)}
-            />
-          );
-        })}
-      </frame>
+      <Stage>
+        {/* left rail: your points in a token, then the pages */}
+        <frame AnchorPoint={new Vector2(0, 0.5)} Position={new UDim2(0, 14, playing ? 0.32 : stage.touch ? 0.46 : 0.5, 0)}
+          Size={UDim2.fromOffset(156, 360)} BackgroundTransparency={1}>
+          <uilistlayout Padding={new UDim(0, stage.touch ? 5 : 8)} SortOrder={Enum.SortOrder.LayoutOrder}
+            VerticalAlignment={Enum.VerticalAlignment.Center} />
+          {!playing && (
+            <Token order={0} width={104} accent={GOLD}>
+              <textlabel BackgroundTransparency={1} Position={UDim2.fromOffset(0, 20)} Size={new UDim2(1, 0, 0, 32)} Font={FONT_DISPLAY}
+                Text={`${points}`} TextSize={30} TextColor3={GOLD} />
+              <textlabel BackgroundTransparency={1} Position={UDim2.fromOffset(0, 52)} Size={new UDim2(1, 0, 0, 14)} Font={FONT_DISPLAY}
+                Text={`PP  -  malice ${malice}`} TextSize={11} TextColor3={PUTTY} />
+            </Token>
+          )}
+          {pages.map(([id, label], i) => {
+            const active = open === id;
+            return (
+              <LongHex key={id} order={i + 1} width={150} height={38} color={active ? PAGE_META[id].accent : BG_BASE}
+                edge={active ? WHITE : BORDER}>
+                <textbutton BackgroundTransparency={1} Size={UDim2.fromScale(1, 1)} Font={FONT_DISPLAY} Text={label} TextSize={20}
+                  TextColor3={WHITE} Event={{ Activated: () => { playUiSound("click"); setPage(active ? undefined : id); } }} />
+              </LongHex>
+            );
+          })}
+        </frame>
 
       {open !== undefined && (
-        <ModalShell
-          key={open}
-          title={PAGE_META[open].title}
-          accent={PAGE_META[open].accent}
-          size={UDim2.fromOffset(664, 412)}
-          position={UDim2.fromScale(0.53, 0.52)}
-          scale={scale}
-          scrim={true}
-          rightSlot={
-            <Badge
-              text={phase === "intermission" && timeLeft !== undefined ? `NEXT ${timeLeft}s` : `${points} PP`}
-              color={phase === "intermission" ? BLUE : GOLD}
-              anchor={new Vector2(1, 0.5)}
-              position={new UDim2(1, -40, 0.5, 0)}
-              size={UDim2.fromOffset(78, 20)}
-            />
-          }
-          onClose={() => setPage(undefined)}
-        >
-          {open === "inventory" && <InventoryPage />}
-          {open === "shop" && <ShopPage />}
-          {open === "board" && <CommunityBoard />}
-          {open === "report" && <ReportPage />}
-          {open === "settings" && <SettingsPage />}
-        </ModalShell>
-      )}
+          <ModalShell key={open} title={PAGE_META[open].title} accent={PAGE_META[open].accent} size={UDim2.fromOffset(664, 412)}
+            position={UDim2.fromScale(0.53, 0.52)} scale={fit} scrim={true}
+            rightSlot={
+              <Badge text={phase === "intermission" && timeLeft !== undefined ? `NEXT ${timeLeft}s` : `${points} PP`}
+                color={phase === "intermission" ? BLUE : GOLD} anchor={new Vector2(1, 0.5)} position={new UDim2(1, -40, 0.5, 0)}
+                size={UDim2.fromOffset(78, 20)} />
+            }
+            onClose={() => setPage(undefined)}>
+            {open === "inventory" && <InventoryPage />}
+            {open === "shop" && <ShopPage />}
+            {open === "board" && <CommunityBoard />}
+            {open === "report" && <ReportPage />}
+            {open === "settings" && <SettingsPage />}
+          </ModalShell>
+        )}
+      </Stage>
     </screengui>
   );
 }

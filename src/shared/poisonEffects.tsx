@@ -178,7 +178,7 @@ function usePoisonScreenEffect(active: boolean) {
  * Dynamic, stackable effects tray.
  * Zero default/placeholder icons — slots only appear when an effect is active.
  */
-export default function EffectsGui() {
+export default function EffectsGui({ scale = 1 }: { scale?: number }) {
   const active = useActiveEffects();
   const poisoned = active.some((e) => e.id === "poison");
   usePoisonScreenEffect(poisoned);
@@ -187,15 +187,18 @@ export default function EffectsGui() {
 
   return (
     <screengui key="Effects" ResetOnSpawn={false} IgnoreGuiInset={true} ZIndexBehavior={Enum.ZIndexBehavior.Sibling}>
+      {/* a row just above the ability tokens, clear of the player cards on the right */}
       <frame
-        AnchorPoint={new Vector2(1, 0.5)}
+        AnchorPoint={new Vector2(0.5, 1)}
         BackgroundTransparency={1}
         BorderSizePixel={0}
-        Position={new UDim2(1, -12, 0.5, 0)}
-        Size={new UDim2(0, 56, 0, 0)}
-        AutomaticSize={Enum.AutomaticSize.Y}
+        Position={new UDim2(0.5, 0, 1, -232 * scale)}
+        Size={new UDim2(0, 0, 0, 48)}
+        AutomaticSize={Enum.AutomaticSize.X}
       >
+        <uiscale Scale={scale} />
         <uilistlayout
+          FillDirection={Enum.FillDirection.Horizontal}
           HorizontalAlignment={Enum.HorizontalAlignment.Center}
           VerticalAlignment={Enum.VerticalAlignment.Center}
           SortOrder={Enum.SortOrder.LayoutOrder}

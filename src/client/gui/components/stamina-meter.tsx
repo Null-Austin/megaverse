@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from "@rbxts/react";
 import { Players, TweenService } from "@rbxts/services";
+import { Stage } from "../common/stage";
+import { BG_VOID, RED, WHITE } from "../common/theme";
 
 export function SprintMeter() {
   const player = Players.LocalPlayer;
@@ -78,53 +80,17 @@ export function SprintMeter() {
   }, [percentage]);
 
   return (
-    <screengui
-      ResetOnSpawn={false}
-      IgnoreGuiInset={true}
-    >
-      <canvasgroup
-        ref={canvasRef}
-        AnchorPoint={new Vector2(0.5, 1)}
-        BackgroundTransparency={1}
-        BorderSizePixel={0}
-        Position={new UDim2(0.5, 0, 0.8854, 0)}
-        Size={new UDim2(0, 316, 0, 22)}
-        GroupTransparency={1}
-      >
-        <textlabel
-          AnchorPoint={new Vector2(0.5, 1)}
-          BackgroundTransparency={1}
-          BorderSizePixel={0}
-          Position={new UDim2(0.5, 0, 0.75, 0)}
-          Size={new UDim2(0, 200, 0, 17)}
-          Font={Enum.Font.BuilderSans}
-          Text={`${math.floor(percentage)}%`}
-          TextColor3={Color3.fromRGB(255, 255, 255)}
-          TextSize={14}
-        />
-
-        <frame
-          AnchorPoint={new Vector2(0.5, 1)}
-          BackgroundColor3={Color3.fromRGB(69, 69, 69)}
-          BackgroundTransparency={1}
-          BorderSizePixel={0}
-          Position={new UDim2(0.5, 0, 1, 0)}
-          Size={new UDim2(0, 316, 0, 5)}
-        >
-          <uicorner />
-
-          <frame
-            ref={barRef}
-            AnchorPoint={new Vector2(0.5, 0.5)}
-            BackgroundColor3={Color3.fromRGB(255, 255, 255)}
-            BorderSizePixel={0}
-            Position={new UDim2(0.5, 0, 0.5, 0)}
-            Size={new UDim2(1, 0, 1, 0)}
-          >
-            <uicorner />
+    <screengui ResetOnSpawn={false} IgnoreGuiInset={true}>
+      <Stage>
+        {/* sits just above the health bar */}
+        <canvasgroup ref={canvasRef} AnchorPoint={new Vector2(0.5, 1)} BackgroundTransparency={1} BorderSizePixel={0}
+          Position={new UDim2(0.5, 0, 1, -54)} Size={UDim2.fromOffset(260, 12)} GroupTransparency={1}>
+          <frame Position={UDim2.fromOffset(0, 3)} Size={new UDim2(1, 0, 0, 6)} BackgroundColor3={BG_VOID} BorderSizePixel={0}>
+            <frame ref={barRef} AnchorPoint={new Vector2(0.5, 0)} Position={UDim2.fromScale(0.5, 0)} Size={UDim2.fromScale(1, 1)}
+              BackgroundColor3={percentage < 25 ? RED : WHITE} BorderSizePixel={0} />
           </frame>
-        </frame>
-      </canvasgroup>
+        </canvasgroup>
+      </Stage>
     </screengui>
   );
 }

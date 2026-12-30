@@ -2,9 +2,10 @@ import React from "@rbxts/react";
 import { Players } from "@rbxts/services";
 import { ContextActionUtility as ContextActionService } from "shared/ContextActionUtility";
 import { emotes } from "shared/animations";
-import { arrangeButtons } from "shared/lib/cgui";
 import { playAnimation } from "shared/lib/animations";
-import { BG_BASE, BORDER, FONT_MONO, GREY } from "../common/theme";
+import { FONT_DISPLAY, GREY, MUTED } from "../common/theme";
+import { Stage } from "../common/stage";
+import { Token } from "../common/token";
 import { SmallSelector } from "./small-selector";
 
 function EmoteWheel() {
@@ -64,42 +65,22 @@ function EmoteWheel() {
 
   return (
     <screengui key="EmoteWheel" ResetOnSpawn={false} IgnoreGuiInset={true} DisplayOrder={10} Enabled={enabled}>
-      <frame
-        Position={UDim2.fromScale(0.5, 0.5)}
-        AnchorPoint={new Vector2(0.5, 0.5)}
-        Size={UDim2.fromScale(0.46, 0.46)}
-        BorderSizePixel={0}
-        BackgroundColor3={BG_BASE}
-        BackgroundTransparency={0.22}
-      >
-        <uicorner CornerRadius={new UDim(1, 0)} />
-        <uistroke Color={BORDER} Thickness={1} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
-        <uiaspectratioconstraint AspectRatio={1} DominantAxis={Enum.DominantAxis.Height} />
-        <uisizeconstraint MinSize={new Vector2(220, 220)} MaxSize={new Vector2(460, 460)} />
-
-        {totalButtons === 0 && (
-          <textlabel
-            Size={UDim2.fromScale(1, 1)}
-            BackgroundTransparency={1}
-            Text="NO EMOTES EQUIPPED"
-            TextColor3={GREY}
-            Font={FONT_MONO}
-            TextSize={12}
-          />
-        )}
-        {selectors.map((selector, index) => {
-          const layout = arrangeButtons(index, totalButtons);
-          return (
-            <SmallSelector
-              key={index}
-              text={selector.text}
-              callback={selector.callback}
-              position={layout.position}
-              size={layout.size}
-            />
-          );
-        })}
-      </frame>
+      <Stage>
+        <frame AnchorPoint={new Vector2(0.5, 0.5)} Position={UDim2.fromScale(0.5, 0.5)} Size={UDim2.fromOffset(420, 420)}
+          BackgroundTransparency={1}>
+          <Token width={108} accent={MUTED} anchor={new Vector2(0.5, 0.5)} position={UDim2.fromScale(0.5, 0.5)}>
+            <textlabel Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1} Font={FONT_DISPLAY} TextColor3={GREY} TextSize={16}
+              Text={totalButtons === 0 ? "NO EMOTES" : "EMOTE"} />
+          </Token>
+          {selectors.map((selector, index) => {
+            const angle = (math.pi * 2 * index) / math.max(1, totalButtons) - math.pi / 2;
+            return (
+              <SmallSelector key={index} text={selector.text} callback={selector.callback}
+                position={new UDim2(0.5, math.cos(angle) * 156, 0.5, math.sin(angle) * 156)} />
+            );
+          })}
+        </frame>
+      </Stage>
     </screengui>
   );
 }

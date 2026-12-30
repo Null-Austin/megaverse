@@ -2,20 +2,21 @@ import React, { useEffect, useRef, useState } from "@rbxts/react";
 import { ReplicatedStorage, RunService, SoundService, UserInputService } from "@rbxts/services";
 import { DOWN, flow, LEFT, RIGHT, turn, UP, type Board } from "shared/game/puzzle";
 import { sparkle } from "../common/confetti";
-import { useScale } from "../components/use-scale";
+import { useFit, useStage } from "../components/use-scale";
+import { Token } from "../common/token";
 
 const CELL = 50;
 const GAP = 4;
 const TRACE = 10;
 const GRID_OFFSET_Y = 10;
 
-const BG = Color3.fromRGB(20, 23, 28);
-const BOARD_BG = Color3.fromRGB(13, 16, 20);
-const CELL_BG = Color3.fromRGB(28, 33, 41);
-const CELL_EDGE = Color3.fromRGB(34, 41, 52);
+const BG = Color3.fromRGB(22, 22, 30);
+const BOARD_BG = Color3.fromRGB(10, 11, 16);
+const CELL_BG = Color3.fromRGB(31, 34, 49);
+const CELL_EDGE = Color3.fromRGB(44, 49, 68);
 const LINE_OFF = Color3.fromRGB(64, 72, 86);
-const LINE_ON = Color3.fromRGB(66, 184, 255);
-const LINE_DONE = Color3.fromRGB(92, 224, 152);
+const LINE_ON = Color3.fromRGB(27, 156, 214);
+const LINE_DONE = Color3.fromRGB(244, 247, 251); // solved: the token goes mega
 const PIN_OUT = Color3.fromRGB(224, 174, 62);
 const TEXT = Color3.fromRGB(228, 232, 236);
 const MUTED = Color3.fromRGB(130, 138, 150);
@@ -69,7 +70,8 @@ export function TokenGame() {
   const [state, setState] = useState<State>();
   const [note, setNote] = useState("");
   const panel = useRef<Frame>();
-  const scale = useScale(440, 480, 0.5, 1.15);
+  const stage = useStage();
+  const fit = useFit(460, 480);
   useFreeMouse(state !== undefined);
 
   useEffect(() => {
@@ -135,7 +137,7 @@ export function TokenGame() {
           Position={UDim2.fromScale(0.5, 0.42)}
           Size={UDim2.fromOffset(240, 26)}
           BackgroundTransparency={1}
-          Font={Enum.Font.RobotoMono}
+          Font={Enum.Font.Oswald}
           Text={note}
           TextSize={14}
           TextColor3={TEXT}
@@ -153,17 +155,18 @@ export function TokenGame() {
           BorderSizePixel={0}
           Active={true}
         >
-          <uiscale Scale={scale} />
+          <uiscale Scale={stage.scale * fit} />
+          <Token width={60} accent={solved ? LINE_DONE : LINE_ON} position={UDim2.fromOffset(-30, -28)} zindex={4} />
           <uistroke Color={solved ? LINE_DONE : BORDER} Thickness={1} />
 
           {/* Header strip */}
           <frame Size={new UDim2(1, 0, 0, 30)} BackgroundColor3={BOARD_BG} BorderSizePixel={0}>
             <textlabel
-              Position={UDim2.fromOffset(10, 0)}
-              Size={new UDim2(1, -60, 1, 0)}
+              Position={UDim2.fromOffset(40, 0)}
+              Size={new UDim2(1, -90, 1, 0)}
               BackgroundTransparency={1}
-              Font={Enum.Font.RobotoMono}
-              Text={`PWR ${state.charge}/${state.total}${solved ? "  [OK]" : ""}`}
+              Font={Enum.Font.Oswald}
+              Text={solved ? "MEGA!" : `FIX THE TOKEN  ${state.charge}/${state.total}`}
               TextSize={12}
               TextColor3={solved ? LINE_DONE : TEXT}
               TextXAlignment={Enum.TextXAlignment.Left}
@@ -174,7 +177,7 @@ export function TokenGame() {
               Size={UDim2.fromOffset(24, 20)}
               BackgroundColor3={CELL_BG}
               BorderSizePixel={0}
-              Font={Enum.Font.RobotoMono}
+              Font={Enum.Font.Oswald}
               Text="x"
               TextSize={12}
               TextColor3={MUTED}
@@ -249,7 +252,7 @@ export function TokenGame() {
             Position={new UDim2(0.5, -boardW / 2 - 16, 0.5, rowCenterY(state.board.inRow))}
             Size={UDim2.fromOffset(14, 14)}
             BackgroundTransparency={1}
-            Font={Enum.Font.RobotoMono}
+            Font={Enum.Font.Oswald}
             Text=">"
             TextSize={13}
             TextColor3={solved ? LINE_DONE : LINE_ON}
@@ -268,7 +271,7 @@ export function TokenGame() {
             Position={new UDim2(0.5, boardW / 2 + 16, 0.5, rowCenterY(state.board.outRow))}
             Size={UDim2.fromOffset(14, 14)}
             BackgroundTransparency={1}
-            Font={Enum.Font.RobotoMono}
+            Font={Enum.Font.Oswald}
             Text=">"
             TextSize={13}
             TextColor3={solved ? LINE_DONE : PIN_OUT}
@@ -279,9 +282,9 @@ export function TokenGame() {
             Position={new UDim2(0.5, 0, 1, -8)}
             Size={new UDim2(1, -20, 0, 14)}
             BackgroundTransparency={1}
-            Font={Enum.Font.RobotoMono}
-            Text="route power left -> right"
-            TextSize={10}
+            Font={Enum.Font.Oswald}
+            Text="turn the pieces until the power reaches the right side"
+            TextSize={14}
             TextColor3={MUTED}
           />
         </frame>

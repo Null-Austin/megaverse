@@ -13,7 +13,7 @@ export function createTopbarButton(
   align: "Left" | "Right",
   onToggle: (selected: boolean) => void,
 ): TopbarButtonHandle | undefined {
-  const [ok, IconModule] = pcall(() => require(game.GetService("ReplicatedStorage").WaitForChild("rbxts_include").WaitForChild("node_modules").WaitForChild("@rbxts").WaitForChild("topbar-plus") as ModuleScript));
+  const [ok, IconModule] = pcall(() => require(game.GetService("ReplicatedStorage").FindFirstChild("rbxts_include")?.FindFirstChild("node_modules")?.FindFirstChild("@rbxts")?.FindFirstChild("topbar-plus") as ModuleScript));
   if (!ok || !typeIs(IconModule, "table")) return undefined;
 
   const ctor = IconModule as { new?: () => Record<string, (...args: unknown[]) => unknown> };

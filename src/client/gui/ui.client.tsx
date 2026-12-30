@@ -14,13 +14,18 @@ import { MatchHud } from "./match/hud";
 import { Menu } from "./menu/menu";
 import { Results } from "./match/results";
 import { TokenGame } from "./match/token-game";
-import { useScale } from "./components/use-scale";
+import { useScale, useStage } from "./components/use-scale";
 import { BG_BASE, BG_ELEVATED, BLUE, BORDER, GOLD, WHITE } from "./common/theme";
 import { Button } from "./common/widgets";
 
 const localPlayer = Players.LocalPlayer;
 
 // Compact top-right staff buttons (phones have no F3)
+// the effects tray lives in shared, so hand it the screen scale from here
+function Effects() {
+  return <EffectsGui scale={useStage().scale} />;
+}
+
 function StaffButtons({ modOpen, toggleMod }: { modOpen: boolean; toggleMod: () => void }) {
   const scale = useScale(1100, 620, 0.7);
   return (
@@ -110,7 +115,7 @@ function App() {
       {modOpen && hasCommands && <ModerationPanel onClose={() => setModOpen(false)} />}
       {hasCommands && <StaffButtons modOpen={modOpen} toggleMod={() => setModOpen((v) => !v)} />}
       {isBaseDev && <DevRoleBar currentRole={currentRole} />}
-      <EffectsGui />
+      <Effects />
       <MatchHud />
       <Menu />
       <TokenGame />

@@ -1,25 +1,16 @@
 import React from "@rbxts/react";
 import { version } from "shared/version";
-import { FONT_MONO, MUTED } from "../common/theme";
+import { Stage } from "../common/stage";
+import { FONT_BOLD, PUTTY } from "../common/theme";
 
 export function VersionGui() {
   return (
-    <screengui
-      key="VersionGui"
-      ResetOnSpawn={false}
-      IgnoreGuiInset={true}
-      ZIndexBehavior={Enum.ZIndexBehavior.Sibling}
-    >
-      <textlabel
-        AnchorPoint={new Vector2(0.5, 1)}
-        BackgroundTransparency={1}
-        Position={new UDim2(0.5, 0, 1, -4)}
-        Size={new UDim2(0, 88, 0, 14)}
-        Font={FONT_MONO}
-        Text={`v${version}`}
-        TextColor3={MUTED}
-        TextSize={10}
-      />
+    <screengui key="VersionGui" ResetOnSpawn={false} IgnoreGuiInset={true} DisplayOrder={2}>
+      <Stage>
+        <textlabel AnchorPoint={new Vector2(1, 1)} BackgroundTransparency={1} Position={new UDim2(1, -8, 1, -2)}
+          Size={UDim2.fromOffset(100, 16)} Font={FONT_BOLD} Text={`v${version}`} TextColor3={PUTTY} TextSize={13}
+          TextStrokeTransparency={0.5} TextXAlignment={Enum.TextXAlignment.Right} />
+      </Stage>
     </screengui>
   );
 }

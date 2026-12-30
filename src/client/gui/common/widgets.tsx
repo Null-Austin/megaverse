@@ -12,8 +12,7 @@ import {
   CORNER_CARD,
   CORNER_CTRL,
   CORNER_PANEL,
-  DEFAULT_PREVIEW_IMAGE,
-  FONT_BLACK,
+  FONT_BOLD,
   FONT_BODY,
   FONT_DISPLAY,
   FONT_MONO,
@@ -24,45 +23,17 @@ import {
   TWEEN_PANEL,
   WHITE,
 } from "./theme";
+import { Plate, Token } from "./token";
 
-// Subtle top-down metallic color sheen (keeps Transparency at 0 so text/surfaces stay 100% opaque!)
-export function Sheen({ top = 1, bottom = 0.78 }: { top?: number; bottom?: number }) {
-  const hi = math.round(235 + 20 * math.clamp(top, 0, 1));
-  const lo = math.round(188 + 30 * math.clamp(bottom, 0, 1));
-  return (
-    <uigradient
-      Rotation={90}
-      Color={new ColorSequence(Color3.fromRGB(hi, hi, 255), Color3.fromRGB(lo, math.min(255, lo + 6), math.min(255, lo + 24)))}
-      Transparency={new NumberSequence(0, 0)}
-    />
-  );
+export function Sheen(_props: { top?: number; bottom?: number }) {
+  return <></>;
 }
 
-// Signature Megaverse L-bracket corner reticles
-export function CornerTicks({ color = BLUE, size = 10, thickness = 2 }: { color?: Color3; size?: number; thickness?: number }) {
-  return (
-    <>
-      <frame Size={UDim2.fromOffset(size, thickness)} Position={UDim2.fromOffset(-1, -1)} BackgroundColor3={color} BorderSizePixel={0} ZIndex={4} />
-      <frame Size={UDim2.fromOffset(thickness, size)} Position={UDim2.fromOffset(-1, -1)} BackgroundColor3={color} BorderSizePixel={0} ZIndex={4} />
-      <frame AnchorPoint={new Vector2(1, 0)} Size={UDim2.fromOffset(size, thickness)} Position={new UDim2(1, 1, 0, -1)} BackgroundColor3={color} BorderSizePixel={0} ZIndex={4} />
-      <frame AnchorPoint={new Vector2(1, 0)} Size={UDim2.fromOffset(thickness, size)} Position={new UDim2(1, 1, 0, -1)} BackgroundColor3={color} BorderSizePixel={0} ZIndex={4} />
-      <frame AnchorPoint={new Vector2(0, 1)} Size={UDim2.fromOffset(size, thickness)} Position={new UDim2(0, -1, 1, 1)} BackgroundColor3={color} BorderSizePixel={0} ZIndex={4} />
-      <frame AnchorPoint={new Vector2(0, 1)} Size={UDim2.fromOffset(thickness, size)} Position={new UDim2(0, -1, 1, 1)} BackgroundColor3={color} BorderSizePixel={0} ZIndex={4} />
-      <frame AnchorPoint={new Vector2(1, 1)} Size={UDim2.fromOffset(size, thickness)} Position={new UDim2(1, 1, 1, 1)} BackgroundColor3={color} BorderSizePixel={0} ZIndex={4} />
-      <frame AnchorPoint={new Vector2(1, 1)} Size={UDim2.fromOffset(thickness, size)} Position={new UDim2(1, 1, 1, 1)} BackgroundColor3={color} BorderSizePixel={0} ZIndex={4} />
-    </>
-  );
+export function CornerTicks(_props: { color?: Color3; size?: number; thickness?: number }) {
+  return <></>;
 }
 
-// Reusable framed preview portrait with default placeholder photo
-export function PreviewImage({
-  image,
-  size,
-  position,
-  anchor,
-  accent = BLUE,
-  overlayText,
-}: {
+export function PreviewImage({ image, size, position, anchor, accent = BLUE }: {
   image?: string;
   size: UDim2;
   position?: UDim2;
@@ -70,56 +41,12 @@ export function PreviewImage({
   accent?: Color3;
   overlayText?: string;
 }) {
-  const src = image && image.size() > 0 ? image : DEFAULT_PREVIEW_IMAGE;
   return (
-    <frame
-      Size={size}
-      Position={position}
-      AnchorPoint={anchor}
-      BackgroundColor3={BG_VOID}
-      BorderSizePixel={0}
-      ClipsDescendants={true}
-    >
+    <frame Size={size} Position={position} AnchorPoint={anchor} BackgroundColor3={BG_VOID} BorderSizePixel={0}>
       <uicorner CornerRadius={CORNER_CTRL} />
-      <uistroke Color={BORDER} Thickness={1} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
-      <imagelabel
-        Size={UDim2.fromScale(1, 1)}
-        BackgroundTransparency={1}
-        Image={src}
-        ScaleType={Enum.ScaleType.Crop}
-      />
-      {/* Subtle bottom scrim so overlaid labels always stay legible */}
-      <frame
-        AnchorPoint={new Vector2(0, 1)}
-        Position={UDim2.fromScale(0, 1)}
-        Size={new UDim2(1, 0, 0.48, 0)}
-        BackgroundColor3={BG_VOID}
-        BorderSizePixel={0}
-      >
-        <uigradient
-          Rotation={90}
-          Transparency={new NumberSequence(1, 0.18)}
-        />
-      </frame>
-      <frame
-        AnchorPoint={new Vector2(0, 1)}
-        Position={UDim2.fromScale(0, 1)}
-        Size={new UDim2(1, 0, 0, 2)}
-        BackgroundColor3={accent}
-        BorderSizePixel={0}
-      />
-      {overlayText !== undefined && (
-        <textlabel
-          AnchorPoint={new Vector2(0, 1)}
-          Position={new UDim2(0, 6, 1, -4)}
-          Size={new UDim2(1, -12, 0, 14)}
-          BackgroundTransparency={1}
-          Font={FONT_MONO}
-          Text={overlayText}
-          TextSize={9}
-          TextColor3={WHITE}
-          TextXAlignment={Enum.TextXAlignment.Left}
-        />
+      <uistroke Color={accent} Thickness={2} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
+      {image !== undefined && image !== "" && (
+        <imagelabel Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1} Image={image} ScaleType={Enum.ScaleType.Crop} />
       )}
     </frame>
   );
@@ -144,7 +71,7 @@ interface LabelProps {
 }
 
 export function Label(props: LabelProps) {
-  const font = props.mono ? FONT_MONO : props.body ? FONT_BODY : FONT_DISPLAY;
+  const font = props.mono ? FONT_BOLD : props.body ? FONT_BODY : FONT_DISPLAY;
   const align = props.center
     ? Enum.TextXAlignment.Center
     : props.right
@@ -211,7 +138,7 @@ export function Button(props: ButtonProps) {
       BorderSizePixel={0}
       BackgroundColor3={baseColor}
       Font={props.mono ? FONT_MONO : FONT_DISPLAY}
-      TextSize={props.textSize ?? 12}
+      TextSize={(props.textSize ?? 12) + 2}
       TextColor3={props.textColor ?? WHITE}
       Text={props.text}
       TextWrapped={true}
@@ -604,9 +531,6 @@ export function ScrollList({
   );
 }
 
-// ---------------------------------------------------------------------------
-// ModalShell (distinct corner-tick hardware window with sheen & eyebrow)
-// ---------------------------------------------------------------------------
 export function ModalShell(
   props: React.PropsWithChildren<{
     title: string;
@@ -626,63 +550,22 @@ export function ModalShell(
       {props.scrim && (
         <frame Size={UDim2.fromScale(1, 1)} BackgroundColor3={BG_VOID} BackgroundTransparency={0.48} BorderSizePixel={0} Active={true} />
       )}
-      <frame
-        AnchorPoint={new Vector2(0.5, 0.5)}
-        Position={props.position ?? UDim2.fromScale(0.5, 0.52)}
-        Size={props.size}
-        BackgroundColor3={BG_BASE}
-        BackgroundTransparency={0.02}
-        BorderSizePixel={0}
-        Active={true}
-      >
+      <frame AnchorPoint={new Vector2(0.5, 0.5)} Position={props.position ?? UDim2.fromScale(0.5, 0.52)} Size={props.size}
+        BackgroundTransparency={1} Active={true}>
         <PopIn scale={props.scale} />
-        <uicorner CornerRadius={CORNER_PANEL} />
-        <uistroke Color={BORDER} Thickness={1} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
-        <CornerTicks color={accent} size={12} thickness={2} />
-
-        {/* Header bar with sheen + bold display title */}
-        <frame Size={new UDim2(1, 0, 0, 42)} BackgroundColor3={BG_SURFACE} BorderSizePixel={0}>
-          <uicorner CornerRadius={CORNER_PANEL} />
-          <Sheen top={1} bottom={0.5} />
-          <frame AnchorPoint={new Vector2(0, 1)} Position={UDim2.fromScale(0, 1)} Size={new UDim2(1, 0, 0, 1)} BackgroundColor3={BORDER_SUBTLE} BorderSizePixel={0} />
-          <frame Size={new UDim2(0, 4, 1, 0)} BackgroundColor3={accent} BorderSizePixel={0} />
-          <textlabel
-            BackgroundTransparency={1}
-            Size={new UDim2(0, 260, 0, 11)}
-            Position={UDim2.fromOffset(14, 6)}
-            Font={FONT_MONO}
-            Text="MEGAVERSE // INTERFACE"
-            TextSize={8}
-            TextColor3={accent}
-            TextXAlignment={Enum.TextXAlignment.Left}
-          />
-          <textlabel
-            BackgroundTransparency={1}
-            Size={new UDim2(0, 260, 0, 20)}
-            Position={UDim2.fromOffset(14, 16)}
-            Font={FONT_BLACK}
-            Text={props.title}
-            TextSize={16}
-            TextColor3={WHITE}
-            TextXAlignment={Enum.TextXAlignment.Left}
-          />
+        <Plate color={BG_BASE} edge={BORDER} />
+        <frame Position={UDim2.fromOffset(50, 6)} Size={new UDim2(1, -64, 0, 36)} BackgroundTransparency={1}>
+          <textlabel BackgroundTransparency={1} Size={new UDim2(0, 260, 1, 0)} Font={FONT_DISPLAY} Text={props.title}
+            TextSize={26} TextColor3={WHITE} TextXAlignment={Enum.TextXAlignment.Left} />
           {props.subtitle !== undefined && (
-            <Label text={props.subtitle} size={new UDim2(0, 200, 1, 0)} position={UDim2.fromOffset(180, 0)} textSize={10} color={GREY} mono />
+            <Label text={props.subtitle} size={new UDim2(0, 200, 1, 0)} position={UDim2.fromOffset(200, 0)} textSize={12} color={GREY} body />
           )}
           {props.rightSlot}
-          <Button
-            text="X"
-            size={UDim2.fromOffset(26, 26)}
-            anchor={new Vector2(1, 0.5)}
-            position={new UDim2(1, -10, 0.5, 0)}
-            color={BG_ELEVATED}
-            textSize={11}
-            mono
-            onClick={props.onClose}
-          />
+          <Button text="X" size={UDim2.fromOffset(30, 28)} anchor={new Vector2(1, 0.5)} position={new UDim2(1, 0, 0.5, 0)}
+            color={BG_ELEVATED} textSize={12} onClick={props.onClose} />
         </frame>
-
-        {/* Body */}
+        <frame Position={UDim2.fromOffset(14, 44)} Size={new UDim2(1, -28, 0, 2)} BackgroundColor3={accent} BorderSizePixel={0} />
+        <Token width={58} accent={accent} position={UDim2.fromOffset(-14, -14)} zindex={3} />
         <frame BackgroundTransparency={1} Position={UDim2.fromOffset(14, 52)} Size={new UDim2(1, -28, 1, -66)}>
           {props.children}
         </frame>
