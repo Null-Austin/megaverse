@@ -46,6 +46,21 @@
       "$className": "Workspace",
       "$properties": {
         "FilteringEnabled": true
+      },
+      "map":{
+        "$path": "game/workspace/lobby.rbxm"
+      },
+      "Animations":{
+        "$path": "game/workspace/Animations.rbxm"
+      },
+      "characters":{
+        "$path": "game/workspace/characters.rbxm"
+      },
+      "nametag":{
+        "$path": "game/workspace/nametag.rbxm"
+      },
+      "MegaverseSign":{
+        "$path": "game/workspace/MegaverseSign.rbxm"
       }
     },
 
