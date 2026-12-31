@@ -1085,7 +1085,7 @@ function update(dt: number): void {
   let walkSpeed = sprinting
     ? info?.sprint ?? CONFIG.SprintSpeed
     : info?.walk ?? CONFIG.WalkSpeed;
-  if (Players.LocalPlayer.Team == Teams.FindFirstChild("Slasher")) {
+  if (Players.LocalPlayer.Team === Teams.FindFirstChild("Slasher")) {
     walkSpeed *= CONFIG.killerSpeedMult;
   }
 
