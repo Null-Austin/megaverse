@@ -47,7 +47,7 @@
 - [ ] accessibility options for colorblindness
 - [ ] Character levels and custom skins at certain levels
 - [ ] Skin packs
-- [ ] NO P2W
+- [x] NO P2W
 - [ ] Unique executions for each slasher
 - [ ] Add a command that lets you see another player's ui and a option to render what they can see using a viewframe and what not
 - [ ] Set demo bot's wall to last 2.5x longer and make it go up and down "forever" add a special mesh set type to block and set scale for y to 1000 i suppose
