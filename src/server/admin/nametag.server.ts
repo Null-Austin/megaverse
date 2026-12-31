@@ -50,7 +50,7 @@ function apply(player: Player, character: Model) {
   const gui = new Instance("BillboardGui");
   gui.Name = "Nametag";
   gui.Size = UDim2.fromOffset(200, 62);
-  gui.StudsOffsetWorldSpace = new Vector3(0, 2.2, 0);
+  gui.StudsOffsetWorldSpace = new Vector3(0, 5, 0);
   gui.MaxDistance = 60;
   gui.LightInfluence = 0;
   gui.Adornee = head;
