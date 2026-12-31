@@ -16,14 +16,14 @@ import { speedMultiplier } from "shared/game/status";
 // ============================================================
 
 const CONFIG = {
-  WalkSpeed: 16,
-  SprintSpeed: 26,
+  WalkSpeed: 16 * 1.1,
+  SprintSpeed: 26 * 1.075,
   SlideSpeed: 42,
   SlideTime: 0.75,
   DiveSpeed: 36,
   DiveUp: 38,
   Cooldown: 0.5,
-  killerSpeedMult: 1.23,
+  killerSpeedMult: 1.08,
 
   MaxStamina: 100,
   SprintDrain: 18,
