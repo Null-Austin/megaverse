@@ -58,9 +58,6 @@
       },
       "Animations":{
         "$path": "game/workspace/Animations.rbxm"
-      },
-      "MegaverseSign":{
-        "$path": "game/workspace/MegaverseSign.rbxm"
       }
     },
 
