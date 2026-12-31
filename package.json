@@ -9,7 +9,7 @@
     "build": "npm run build:script && npm run build:rojo",
     "watch": "rbxtsc build -w",
     "version": "npm run build && git add .",
-    "publish": "npm run build:script && dotenv -- rojo upload default.project.json --asset-id 117808426524965 --api-key \"$ROBLOX_API_TOKEN\"",
+    "publish:super-dev": "npm run build:script && dotenv -- rojo upload default.project.json --asset-id 117808426524965 --api-key \"$ROBLOX_API_TOKEN\"",
     "publish:dev": "npm run build:script && dotenv -- rojo upload default.project.json --asset-id 128712346030016 --api-key \"$ROBLOX_API_TOKEN\""
   },
   "keywords": [],

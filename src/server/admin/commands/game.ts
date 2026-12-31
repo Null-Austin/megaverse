@@ -81,7 +81,7 @@ export const gameCommands: AdminCommandModule[] = [
     "1 is normal. Lasts until they respawn.",
     "admin",
     { mult: { type: "number", label: "Multiplier", defaultValue: 2 } },
-    (target, args) => target.Character?.SetAttribute("AdminSpeed", num(args.mult, 1, 0, 6)),
+    (target, args) => target.Character?.SetAttribute("AdminSpeed", num(args.mult, 1, 0, math.huge)),
   ),
   each(
     "god",
