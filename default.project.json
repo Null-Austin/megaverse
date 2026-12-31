@@ -39,6 +39,9 @@
       "StarterCharacterScripts": {
         "$className": "StarterCharacterScripts",
         "$path": "out/clientCharacter"
+      },
+      "CharacterRigs":{
+        "$path":"game/StarterPlayer/CharacterRigs.rbxm"
       }
     },
 
@@ -75,6 +78,16 @@
       "$className": "SoundService",
       "$properties": {
         "RespectFilteringEnabled": true
+      }
+    },
+
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "Maps":{
+        "$path":"game/ServerStorage/Maps.rbxm"
+      },
+      "Tools":{
+        "$path":"game/ServerStorage/Tools.rbxm"
       }
     }
   }
