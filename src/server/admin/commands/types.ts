@@ -55,20 +55,61 @@ export interface AdminCommandModule {
   execute: (ctx: CommandContext) => void;
 }
 
+function pushUnique(targets: Player[], seen: Set<Player>, player: Player) {
+  if (!seen.has(player)) {
+    seen.add(player);
+    targets.push(player);
+  }
+}
+
+function resolveToken(token: string, fallbackSender: Player, targets: Player[], seen: Set<Player>) {
+  const trimmed = token.gsub("^%s+", "")[0].gsub("%s+$", "")[0];
+  if (trimmed === "") return;
+  const q = trimmed.lower();
+  if (q === "me" || q === "@me") {
+    pushUnique(targets, seen, fallbackSender);
+    return;
+  }
+  if (q === "all" || q === "@all") {
+    for (const p of Players.GetPlayers()) pushUnique(targets, seen, p);
+    return;
+  }
+  if (q === "others" || q === "@others") {
+    for (const p of Players.GetPlayers()) {
+      if (p !== fallbackSender) pushUnique(targets, seen, p);
+    }
+    return;
+  }
+  const exact = Players.FindFirstChild(trimmed) as Player | undefined;
+  if (exact) {
+    pushUnique(targets, seen, exact);
+    return;
+  }
+  const all = Players.GetPlayers();
+  const match =
+    all.find((p) => p.Name.lower() === q) ??
+    all.find((p) => p.Name.lower().sub(1, q.size()) === q || p.DisplayName.lower().sub(1, q.size()) === q);
+  if (match) pushUnique(targets, seen, match);
+}
+
 export function resolveTargetPlayers(rawWho: unknown, fallbackSender: Player): Player[] {
+  const targets: Player[] = [];
+  const seen = new Set<Player>();
   if (typeIs(rawWho, "table")) {
-    const targets: Player[] = [];
     for (const [, value] of pairs(rawWho as Record<string, unknown>)) {
       if (typeIs(value, "string")) {
-        const found = Players.FindFirstChild(value) as Player | undefined;
-        if (found) targets.push(found);
+        for (const part of value.split(",")) {
+          resolveToken(part, fallbackSender, targets, seen);
+        }
       }
     }
     return targets;
   }
   if (typeIs(rawWho, "string")) {
-    const found = Players.FindFirstChild(rawWho) as Player | undefined;
-    return found ? [found] : [];
+    for (const part of rawWho.split(",")) {
+      resolveToken(part, fallbackSender, targets, seen);
+    }
+    return targets;
   }
   return [fallbackSender];
 }

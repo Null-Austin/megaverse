@@ -1,6 +1,6 @@
 export const SETTINGS = {
   minPlayers: 2,
-  intermission: 20,
+  intermission: 60,
   introTime: 5,
   resultsTime: 8,
 
@@ -19,7 +19,7 @@ export const SETTINGS = {
   meterMax: 5,
 
   music: {
-    lobby: "",
+    lobby: "rbxassetid://142376088",
     chase: "",
     lms: "",
     disassembly: "",

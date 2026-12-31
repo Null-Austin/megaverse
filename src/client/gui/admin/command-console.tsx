@@ -79,9 +79,38 @@ function setStatus(msg: string, ok = true) {
 
 function findPlayer(partial: string): Player | undefined {
   const q = partial.lower();
-  if (q === "me") return Players.LocalPlayer;
+  if (q === "me" || q === "@me") return Players.LocalPlayer;
   const all = Players.GetPlayers();
   return all.find((p) => p.Name.lower() === q) ?? all.find((p) => p.Name.lower().sub(1, q.size()) === q || p.DisplayName.lower().sub(1, q.size()) === q);
+}
+
+function resolveTargetList(raw: string): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const add = (name: string) => {
+    if (!seen.has(name)) {
+      seen.add(name);
+      out.push(name);
+    }
+  };
+  for (const part of raw.split(",")) {
+    const trimmed = part.gsub("^%s+", "")[0].gsub("%s+$", "")[0];
+    if (trimmed === "") continue;
+    const q = trimmed.lower();
+    if (q === "me" || q === "@me") {
+      add(Players.LocalPlayer.Name);
+    } else if (q === "all" || q === "@all") {
+      for (const p of Players.GetPlayers()) add(p.Name);
+    } else if (q === "others" || q === "@others") {
+      for (const p of Players.GetPlayers()) {
+        if (p !== Players.LocalPlayer) add(p.Name);
+      }
+    } else {
+      const p = findPlayer(trimmed);
+      add(p ? p.Name : trimmed);
+    }
+  }
+  return out;
 }
 
 function splitTokens(raw: string): string[] {
@@ -245,14 +274,20 @@ export const CommandConsoleController = {
         if (val !== undefined) {
           const optType = typeIs(opt, "table") && "type" in opt ? (opt as { type?: string }).type : undefined;
           if (optType === "player" || optType === "players") {
-            if (val.lower() === "me" || val.lower() === "@me") {
-              args[k] = optType === "players" ? [Players.LocalPlayer.Name] : Players.LocalPlayer.Name;
-            } else if (val.lower() === "all" || val.lower() === "@all") {
-              args[k] = Players.GetPlayers().map((p) => p.Name);
-            } else {
-              const p = findPlayer(val);
-              args[k] = optType === "players" ? [p ? p.Name : val] : p ? p.Name : val;
+            let targetRaw = val;
+            if (optType === "players") {
+              while (idx + 1 < rest.size()) {
+                const nextTok = rest[idx + 1];
+                if (targetRaw.sub(targetRaw.size(), targetRaw.size()) === "," || nextTok.sub(1, 1) === ",") {
+                  targetRaw = `${targetRaw}${nextTok}`;
+                  idx += 1;
+                } else {
+                  break;
+                }
+              }
             }
+            const resolved = resolveTargetList(targetRaw);
+            args[k] = optType === "players" ? resolved : resolved[0] ?? val;
           } else if (optType === "number") {
             args[k] = tonumber(val) ?? val;
           } else if (optType === "boolean") {
@@ -352,8 +387,6 @@ export function CommandConsole() {
     return () => conn.Disconnect();
   }, [state.barOpen, ghost]);
 
-  if (!authorized) return undefined;
-
   const categories = useMemo(() => {
     const set = new Set<string>();
     catalog.forEach((c) => set.add(c.category));
@@ -361,6 +394,8 @@ export function CommandConsole() {
     set.forEach((v) => out.push(v));
     return out;
   }, [catalog]);
+
+  if (!authorized) return undefined;
 
   const filtered = catalog.filter((c) => {
     if (cat !== "all" && c.category !== cat) return false;

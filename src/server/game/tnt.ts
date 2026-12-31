@@ -5,7 +5,6 @@ import { playSound } from "./state";
 // TNT from the TNT Test place, rebuilt so the server decides everything: where it goes
 // (just in front of you), how often, and how many can be fizzing at once.
 const TOOL = "TNT";
-const COOLDOWN = 8;
 const FUSE = 4;
 const MAX_LIVE = 4;
 
@@ -15,7 +14,6 @@ const FACES: Array<[Enum.NormalId, number]> = [
   [Enum.NormalId.Right, 48005067], [Enum.NormalId.Top, 48005073], [Enum.NormalId.Bottom, 48005064],
 ];
 
-const last = new Map<Player, number>();
 let live = 0;
 
 function boom(at: CFrame) {
@@ -71,8 +69,7 @@ function use(tool: Tool) {
   const character = tool.Parent as Model;
   const player = Players.GetPlayerFromCharacter(character);
   const root = character?.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
-  if (!player || !root || live >= MAX_LIVE || os.clock() - (last.get(player) ?? -COOLDOWN) < COOLDOWN) return;
-  last.set(player, os.clock());
+  if (!player || !root || live >= MAX_LIVE) return;
   const ahead = root.CFrame.LookVector.mul(new Vector3(1, 0, 1)).Unit;
   boom(new CFrame(root.Position.add(ahead.mul(6)).add(new Vector3(0, 1, 0))));
 }
@@ -116,5 +113,5 @@ export function startTnt() {
   };
   Players.PlayerAdded.Connect(join);
   for (const player of Players.GetPlayers()) join(player);
-  Players.PlayerRemoving.Connect((player) => last.delete(player));
+  // no per-player timeout restriction (admin-only tool)
 }

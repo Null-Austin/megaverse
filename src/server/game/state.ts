@@ -44,11 +44,16 @@ export function canAct(player: Player) {
   return !hasStatus(character, "Stun") && !hasStatus(character, "Ragdoll") && !hasStatus(character, "Helpless") && !hasStatus(character, "Rooted");
 }
 
-export function killerPlayer(): Player | undefined {
+export function killerPlayers(): Player[] {
+  const list: Player[] = [];
   for (const [player, def] of fighters) {
-    if (def.side === "killer") return player;
+    if (def.side === "killer") list.push(player);
   }
-  return undefined;
+  return list;
+}
+
+export function killerPlayer(): Player | undefined {
+  return killerPlayers()[0];
 }
 
 export function survivors(): Player[] {

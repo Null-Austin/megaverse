@@ -11,14 +11,14 @@ export const startRoundCommand: AdminCommandModule = {
     name: "Start Round",
     category: "round",
     permission: "admin",
-    description: "Skip the intermission. Works alone for testing. Pick someone to be the killer.",
+    description: "Skip the intermission. Works alone for testing. Pick one or more players to be killers.",
     options: {
-      killer: { type: "players", label: "Killer", choices: [] },
+      killer: { type: "players", label: "Killers", choices: [] },
     },
   },
   execute: ({ executor, args, log }) => {
-    const killer = args.killer !== undefined ? resolveTargetPlayers(args.killer, executor)[0] : undefined;
-    control()?.Fire("start", killer);
+    const killers = args.killer !== undefined ? resolveTargetPlayers(args.killer, executor) : [];
+    control()?.Fire("start", killers);
     log("Starting a round.", "success");
   },
 };

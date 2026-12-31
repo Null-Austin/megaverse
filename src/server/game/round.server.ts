@@ -19,7 +19,7 @@ import { startShop } from "../economy/shop";
 import { startSplats } from "../economy/splats";
 import { loadMap, openExits, unloadMap } from "./map";
 import { confettiForAll, sacredCheese } from "./silly";
-import { banner, debrisFolder, effects, fighters, killerPlayer, match, rootOf, survivors } from "./state";
+import { banner, debrisFolder, effects, fighters, killerPlayer, killerPlayers, match, rootOf, survivors } from "./state";
 
 // poked by the admin commands
 const control = new Instance("BindableEvent");
@@ -28,7 +28,7 @@ control.Parent = ReplicatedStorage;
 
 let forceStart = false;
 let forceEnd = false;
-let forcedKiller: Player | undefined;
+let forcedKillers: Player[] = [];
 
 control.Event.Connect((action: unknown, who: unknown, extra: unknown) => {
   const inRound = match.GetAttribute("Phase") === "round";
@@ -46,13 +46,23 @@ control.Event.Connect((action: unknown, who: unknown, extra: unknown) => {
     const root = rootOf(who);
     if (!def || !root) return;
     // swapping out the only killer would just end the round
-    if (def.side !== "killer" && killerPlayer() === who && Players.GetPlayers().size() > 1) return;
+    if (def.side !== "killer" && fighters.get(who)?.side === "killer" && killerPlayers().size() <= 1 && Players.GetPlayers().size() > 1) return;
     resetCooldowns(who);
     setRole(who, def.side);
     spawnFighter(who, def, root.CFrame);
   } else if (action === "start") {
     forceStart = true;
-    forcedKiller = typeIs(who, "Instance") && who.IsA("Player") ? who : undefined;
+    if (typeIs(who, "table")) {
+      const picked: Player[] = [];
+      for (const [, value] of pairs(who as Record<string, unknown>)) {
+        if (typeIs(value, "Instance") && value.IsA("Player")) picked.push(value);
+      }
+      forcedKillers = picked;
+    } else if (typeIs(who, "Instance") && who.IsA("Player")) {
+      forcedKillers = [who];
+    } else {
+      forcedKillers = [];
+    }
   } else if (action === "end") {
     forceEnd = true;
   }
@@ -73,11 +83,19 @@ function playing() {
   return Players.GetPlayers().filter((p) => p.GetAttribute("StaffMode") !== true);
 }
 
-function chooseKiller(list: Player[]): Player | undefined {
-  if (forcedKiller && list.includes(forcedKiller)) return forcedKiller;
+function chooseKillers(list: Player[]): Player[] {
+  const seen = new Set<Player>();
+  const forced: Player[] = [];
+  for (const player of forcedKillers) {
+    if (list.includes(player) && !seen.has(player)) {
+      seen.add(player);
+      forced.push(player);
+    }
+  }
+  if (forced.size() > 0) return forced;
   // testing alone: you are a survivor unless you picked yourself
-  if (list.size() < 2) return undefined;
-  // most malice goes next, ties are random
+  if (list.size() < 2) return [];
+  // most malice goes next, ties are random (normal rounds only pick one killer)
   let best: Player[] = [];
   let top = -1;
   for (const player of list) {
@@ -89,7 +107,7 @@ function chooseKiller(list: Player[]): Player | undefined {
       best.push(player);
     }
   }
-  return best[math.random(0, best.size() - 1)];
+  return [best[math.random(0, best.size() - 1)]];
 }
 
 
@@ -154,8 +172,7 @@ function spawnFighter(player: Player, def: CharacterDef, at: CFrame) {
       if (root.Parent) dropAll(player, root.Position);
       else clearItems(player);
       banner(`${player.DisplayName} died`);
-      const killer = killerPlayer();
-      if (killer) award(killer, 20, `Erased ${player.DisplayName}`);
+      for (const killer of killerPlayers()) award(killer, 20, `Erased ${player.DisplayName}`);
     }
     task.delay(Players.RespawnTime, () => {
       if (player.Parent && !fighters.has(player)) setRole(player, "spectator");
@@ -184,8 +201,8 @@ function checkLms(startingSurvivors: number) {
   match.SetAttribute("EndsAt", Workspace.GetServerTimeNow() + SETTINGS.lmsTime);
   banner(special ? "DISASSEMBLY" : "THE HUNT : MEGA FINAL");
 
-  // highlight both so it actually ends
-  for (const player of [last, killer]) {
+  // highlight the survivor and killers so it actually ends
+  for (const player of [last, ...killerPlayers()]) {
     const character = player?.Character;
     if (!character) continue;
     const mark = new Instance("Highlight");
@@ -197,25 +214,26 @@ function checkLms(startingSurvivors: number) {
 }
 
 function runRound(list: Player[]) {
-  const killer = chooseKiller(list);
-  forcedKiller = undefined;
+  const chosenKillers = chooseKillers(list);
+  forcedKillers = [];
+  const killerSet = new Set<Player>(chosenKillers);
 
   for (const player of list) {
     player.SetAttribute("Escaped", false);
-    const side: Side = player === killer ? "killer" : "survivor";
+    const side: Side = killerSet.has(player) ? "killer" : "survivor";
     setRole(player, side);
     const profile = getProfile(player);
     const equipped = side === "killer" ? profile?.killer : profile?.survivor;
     player.SetAttribute("Pick", equipped ?? charactersFor(side)[0].id);
   }
 
-  match.SetAttribute("Killer", killer?.DisplayName ?? "Nobody");
-  match.SetAttribute("KillerAs", killer?.GetAttribute("Pick") as string | undefined);
+  match.SetAttribute("Killer", chosenKillers.size() > 0 ? chosenKillers.map((k) => k.DisplayName).join(", ") : "Nobody");
+  match.SetAttribute("KillerAs", chosenKillers[0]?.GetAttribute("Pick") as string | undefined);
   setPhase("intro", SETTINGS.introTime);
   task.wait(SETTINGS.introTime);
 
   const map = loadMap();
-  if (!map || (killer && !killer.Parent)) return;
+  if (!map || (chosenKillers.size() > 0 && chosenKillers.every((k) => !k.Parent))) return;
 
   setPhase("loading");
   match.SetAttribute("LMS", false);
@@ -241,7 +259,8 @@ function runRound(list: Player[]) {
 
   // don't start a round that already has a winner
   const solo = list.size() < 2;
-  if (fighters.size() === 0 || (!solo && (!killerPlayer() || survivors().size() === 0))) {
+  const allKillers = chosenKillers.size() > 0 && chosenKillers.size() >= list.size();
+  if (fighters.size() === 0 || (!solo && !allKillers && (!killerPlayer() || survivors().size() === 0))) {
     warn("round cancelled: somebody didn't spawn, check the warnings above");
     banner("Round cancelled, spawning broke");
     return;
@@ -249,7 +268,7 @@ function runRound(list: Player[]) {
 
   const startingSurvivors = survivors().size();
   // your turn is used up
-  if (killer) edit(killer, (profile) => (profile.malice = 1));
+  for (const killer of chosenKillers) edit(killer, (profile) => (profile.malice = 1));
   const pointsBefore = new Map<Player, number>();
   for (const player of list) pointsBefore.set(player, getProfile(player)?.points ?? 0);
 
@@ -280,7 +299,7 @@ function runRound(list: Player[]) {
 
   while (!forceEnd) {
     task.wait(0.25);
-    if (solo ? fighters.size() === 0 : !killerPlayer() || survivors().size() === 0) break;
+    if (solo ? fighters.size() === 0 : !killerPlayer() || (!allKillers && survivors().size() === 0)) break;
     checkLms(startingSurvivors);
 
     if (!openedSeen && match.GetAttribute("ExitsOpen") === true) {
@@ -300,7 +319,7 @@ function runRound(list: Player[]) {
   }
 
   const lived = survivors().size() + ((match.GetAttribute("Escaped") as number) ?? 0);
-  const killerGone = killer === undefined || killerPlayer() === undefined;
+  const killerGone = chosenKillers.size() === 0 || killerPlayer() === undefined;
   setPhase("results", SETTINGS.resultsTime);
 
   const survivorsWon = lived > 0 || killerGone;
@@ -308,7 +327,7 @@ function runRound(list: Player[]) {
 
   for (const player of list) {
     if (!player.Parent) continue;
-    const isKiller = player === killer;
+    const isKiller = killerSet.has(player);
     // 10 for playing, 40 more for making it
     const made = player.GetAttribute("Escaped") === true || (fighters.has(player) && !isKiller);
     let malice = 0;
