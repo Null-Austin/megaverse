@@ -7,7 +7,7 @@
     "build:script": "node scripts/update-version.mjs && rbxtsc build",
     "build": "npm run build:script&&npm run build:rojo",
     "watch": "rbxtsc build -w",
-    "version": "npm run build && git add src/shared/version.ts",
+    "version": "npm run build && git add *",
     "build:rojo": "rojo build --output build/build.rbxl"
   },
   "keywords": [],
