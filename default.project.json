@@ -85,8 +85,10 @@
       }
     },
     "Lighting": {
+      "$className": "Lighting",
       "$properties": {
-        "LightingStyle": "Realistic"
+        "LightingStyle": "Realistic",
+        "ClockTime": 0
       }
     }
   }

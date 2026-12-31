@@ -1,7 +1,7 @@
 - [X] Set poison icon to 131699978895858
 - [ ] REMOVE SHIFTLOCK
 - [ ] Remove cheese from lobby
-- [ ] Set time to night
+- [X] Set time to night
 - [ ] Better music
 - [ ] Chase music
 - [ ] Add breathing sounds
