@@ -23,6 +23,81 @@ let gripUntil = 0;
 let gripNormal: Vector3 | undefined;
 let ragdolled = false;
 
+// vaulting and mantling: a short scripted curve from here to over (or onto) the ledge
+let vault: { from: CFrame; control: Vector3; to: Vector3; t: number; length: number; exit: Vector3 } | undefined;
+
+function tryVault(): boolean {
+  if (!character || !humanoid || !root || vault) return false;
+  const move = humanoid.MoveDirection;
+  if (move.Magnitude < 0.1) return false;
+  const forward = new Vector3(move.X, 0, move.Z).Unit;
+
+  const params = new RaycastParams();
+  params.FilterType = Enum.RaycastFilterType.Exclude;
+  params.FilterDescendantsInstances = [character];
+  params.RespectCanCollide = true;
+
+  // feet to root centre. R6 has no HipHeight
+  const rootHeight = humanoid.RigType === Enum.HumanoidRigType.R6 ? 3 : humanoid.HipHeight + root.Size.Y / 2;
+  const origin = root.Position;
+  const feet = origin.Y - rootHeight;
+
+  let face: RaycastResult | undefined;
+  for (const height of [1, 2.6]) {
+    face = Workspace.Raycast(new Vector3(origin.X, feet + height, origin.Z), forward.mul(3.2), params);
+    if (face) break;
+  }
+  if (!face || math.abs(face.Normal.Y) > 0.3 || !face.Instance.Anchored) return false;
+
+  const down = (ahead: number) => {
+    const at = face!.Position.add(forward.mul(ahead));
+    return Workspace.Raycast(new Vector3(at.X, feet + 7.5, at.Z), new Vector3(0, -12, 0), params);
+  };
+
+  const lip = down(0.3);
+  if (!lip) return false;
+  const height = lip.Position.Y - feet;
+  if (height < 1.2 || height > 6.5) return false;
+
+  const beyond = down(2.8);
+  const vaulting = height <= 4.5 && beyond !== undefined && beyond.Position.Y < lip.Position.Y - 1;
+  const landing = vaulting ? beyond!.Position : down(1.4)?.Position;
+  if (!landing) return false;
+
+  const to = landing.add(new Vector3(0, rootHeight + 0.1, 0));
+  // room to stand at the far end, and nothing overhead on the way up
+  if (Workspace.Raycast(landing.add(new Vector3(0, 0.1, 0)), new Vector3(0, 4.5, 0), params)) return false;
+  if (Workspace.Raycast(origin, new Vector3(0, math.max(lip.Position.Y + 2.5 - origin.Y, 1), 0), params)) return false;
+
+  const peak = lip.Position.Y + rootHeight * (vaulting ? 0.75 : 1) + 0.3;
+  const mid = vaulting ? face.Position.add(forward.mul(0.6)) : face.Position.sub(forward.mul(0.8));
+  vault = {
+    from: CFrame.lookAt(origin, origin.add(forward)),
+    control: new Vector3(mid.X, 2 * peak - (origin.Y + to.Y) / 2, mid.Z),
+    to,
+    t: 0,
+    length: vaulting ? 0.36 : 0.5,
+    exit: forward.mul(vaulting ? 18 : 6),
+  };
+  character.SetAttribute("Vaulting", true);
+  return true;
+}
+
+function stepVault(dt: number) {
+  if (!vault || !root || !character) return;
+  vault.t = math.min(vault.t + dt / vault.length, 1);
+  const t = vault.t;
+  const a = vault.from.Position.Lerp(vault.control, t);
+  const b = vault.control.Lerp(vault.to, t);
+  root.CFrame = vault.from.Rotation.add(a.Lerp(b, t));
+  root.AssemblyAngularVelocity = Vector3.zero;
+  root.AssemblyLinearVelocity = t < 1 ? Vector3.zero : vault.exit;
+  if (t >= 1) {
+    vault = undefined;
+    character.SetAttribute("Vaulting", undefined);
+  }
+}
+
 function def(): CharacterDef | undefined {
   return getCharacter(character?.GetAttribute("CharacterId"));
 }
@@ -51,13 +126,17 @@ function kick(normal: Vector3) {
   gripUntil = 0;
   gripNormal = undefined;
   lastWall = normal;
-  root.AssemblyLinearVelocity = normal.mul(32).add(new Vector3(0, 48, 0));
+  root.AssemblyLinearVelocity = normal.mul(32).add(new Vector3(0, 28, 0));
 }
 
 function jumpPressed() {
   if (!humanoid || !root || humanoid.Health <= 0) return;
+  if (!character || vault) return;
+  if (hasStatus(character, "Stun") || hasStatus(character, "Ragdoll") || hasStatus(character, "Rooted")) return;
+  if (!gripNormal && tryVault()) return;
+  // vaulting works in the lobby too, the rest is for characters in a round
   const info = def();
-  if (!info || !character || hasStatus(character, "Stun") || hasStatus(character, "Ragdoll")) return;
+  if (!info) return;
 
   if (gripNormal) {
     kick(gripNormal);
@@ -80,7 +159,7 @@ function jumpPressed() {
   if (info.side === "killer" && !doubleUsed) {
     doubleUsed = true;
     const v = root.AssemblyLinearVelocity;
-    root.AssemblyLinearVelocity = new Vector3(v.X, 50, v.Z);
+    root.AssemblyLinearVelocity = new Vector3(v.X, 30, v.Z);
   }
 }
 
@@ -117,6 +196,7 @@ function onCharacter(model: Model) {
   gripNormal = undefined;
   lastWall = undefined;
   ragdolled = false;
+  vault = undefined;
 
   humanoid.StateChanged.Connect((_, state) => {
     if (state === Enum.HumanoidStateType.Jumping) jumpedAt = os.clock();
@@ -138,6 +218,19 @@ player.CharacterAdded.Connect(onCharacter);
 RunService.Heartbeat.Connect((dt) => {
   if (!character || !humanoid || !root || humanoid.Health <= 0) return;
   const info = def();
+  if (vault) {
+    if (hasStatus(character, "Stun") || hasStatus(character, "Ragdoll")) {
+      vault = undefined;
+      character.SetAttribute("Vaulting", undefined);
+    } else {
+      stepVault(dt);
+      return;
+    }
+  }
+  // grounded, human-sized jumps. walls get vaulted instead of hopped
+  humanoid.UseJumpPower = false;
+  const held = hasStatus(character, "Stun") || hasStatus(character, "Rooted") || hasStatus(character, "Ragdoll");
+  humanoid.JumpHeight = held ? 0 : info?.jump === "Light" ? 4 : 3.2;
   if (!info) return;
 
   const down = hasStatus(character, "Ragdoll");
@@ -152,9 +245,6 @@ RunService.Heartbeat.Connect((dt) => {
   }
 
   const stuck = down || hasStatus(character, "Stun") || hasStatus(character, "Rooted");
-  humanoid.UseJumpPower = true;
-  humanoid.JumpPower = stuck ? 0 : info.jump === "Light" ? 60 : 48;
-
   if (gripNormal) {
     if (os.clock() > gripUntil || stuck) {
       lastWall = gripNormal;
@@ -169,7 +259,7 @@ RunService.Heartbeat.Connect((dt) => {
   const v = root.AssemblyLinearVelocity;
 
   if (info.jump === "Boost" && os.clock() - jumpedAt < 0.28 && os.clock() - lastRequest < 0.1) {
-    root.AssemblyLinearVelocity = v.add(new Vector3(0, 110 * dt, 0));
+    root.AssemblyLinearVelocity = v.add(new Vector3(0, 40 * dt, 0));
   } else if (info.fall === "Flutter" && v.Y < -26) {
     root.AssemblyLinearVelocity = new Vector3(v.X, -26, v.Z);
   } else if (info.fall === "Glitched" && v.Y < 0) {

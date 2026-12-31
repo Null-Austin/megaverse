@@ -152,6 +152,9 @@ const animator = humanoid.WaitForChild("Animator") as Animator;
 const IS_R6 = humanoid.RigType === Enum.HumanoidRigType.R6;
 const IDS = IS_R6 ? IDS_R6 : IDS_R15;
 
+// loading tracks before the rig is in the world fails now and then, mostly on R15 avatars
+while (!character.IsDescendantOf(Workspace)) character.AncestryChanged.Wait();
+
 for (const track of animator.GetPlayingAnimationTracks()) {
   track.Stop(0);
 }
@@ -164,6 +167,10 @@ let action: Action | undefined;
 let actionStart = 0;
 let actionDir = Vector3.zero;
 let airTime = 0;
+let fallTime = 0;
+let landDip = 0;
+let running = false;
+let smoothSpeed = CONFIG.WalkSpeed;
 
 let readyAt = 0;
 let jumpUntil = 0;
@@ -323,6 +330,8 @@ interface BodyRecord {
   dir: Vector3;
   reversed: boolean;
   saved: Map<Instance, SavedTransform>;
+  elbow: number;
+  dust?: ParticleEmitter;
 }
 
 const records = new Map<Model, BodyRecord>();
@@ -336,6 +345,7 @@ function getRecord(model: Model): BodyRecord {
       waist: CFrame.identity,
       dir: new Vector3(0, 0, -1),
       reversed: false,
+      elbow: 0,
       saved: new Map<Instance, SavedTransform>(),
     };
 
@@ -479,7 +489,7 @@ function targetPose(
 
     legs = math.clamp(legs, -1.4, 1.4);
 
-    const lean = speed > CONFIG.WalkSpeed + 3 ? 12 : 4;
+    const lean = speed > CONFIG.WalkSpeed + 3 ? 15 : 4;
 
     const hips = CFrame.fromAxisAngle(
       tiltAxis,
@@ -541,8 +551,41 @@ function remoteMode(
   return flat.Magnitude > 5 ? "slide" : undefined;
 }
 
+// white kicked-up dust. every client makes its own, so it shows for everyone
+function getDust(record: BodyRecord, rootPart: BasePart, feet: number): ParticleEmitter {
+  if (record.dust && record.dust.IsDescendantOf(rootPart)) return record.dust;
+
+  const at = new Instance("Attachment");
+  at.Name = "Dust";
+  at.Position = new Vector3(0, -feet, 0.8);
+  at.Parent = rootPart;
+
+  const dust = new Instance("ParticleEmitter");
+  dust.Texture = "rbxasset://textures/particles/smoke_main.dds";
+  dust.Color = new ColorSequence(Color3.fromRGB(240, 238, 232));
+  dust.Size = new NumberSequence([new NumberSequenceKeypoint(0, 0.7), new NumberSequenceKeypoint(1, 3)]);
+  dust.Transparency = new NumberSequence([new NumberSequenceKeypoint(0, 0.35), new NumberSequenceKeypoint(1, 1)]);
+  dust.Lifetime = new NumberRange(0.35, 0.65);
+  dust.Speed = new NumberRange(3, 7);
+  dust.SpreadAngle = new Vector2(35, 35);
+  dust.RotSpeed = new NumberRange(-60, 60);
+  dust.Rotation = new NumberRange(0, 360);
+  dust.Drag = 3;
+  dust.Acceleration = new Vector3(0, 2, 0);
+  dust.EmissionDirection = Enum.NormalId.Back;
+  dust.Enabled = false;
+  dust.Parent = at;
+
+  record.dust = dust;
+  return dust;
+}
+
 function poseStep(dt: number): void {
   const alpha = 1 - math.exp(-14 * dt);
+
+  for (const [model] of records) {
+    if (!model.Parent) records.delete(model);
+  }
 
   for (const other of Players.GetPlayers()) {
     const model = other.Character;
@@ -570,6 +613,8 @@ function poseStep(dt: number): void {
 
     let hips = CFrame.identity;
     let waist = CFrame.identity;
+    let elbow = 0;
+    let dustRate = 0;
 
     const state = otherHumanoid.GetState();
 
@@ -601,6 +646,15 @@ function poseStep(dt: number): void {
         landed = rise < 2;
       }
 
+      const v = otherRoot.AssemblyLinearVelocity;
+      const flatSpeed = new Vector3(v.X, 0, v.Z).Magnitude;
+      if (mode === "slide") {
+        dustRate = 70;
+      } else if (!mode && grounded && math.abs(v.Y) < 4 && flatSpeed > CONFIG.WalkSpeed + 3) {
+        elbow = model.FindFirstChildOfClass("Tool") ? 0 : 55;
+        dustRate = 7;
+      }
+
       [hips, waist] = targetPose(
         record,
         otherRoot,
@@ -613,6 +667,14 @@ function poseStep(dt: number): void {
 
     record.root = record.root.Lerp(hips, alpha);
     record.waist = record.waist.Lerp(waist, alpha);
+    record.elbow += (elbow - record.elbow) * alpha;
+
+    if (dustRate > 0 || record.dust) {
+      const feet = otherR6 ? 2.9 : otherHumanoid.HipHeight + otherRoot.Size.Y / 2 - 0.2;
+      const dust = getDust(record, otherRoot, feet);
+      dust.Rate = dustRate;
+      dust.Enabled = dustRate > 0;
+    }
 
     if (otherR6) {
       applyOffset(
@@ -636,6 +698,9 @@ function poseStep(dt: number): void {
         findJoint(model, "UpperTorso", "Waist"),
         record.waist,
       );
+      const bend = CFrame.Angles(math.rad(record.elbow), 0, 0);
+      applyOffset(record, findJoint(model, "RightLowerArm", "RightElbow"), bend);
+      applyOffset(record, findJoint(model, "LeftLowerArm", "LeftElbow"), bend);
     }
   }
 }
@@ -983,9 +1048,12 @@ function update(dt: number): void {
     }
   }
 
-  if (action && mult === 0) endAction();
+  const vaulting = character.GetAttribute("Vaulting") === true;
+  if (action && (mult === 0 || vaulting)) endAction();
 
-  humanoid.WalkSpeed = walkSpeed * mult;
+  // ease in and out of top speed. slides stay snappy
+  smoothSpeed = action ? walkSpeed : smoothSpeed + (walkSpeed - smoothSpeed) * (1 - math.exp(-9 * dt));
+  humanoid.WalkSpeed = smoothSpeed * mult;
 
   // --------------------------------------------------------
   // ANIMATION SELECTION
@@ -1007,7 +1075,13 @@ function update(dt: number): void {
   let wanted = "idle";
   let fade = 0.2;
 
-  if (action === "slide") {
+  // small bumps and steps shouldn't flick into the fall animation
+  fallTime = humanoidState === State.Freefall ? fallTime + dt : 0;
+
+  if (vaulting) {
+    wanted = "climb";
+    fade = 0.08;
+  } else if (action === "slide") {
     wanted = "slide";
     fade = 0.1;
   } else if (action) {
@@ -1026,7 +1100,8 @@ function update(dt: number): void {
     fade = 0.3;
   } else if (
     humanoidState === State.Jumping ||
-    humanoidState === State.Freefall
+    now < jumpUntil ||
+    fallTime > 0.18
   ) {
     wanted = now < jumpUntil
       ? "jump"
@@ -1052,6 +1127,7 @@ function update(dt: number): void {
     }
   }
 
+  const newMove = wanted === "move" && animState !== "move";
   setState(wanted, fade);
 
   // --------------------------------------------------------
@@ -1061,38 +1137,34 @@ function update(dt: number): void {
   if (wanted === "move") {
     const x = (speed / 16) / heightScale;
 
-    let walkWeight = 0.0001;
-    let runWeight = 0.0001;
     let rate = 1;
+    const wasRunning = running;
+    // two thresholds, so hovering around one speed can't flip the gait every frame.
+    // blending walk and run half and half is what made the sprint look broken
+    running = !IS_R6 && (running ? x > 0.95 : x > 1.15);
 
     if (IS_R6) {
       // R6 shares walk/run asset, scale cadence directly to ground speed
-      walkWeight = 1;
-      runWeight = 0.0001;
       rate = math.clamp(x, 0.35, 1.85);
-    } else if (x <= 0.85) {
-      walkWeight = 1;
-      rate = math.clamp(x / 0.85, 0.4, 1.25);
-    } else if (x < 1.25) {
-      runWeight = (x - 0.85) / 0.4;
-      walkWeight = 1 - runWeight;
-      rate = 1 + runWeight * 0.15;
+    } else if (running) {
+      rate = math.clamp(x / 1.35, 0.8, 1.45);
     } else {
-      runWeight = 1;
-      rate = math.clamp(x / 1.25, 0.9, 1.55);
+      rate = math.clamp(x / 0.85, 0.4, 1.35);
     }
 
     if (getRecord(character).reversed) {
       rate = -rate;
     }
 
-    getTrack("walk").AdjustWeight(walkWeight);
-    getTrack("run").AdjustWeight(runWeight);
+    if (running !== wasRunning || newMove) {
+      getTrack("walk").AdjustWeight(running ? 0.0001 : 1, 0.2);
+      getTrack("run").AdjustWeight(running ? 1 : 0.0001, 0.2);
+    }
 
     setSpeed(rate, "walk", "run");
   } else if (wanted === "climb") {
     setSpeed(
-      velocity.Y / (5 * heightScale),
+      vaulting ? 1.8 : velocity.Y / (5 * heightScale),
       "climb",
     );
   } else if (wanted === "swim") {
@@ -1123,6 +1195,9 @@ function update(dt: number): void {
 
   camera.FieldOfView +=
     (fov - camera.FieldOfView) * alpha;
+
+  landDip *= math.exp(-9 * dt);
+  cameraDrop += landDip;
 
   humanoid.CameraOffset = humanoid.CameraOffset.Lerp(
     new Vector3(0, -cameraDrop, 0),
@@ -1240,11 +1315,16 @@ function cleanup(): void {
     camera.FieldOfView = CONFIG.FOV;
   }
 
-  records.delete(character);
+  for (const [, record] of records) record.dust?.Parent?.Destroy();
+  records.clear();
 }
 
 connections.push(
   humanoid.StateChanged.Connect((_, newState) => {
+    if (newState === State.Landed) {
+      landDip = math.clamp(-root.AssemblyLinearVelocity.Y / 50, 0, 1.2);
+    }
+
     if (newState === State.Jumping) {
       jumpUntil = os.clock() + 0.31;
 
