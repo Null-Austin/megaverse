@@ -1,0 +1,68 @@
+- [X] Set poison icon to 131699978895858
+- [ ] REMOVE SHIFTLOCK
+- [ ] Remove cheese from lobby
+- [ ] Set time to night
+- [ ] Better music
+- [ ] Chase music
+- [ ] Add breathing sounds
+- [ ] Bring jump height up some
+- [ ] Replace the Sentry model
+- [ ] Sword command to give 47433 and rocket launcher 47637 also add to tools
+- [ ] Add a command to insert objects: some default objects include 59524622 6433323089 59524676 6418230807 59524606 6433272094 6418221666 6418234850 59524699 6418239833 6433330180 248210662 125896025 AND add a preview image to the admin panel if using a preset
+- [ ] set sprint for controller to lb
+- [ ] Fix names tags not appropriately above heads
+- [ ] Remove cooldowns from bacon
+- [ ] Make survivors STRONGER
+- [ ] add a charge timer to bacon
+- [ ] add goala cola (gives you speed (effect image id is 84170927140151 for speed & nausea))]
+- [ ] Add weakness, more suseptable to damage and a command: image id is 75332170727281
+- [ ] Add a command to give everyone a random tool
+- [ ] Command to change time
+- [ ] A fun command that tweens the time so basically until you stop it, it slowly gets faster and faster where days and nights go by super fast kinda like speeding up time but only for the lighting
+- [ ] command to enable friendly file
+- [ ] add fun commands like applying double jump to everyone and setting how many jumps double jump can do; also changing max vault height / removing it (same command); and a command to set global cooldowns multiplier (global as in everyone in server)
+- [ ] Better commands such as aliases and when typing in ; this is doesnt stop showing the prefil information after you type the first word
+- [ ] REMOVE LIMITS FROM ADMIN COMMANDS like limiting max poisons to 5, limiting speed, limiting size, ect its fucking admin or even settings players money and stuff to negatives is a restriction. also set all trolling commands to be admin+ and no moderators
+- [ ] Add a command for buddies+ that gives the client, CLIENT sided admin / cheats although its based on admin, how about infinity yield? asset id is 106615031159416 and just require() it on the client and it runs
+- [ ] Add a med bag
+- [ ] Add a stun ability to survivors
+- [ ] Add flashbangs, increase haylo's flash duration a bit and make the flashbangs about 2x long as haylos and make it a meaningful length but not broken
+- [ ] Freezeray: a one time use tool that freezes the slasher into a block of ice for 3 seconds
+- [ ] Add a blood trail
+- [ ] Add stagger when you jump from a high place (1.3x your player height and based on chance although increase higher you jump; killers do NOT get this effect)
+- [ ] Whenever anyone gets stunned ragdol them
+- [ ] if you hold jump you jump a bit further
+- [ ] Crouching
+- [ ] Ways to block hits
+- [ ] fix picking up items
+- [ ] fix tasks for mobile and console
+  - [ ] For proximity prompts make sure dont show coregui one (it does sometimes) and add a way and a new button for console and mobile (insert ids here for both)
+- [ ] when running into a wall automatically vault it; but make sure they are trying to do so.  taller walls can wall jump
+- [ ] Vaulting over a wall takes 10 energy and has a TINY cooldown; and vaulting over a mini wall only takes 3 energy and a tiny bit longer cooldown / dont claim energy while vaulting or slinding and slow down stamina regeneration and add a debuff when you hit 0 for both slasher and survivor
+- [ ] HEAVILY SLASHER SIDED; FIX THIS
+- [ ] Survivors dont win when time is over, initally open doors for around 45 seconds and then if anyone makes it out, survivors win otherwise slashers wins
+- [ ] automatically give lms capabilities when theres only 2 players in the game
+- [ ] Let all slashers pull players towards them although a 25 second cooldown (also slows donw the player for about .3 seconds) but make it where survivors can block it specifically every survivor can without anything special
+- [ ] Add camera shake and motion blur and better looking graphics
+- [ ] accessibility options for colorblindness
+- [ ] Character levels and custom skins at certain levels
+- [ ] Skin packs
+- [ ] NO P2W
+- [ ] Unique executions for each slasher
+- [ ] Add a command that lets you see another player's ui and a option to render what they can see using a viewframe and what not
+- [ ] Set demo bot's wall to last 2.5x longer and make it go up and down "forever" add a special mesh set type to block and set scale for y to 1000 i suppose
+- [ ] automatically give lms capabilities when theres only 2 players in the game
+- [ ] Custom gamemodes
+- [ ] Bumper cars, works like smash where the more you take damage the more you get knock back until you glitch out of the map or just die
+- [ ] Enviromental events (load modules on a sub folder of a map)
+- [ ] Match statistics, and who survived / winner when match is over; when teleporting hide the hud smoothly (except when brought or what not)
+- [ ] All time stats
+- [ ] Leaderboard: donations / kills / survivor wins / slasher wins
+- [ ] Private server admin panel (seperate from admin)
+- [ ] You get 1 down, the killer can execute you otherwise you live for 15 seconds; if you are revived you will die next time: also all players get a alert on their screen of where the knocked player is
+- [ ] Pursuit core call outs
+- [ ] Environmental events (load modules on a sub folder of a map)
+
+- [ ] pings survivor during lms ever few seconds
+- [ ] Ping exit
+- [ ] Killing adds time
