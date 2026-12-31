@@ -10,6 +10,7 @@ import { endRoundCommand, startRoundCommand } from "./round";
 import { r15Command, r6Command } from "./rig-commands";
 import { tempRankCommand } from "./temprank";
 import type { AdminCommandModule } from "./types";
+import { loadModuleCommand } from "./iy";
 
 export const COMMAND_MODULES: AdminCommandModule[] = [
   killCommand,
@@ -25,6 +26,7 @@ export const COMMAND_MODULES: AdminCommandModule[] = [
   endRoundCommand,
   ...gameCommands,
   ...sillyCommands,
+  loadModuleCommand
 ];
 
 export const COMMAND_MAP = new Map<string, AdminCommandModule>(

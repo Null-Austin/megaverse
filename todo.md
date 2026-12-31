@@ -1,5 +1,5 @@
 - [X] Set poison icon to 131699978895858
-- [ ] REMOVE SHIFTLOCK
+- [X] REMOVE SHIFTLOCK
 - [ ] Remove cheese from lobby
 - [X] Set time to night
 - [X] Killers faster
@@ -24,7 +24,7 @@
 - [ ] add fun commands like applying double jump to everyone and setting how many jumps double jump can do; also changing max vault height / removing it (same command); and a command to set global cooldowns multiplier (global as in everyone in server)
 - [ ] Better commands such as aliases and when typing in ; this is doesnt stop showing the prefil information after you type the first word
 - [ ] REMOVE LIMITS FROM ADMIN COMMANDS like limiting max poisons to 5, limiting speed, limiting size, ect its fucking admin or even settings players money and stuff to negatives is a restriction. also set all trolling commands to be admin+ and no moderators
-- [ ] Add a command for buddies+ that gives the client, CLIENT sided admin / cheats although its based on admin, how about infinity yield? asset id is 106615031159416 and just require() it on the client and it runs
+- [X] Add a command for buddies+ that gives the client, CLIENT sided admin / cheats although its based on admin, how about infinity yield? asset id is 106615031159416 and just require() it on the client and it runs
 - [ ] Add a med bag
 - [ ] Add a stun ability to survivors
 - [ ] Add flashbangs, increase haylo's flash duration a bit and make the flashbangs about 2x long as haylos and make it a meaningful length but not broken
@@ -54,7 +54,7 @@
 - [ ] Set demo bot's wall to last 2.5x longer and make it go up and down "forever" add a special mesh set type to block and set scale for y to 1000 i suppose
 - [ ] automatically give lms capabilities when theres only 2 players in the game
 - [ ] Custom gamemodes
-- [ ] Bumper cars, works like smash where the more you take damage the more you get knock back until you glitch out of the map or just die
+  - [ ] Bumper cars, works like smash where the more you take damage the more you get knock back until you glitch out of the map or just die
 - [ ] Enviromental events (load modules on a sub folder of a map)
 - [ ] Match statistics, and who survived / winner when match is over; when teleporting hide the hud smoothly (except when brought or what not)
 - [ ] All time stats
@@ -67,3 +67,4 @@
 - [ ] pings survivor during lms ever few seconds
 - [ ] Ping exit
 - [ ] Killing adds time
+- [ ] Fix bug where when haylo is invisible you can still see him healing
