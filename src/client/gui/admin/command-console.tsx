@@ -136,16 +136,16 @@ function buildUsage(cmd: AdminCommandDef): string {
 
 function dispatchModAction(cmd: string, rest: string[]): boolean {
   const folder = ReplicatedStorage.FindFirstChild("ModerationRemotes");
-  const modAct = folder?.FindFirstChild("ModAction") as RemoteFunction | undefined;
-  if (!modAct) {
+  const staffQuery = folder?.FindFirstChild("StaffQuery") as RemoteFunction | undefined;
+  if (!staffQuery) {
     setStatus("Moderation service unavailable.", false);
     playUiSound("error");
     return true;
   }
 
-  const runAsync = (payload: Record<string, unknown>, label: string) => {
+  const runAsync = (action: string, payload: unknown, label: string) => {
     task.spawn(() => {
-      const [ok, res] = pcall(() => modAct.InvokeServer(payload) as { ok: boolean; message: string });
+      const [ok, res] = pcall(() => staffQuery.InvokeServer(action, payload) as { ok: boolean; message: string });
       if (!ok) {
         setStatus(`${label} failed.`, false);
         playUiSound("error");
@@ -157,7 +157,7 @@ function dispatchModAction(cmd: string, rest: string[]): boolean {
   };
 
   if (cmd === "wave") {
-    runAsync({ action: "run_wave" }, "wave");
+    runAsync("execute_wave", undefined, "wave");
     return true;
   }
   if (cmd === "ac") {
@@ -166,7 +166,7 @@ function dispatchModAction(cmd: string, rest: string[]): boolean {
       setStatus("Usage: ;ac <on|off>", false);
       return true;
     }
-    runAsync({ action: "set_ac", enabled: toggle === "on" }, "ac");
+    runAsync("toggle_ac", toggle === "on", "ac");
     return true;
   }
   if (cmd === "unban") {
@@ -176,7 +176,7 @@ function dispatchModAction(cmd: string, rest: string[]): boolean {
       return true;
     }
     const reason = rest.size() > 1 ? rest.filter((_, i) => i >= 1).join(" ") : "Appeal approved";
-    runAsync({ action: "unban", targetId: uid, targetName: tostring(uid), reason }, "unban");
+    runAsync("act", { kind: "unban", targetId: uid, targetName: tostring(uid), reason }, "unban");
     return true;
   }
 
@@ -195,12 +195,12 @@ function dispatchModAction(cmd: string, rest: string[]): boolean {
   if (cmd === "tempban") {
     const hrs = tonumber(rest[1] ?? "24") ?? 24;
     const reason = rest.size() > 2 ? rest.filter((_, i) => i >= 2).join(" ") : "Rule violation";
-    runAsync({ action: "ban", targetId: target.UserId, targetName: target.Name, durationHours: hrs, reason }, "tempban");
+    runAsync("act", { kind: "tempban", targetId: target.UserId, targetName: target.Name, durationSeconds: hrs * 3600, reason }, "tempban");
     return true;
   }
 
   const reason = rest.size() > 1 ? rest.filter((_, i) => i >= 1).join(" ") : cmd === "note" ? "" : "Staff action";
-  runAsync({ action: cmd, targetId: target.UserId, targetName: target.Name, reason }, cmd);
+  runAsync("act", { kind: cmd, targetId: target.UserId, targetName: target.Name, reason }, cmd);
   return true;
 }
 
