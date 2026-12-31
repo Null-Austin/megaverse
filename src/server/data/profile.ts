@@ -1,12 +1,13 @@
-import { DataStoreService, Players, ReplicatedStorage, RunService } from "@rbxts/services";
+import { DataStoreService, HttpService, Players, ReplicatedStorage, RunService } from "@rbxts/services";
 import { CHARACTERS, getCharacter } from "shared/game/characters";
 import { emoteById, freeEmotes, WHEEL_SIZE } from "shared/game/emote-shop";
 import { getOption, OPTIONS } from "shared/game/options";
 import { getSkin } from "shared/game/skins";
 import { emotes } from "shared/animations";
 import { decodeEnvelope, encodeEnvelope } from "./crypto";
+import { mayClaim, transact, type LedgerEntry, type Lock } from "shared/economy/core";
 
-// Saved stuff: points, malice, characters, skins, emotes, settings.
+// Saved stuff: Blots (with history), malice, characters, skins, emotes, settings.
 // Everything gets mirrored onto player attributes so the menu can just read them.
 // Studio needs "Enable Studio Access to API Services" on or nothing saves.
 
@@ -28,6 +29,12 @@ export interface Profile {
   // highest malice is the next killer
   malice: number;
   settings: { [id: string]: number };
+  // last few Blot movements, shown in the Blot Book
+  ledger: LedgerEntry[];
+  // developer product purchase ids already handed out
+  receipts: string[];
+  // day number of the last first-round-of-the-day bonus
+  lastDaily: number;
 }
 
 const profiles = new Map<Player, Profile>();
@@ -51,6 +58,9 @@ export function freshProfile(): Profile {
     wheel: freeEmotes(),
     malice: 1,
     settings: {},
+    ledger: [],
+    receipts: [],
+    lastDaily: 0,
   };
 }
 
@@ -96,6 +106,16 @@ export function cleanProfile(raw: unknown): Profile {
       if (typeIs(value, "number") && value === value) profile.settings[option.id] = math.clamp(value, 0, 1);
     }
   }
+  if (typeIs(data.ledger, "table")) {
+    for (const entry of data.ledger as unknown[]) {
+      const e = entry as Partial<LedgerEntry>;
+      if (typeIs(e, "table") && typeIs(e.amount, "number") && typeIs(e.why, "string") && typeIs(e.t, "number") && typeIs(e.balance, "number")) {
+        profile.ledger.push({ t: e.t, amount: e.amount, why: e.why.sub(1, 40), balance: e.balance });
+      }
+    }
+  }
+  profile.receipts = unique(data.receipts, () => true);
+  profile.lastDaily = whole(data.lastDaily, 0);
   return profile;
 }
 
@@ -113,6 +133,7 @@ function publish(player: Player) {
   const profile = profiles.get(player);
   if (!profile) return;
   player.SetAttribute("Points", profile.points);
+  player.SetAttribute("Ledger", HttpService.JSONEncode(profile.ledger));
   player.SetAttribute("Malice", profile.malice);
   player.SetAttribute("Owned", profile.owned.join(","));
   player.SetAttribute("EquipSurvivor", profile.survivor);
@@ -136,8 +157,20 @@ export function edit(player: Player, change: (profile: Profile) => void) {
   publish(player);
 }
 
-export function award(player: Player, points: number) {
-  edit(player, (profile) => (profile.points += points));
+export function award(player: Player, amount: number, why: string) {
+  edit(player, (profile) => transact(profile, amount, why, os.time()));
+}
+
+export function spend(profile: Profile, cost: number, why: string) {
+  return transact(profile, -cost, why, os.time());
+}
+
+type Stored = { lock?: Lock };
+
+function openRecord(raw: unknown): LuaTuple<[boolean, (Profile & Stored) | undefined]> {
+  if (raw === undefined) return $tuple(true, undefined);
+  const [ok, decoded] = decodeEnvelope<Profile & Stored>(raw);
+  return $tuple(ok, decoded);
 }
 
 // false in the first result = the store didn't answer
@@ -147,8 +180,7 @@ export function readStored(userId: number): LuaTuple<[boolean, unknown]> {
   for (let attempt = 1; attempt <= 3; attempt++) {
     const [ok, raw] = pcall(() => (store as DataStore).GetAsync(keyOf(userId))[0]);
     if (ok) {
-      if (raw === undefined) return $tuple(true, undefined);
-      const [decOk, decoded] = decodeEnvelope(raw);
+      const [decOk, decoded] = openRecord(raw);
       if (decOk) return $tuple(true, decoded);
       return $tuple(false, "bad envelope");
     }
@@ -159,11 +191,22 @@ export function readStored(userId: number): LuaTuple<[boolean, unknown]> {
   return $tuple(false, problem);
 }
 
-export function writeStored(userId: number, profile: Profile): boolean {
+/** write, unless a different live server owns this record. keepLock=false lets go of it */
+export function writeStored(userId: number, profile: Profile, keepLock = false): boolean {
   if (!gotStore) return false;
-  const [ok, err] = pcall(() => (store as DataStore).UpdateAsync(keyOf(userId), () => $tuple(encodeEnvelope(profile))));
+  let refused = false;
+  const [ok, err] = pcall(() =>
+    (store as DataStore).UpdateAsync(keyOf(userId), (old: unknown) => {
+      const [decOk, current] = openRecord(old);
+      refused = decOk && !mayClaim(current?.lock, game.JobId, os.time());
+      if (refused) return $tuple(undefined as unknown as string);
+      const lock = keepLock ? { job: game.JobId, at: os.time() } : undefined;
+      return $tuple(encodeEnvelope({ ...profile, lock }));
+    }),
+  );
   if (!ok) warn(`save failed for ${userId}: ${err}`);
-  return ok;
+  if (refused) warn(`save refused for ${userId}: another server has their data`);
+  return ok && !refused;
 }
 
 export function removeStored(userId: number): boolean {
@@ -175,7 +218,7 @@ export function removeStored(userId: number): boolean {
 export function save(player: Player): boolean {
   const profile = profiles.get(player);
   if (!profile || !canSave.has(player)) return false;
-  return writeStored(player.UserId, profile);
+  return writeStored(player.UserId, profile, true);
 }
 
 export function didLoad(player: Player) {
@@ -188,8 +231,34 @@ export function replaceProfile(player: Player, profile: Profile) {
   publish(player);
 }
 
+// take the lock and read in one go. waits a while if the last server is still saving
+function claim(userId: number): LuaTuple<[boolean, unknown]> {
+  if (!gotStore) return $tuple(false, undefined);
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    let busy = false;
+    let bad = false;
+    let loaded: unknown;
+    const [ok, err] = pcall(() =>
+      (store as DataStore).UpdateAsync(keyOf(userId), (old: unknown) => {
+        const [decOk, current] = openRecord(old);
+        bad = !decOk;
+        // on the last try take it anyway: whoever had it can no longer write
+        busy = decOk && attempt < 5 && !mayClaim(current?.lock, game.JobId, os.time());
+        if (bad || busy) return $tuple(undefined as unknown as string);
+        loaded = current;
+        return $tuple(encodeEnvelope({ ...(current ?? freshProfile()), lock: { job: game.JobId, at: os.time() } }));
+      }),
+    );
+    if (bad) return $tuple(false, undefined);
+    if (ok && !busy) return $tuple(true, loaded);
+    if (!ok) warn(`load failed for ${userId} (try ${attempt}): ${err}`);
+    task.wait(attempt * 2);
+  }
+  return $tuple(false, undefined);
+}
+
 function load(player: Player) {
-  const [loaded, raw] = readStored(player.UserId);
+  const [loaded, raw] = claim(player.UserId);
   if (!player.Parent) return;
   profiles.set(player, cleanProfile(loaded ? raw : undefined));
   if (loaded) canSave.add(player);
@@ -205,13 +274,11 @@ function handle(profile: Profile, kind: unknown, id: unknown, value: unknown) {
     else profile.survivor = def.id;
   } else if (kind === "unlock") {
     const def = getCharacter(id);
-    if (!def || owns(profile, def.id) || profile.points < def.price) return;
-    profile.points -= def.price;
+    if (!def || owns(profile, def.id) || !spend(profile, def.price, `Drew ${def.name}`)) return;
     profile.owned.push(def.id);
   } else if (kind === "buySkin") {
     const skin = getSkin(id);
-    if (!skin || profile.skins.includes(skin.id) || profile.points < skin.price) return;
-    profile.points -= skin.price;
+    if (!skin || profile.skins.includes(skin.id) || !spend(profile, skin.price, `Skin: ${skin.name}`)) return;
     profile.skins.push(skin.id);
   } else if (kind === "wear" && typeIs(value, "string")) {
     // value = character, id = skin or "" for the normal look
@@ -220,8 +287,7 @@ function handle(profile: Profile, kind: unknown, id: unknown, value: unknown) {
     else if (getSkin(id)?.character === value && profile.skins.includes(id as string)) profile.wearing[value] = id as string;
   } else if (kind === "buyEmote") {
     const emote = emoteById(id);
-    if (!emote || hasEmote(profile, emote.id) || profile.points < emote.price) return;
-    profile.points -= emote.price;
+    if (!emote || hasEmote(profile, emote.id) || !spend(profile, emote.price, `Emote: ${emote.text}`)) return;
     profile.emotes.push(emote.id);
   } else if (kind === "wheel" && typeIs(id, "string")) {
     const at = profile.wheel.indexOf(id);
@@ -240,10 +306,12 @@ export function startProfiles() {
 
   Players.PlayerRemoving.Connect((player) => {
     saving++;
-    save(player);
+    const profile = profiles.get(player);
+    // from here on nothing else (a late receipt) may save and re-take the lock
+    const loaded = canSave.delete(player);
+    if (profile && loaded) writeStored(player.UserId, profile, false);
     saving--;
     profiles.delete(player);
-    canSave.delete(player);
   });
 
   task.spawn(() => {
@@ -257,7 +325,8 @@ export function startProfiles() {
     for (const [player] of profiles) {
       saving++;
       task.spawn(() => {
-        save(player);
+        const profile = profiles.get(player);
+        if (profile && canSave.delete(player)) writeStored(player.UserId, profile, false);
         saving--;
       });
     }

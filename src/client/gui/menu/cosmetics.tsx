@@ -18,6 +18,8 @@ import {
   FONT_HAND,
   FONT_MONO,
   GOLD,
+  GRAPE,
+  GREEN,
   GREY,
   MUTED,
   PAPER,
@@ -31,6 +33,7 @@ import {
 import { Button, Label, Panel, ScrollList, Sheen, TabBar } from "../common/widgets";
 import { art, ICONS } from "../common/art";
 import { Paper, Portrait } from "../common/paper";
+import { BlotBook, BlotPacks, Mischief } from "./blots";
 
 const player = Players.LocalPlayer;
 
@@ -48,17 +51,17 @@ function Swatches({ skin, position }: { skin: SkinDef; position: UDim2 }) {
       <uilistlayout FillDirection={Enum.FillDirection.Horizontal} Padding={new UDim(0, 3)} />
       {skin.swap.size() > 0
         ? skin.swap.map(([, to], i) =>
-            i < 4 ? (
-              <frame key={`c${i}`} Size={UDim2.fromOffset(12, 12)} BorderSizePixel={0} BackgroundColor3={Color3.fromRGB(...to)}>
-                <uistroke Color={BORDER} Thickness={1} />
-              </frame>
-            ) : undefined,
-          )
-        : accent && (
-            <frame Size={UDim2.fromOffset(26, 12)} BorderSizePixel={0} BackgroundColor3={accent}>
+          i < 4 ? (
+            <frame key={`c${i}`} Size={UDim2.fromOffset(12, 12)} BorderSizePixel={0} BackgroundColor3={Color3.fromRGB(...to)}>
               <uistroke Color={BORDER} Thickness={1} />
             </frame>
-          )}
+          ) : undefined,
+        )
+        : accent && (
+          <frame Size={UDim2.fromOffset(26, 12)} BorderSizePixel={0} BackgroundColor3={accent}>
+            <uistroke Color={BORDER} Thickness={1} />
+          </frame>
+        )}
     </frame>
   );
 }
@@ -166,7 +169,7 @@ function Characters({ side }: { side: Side }) {
 
       <Button size={new UDim2(1, -260, 0, 34)} position={new UDim2(0, 260, 1, -34)} color={shown.id === equipped ? BG_SURFACE : accent}
         borderColor={shown.id === equipped ? BORDER : accent} textColor={shown.id === equipped ? GREY : WHITE}
-        text={!owned ? `Unlock for ${shown.price} PP` : shown.id === equipped ? "PICKED" : `PLAY AS ${shown.name.upper()}`}
+        text={!owned ? `Unlock for ${shown.price} Blots` : shown.id === equipped ? "PICKED" : `PLAY AS ${shown.name.upper()}`}
         onClick={() => send(owned ? "equip" : "unlock", shown.id)} />
     </frame>
   );
@@ -238,33 +241,33 @@ interface Listing {
 }
 
 export function ShopPage() {
-  const [tab, setTab] = useState<"skins" | "emotes">("skins");
+  const [tab, setTab] = useState<"skins" | "emotes" | "blots" | "pranks" | "book">("skins");
   const points = attr("Points", 0);
 
   const stock: Listing[] =
     tab === "skins"
       ? getAllSkins().map((s) => ({
-          id: s.id,
-          name: s.name,
-          sub: `${s.character}${s.subtitle ? ` — ${s.subtitle}` : ""}`,
-          lore: s.loreNote,
-          tags: skinIdentityTags(s),
-          price: s.price,
-          owned: list("Skins").includes(s.id),
-          skin: s,
-          buy: "buySkin",
-        }))
+        id: s.id,
+        name: s.name,
+        sub: `${s.character}${s.subtitle ? ` — ${s.subtitle}` : ""}`,
+        lore: s.loreNote,
+        tags: skinIdentityTags(s),
+        price: s.price,
+        owned: list("Skins").includes(s.id),
+        skin: s,
+        buy: "buySkin",
+      }))
       : emotes
-          .filter((e) => e.price > 0)
-          .map((e) => ({
-            id: e.id,
-            name: e.text,
-            sub: "Emote animation",
-            tags: ["Wheel"],
-            price: e.price,
-            owned: list("Emotes").includes(e.id),
-            buy: "buyEmote",
-          }));
+        .filter((e) => e.price > 0)
+        .map((e) => ({
+          id: e.id,
+          name: e.text,
+          sub: "Emote animation",
+          tags: ["Wheel"],
+          price: e.price,
+          owned: list("Emotes").includes(e.id),
+          buy: "buyEmote",
+        }));
 
   return (
     <frame BackgroundTransparency={1} Size={UDim2.fromScale(1, 1)}>
@@ -272,12 +275,18 @@ export function ShopPage() {
         tabs={[
           { id: "skins", label: "Identity Skins", accent: BLUE },
           { id: "emotes", label: "Emotes", accent: GOLD },
+          // { id: "blots", label: "Get Blots", accent: GREEN },
+          // { id: "pranks", label: "Mischief", accent: RED },
+          // { id: "book", label: "Blot Book", accent: GRAPE },
         ]}
         current={tab}
         onSelect={setTab}
-        tabWidth={128}
+        tabWidth={110}
       />
-      <ScrollList key={tab} position={UDim2.fromOffset(0, 40)} size={new UDim2(1, 0, 1, -40)}>
+      {tab === "blots" && <BlotPacks />}
+      {tab === "pranks" && <Mischief />}
+      {tab === "book" && <BlotBook />}
+      {(tab === "skins" || tab === "emotes") && <ScrollList key={tab} position={UDim2.fromOffset(0, 40)} size={new UDim2(1, 0, 1, -40)}>
         <uilistlayout Padding={new UDim(0, 6)} SortOrder={Enum.SortOrder.LayoutOrder} />
         {stock.map((item, i) => {
           const itemAccent = item.skin?.accentColor ? Color3.fromRGB(...item.skin.accentColor) : tab === "skins" ? BLUE : GOLD;
@@ -304,7 +313,7 @@ export function ShopPage() {
                 Font={FONT_MONO}
                 TextSize={11}
                 TextColor3={item.owned ? GREY : WHITE}
-                Text={item.owned ? "OWNED" : `${item.price} PP`}
+                Text={item.owned ? "OWNED" : `${item.price} Blots`}
                 BackgroundColor3={!item.owned && points >= item.price ? BLUE : BG_BASE}
                 Event={{
                   Activated: (button: TextButton) => {
@@ -321,7 +330,7 @@ export function ShopPage() {
             </Panel>
           );
         })}
-      </ScrollList>
+      </ScrollList>}
     </frame>
   );
 }

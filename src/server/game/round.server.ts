@@ -11,7 +11,12 @@ import { clearItems, dropAll, scatterItems, startItems } from "./items";
 import { startDebug } from "./debug";
 import { clearTokens, fixTokens, startTokens } from "./tokens";
 import { addStatus } from "./status";
+import { startTnt } from "./tnt";
 import { award, edit, getProfile, startProfiles } from "../data/profile";
+import { startPranks } from "../economy/pranks";
+import { payRound } from "../economy/rewards";
+import { startShop } from "../economy/shop";
+import { startSplats } from "../economy/splats";
 import { loadMap, openExits, unloadMap } from "./map";
 import { confettiForAll, sacredCheese } from "./silly";
 import { banner, debrisFolder, effects, fighters, killerPlayer, match, rootOf, survivors } from "./state";
@@ -61,6 +66,11 @@ function setPhase(phase: string, seconds?: number) {
 function setRole(player: Player, role: Side | "spectator") {
   player.SetAttribute("Role", role);
   player.Team = role === "killer" ? getSlasherTeam() : role === "survivor" ? getSurvivorTeam() : getSpectatorTeam();
+}
+
+// staff on duty sit rounds out
+function playing() {
+  return Players.GetPlayers().filter((p) => p.GetAttribute("StaffMode") !== true);
 }
 
 function chooseKiller(list: Player[]): Player | undefined {
@@ -145,7 +155,7 @@ function spawnFighter(player: Player, def: CharacterDef, at: CFrame) {
       else clearItems(player);
       banner(`${player.DisplayName} died`);
       const killer = killerPlayer();
-      if (killer) award(killer, 20);
+      if (killer) award(killer, 20, `Erased ${player.DisplayName}`);
     }
     task.delay(Players.RespawnTime, () => {
       if (player.Parent && !fighters.has(player)) setRole(player, "spectator");
@@ -303,7 +313,7 @@ function runRound(list: Player[]) {
     const made = player.GetAttribute("Escaped") === true || (fighters.has(player) && !isKiller);
     let malice = 0;
     if (!solo) {
-      award(player, made ? 50 : 10);
+      payRound(player, made);
       if (!isKiller) {
         malice = made ? 3 : 2;
         edit(player, (profile) => (profile.malice += malice));
@@ -351,6 +361,10 @@ function cleanup() {
 Players.PlayerAdded.Connect((player) => setRole(player, "spectator"));
 for (const player of Players.GetPlayers()) setRole(player, "spectator");
 startProfiles();
+startShop();
+startSplats();
+startPranks();
+startTnt();
 startAbilities();
 startItems();
 startDebug();
@@ -360,14 +374,14 @@ task.spawn(() => {
   while (true) {
     forceStart = false;
     setPhase("waiting");
-    while (Players.GetPlayers().size() < SETTINGS.minPlayers && !forceStart) task.wait(1);
+    while (playing().size() < SETTINGS.minPlayers && !forceStart) task.wait(1);
 
     setPhase("intermission", SETTINGS.intermission);
     const startAt = os.clock() + SETTINGS.intermission;
     while (os.clock() < startAt && !forceStart) task.wait(0.25);
 
-    const list = Players.GetPlayers();
-    if (list.size() < SETTINGS.minPlayers && !forceStart) continue;
+    const list = playing();
+    if (list.size() === 0 || (list.size() < SETTINGS.minPlayers && !forceStart)) continue;
 
     const [ok, err] = pcall(() => runRound(list));
     if (!ok) warn(`round broke: ${err}`);

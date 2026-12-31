@@ -125,12 +125,38 @@ if not StarterPack:FindFirstChild(TOOL_NAME) and not toolsFolder:FindFirstChild(
 	tool.Name = TOOL_NAME
 	tool.CanBeDropped = false
 
+	-- a hand detonator: yellow box, hazard stripes, one very tempting button
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
-	handle.Size = Vector3.new(1, 1.4, 1)
-	handle.Color = Color3.fromRGB(200, 20, 20)
-	handle.Material = Enum.Material.Neon
+	handle.Size = Vector3.new(0.5, 1, 0.5)
+	handle.Color = Color3.fromRGB(40, 36, 44)
 	handle.Parent = tool
+
+	local function piece(size, offset, color, material, shape)
+		local p = Instance.new("Part")
+		p.Size = size
+		p.Color = color
+		p.Material = material or Enum.Material.SmoothPlastic
+		if shape then
+			p.Shape = shape
+		end
+		p.CanCollide = false
+		p.Massless = true
+		p.CFrame = handle.CFrame * offset
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = handle
+		weld.Part1 = p
+		weld.Parent = p
+		p.Parent = tool
+	end
+	local upright = CFrame.Angles(0, 0, math.rad(90))
+	piece(Vector3.new(1.3, 0.7, 0.9), CFrame.new(0, 0.85, 0), Color3.fromRGB(240, 190, 40), Enum.Material.Metal)
+	for i = -1, 1 do
+		piece(Vector3.new(0.16, 0.72, 0.92), CFrame.new(i * 0.42, 0.85, 0) * CFrame.Angles(0, 0, math.rad(20)), Color3.fromRGB(28, 24, 32))
+	end
+	piece(Vector3.new(0.18, 0.66, 0.66), CFrame.new(0, 1.28, 0) * upright, Color3.fromRGB(150, 156, 170), Enum.Material.Metal, Enum.PartType.Cylinder)
+	piece(Vector3.new(0.3, 0.48, 0.48), CFrame.new(0, 1.45, 0) * upright, Color3.fromRGB(220, 30, 30), Enum.Material.Neon, Enum.PartType.Cylinder)
+	piece(Vector3.new(0.08, 0.9, 0.08), CFrame.new(0.55, 1.6, 0.3), Color3.fromRGB(150, 156, 170), Enum.Material.Metal)
 
 	tool.Parent = toolsFolder
 end

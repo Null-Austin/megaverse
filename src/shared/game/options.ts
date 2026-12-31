@@ -14,6 +14,7 @@ export interface OptionDef {
 export const OPTIONS: OptionDef[] = [
   { id: "music", group: "Audio", label: "Music volume", type: "slider", def: 0.8 },
   { id: "sfx", group: "Audio", label: "Game sounds", type: "slider", def: 1 },
+  { id: "prankable", group: "Lobby", label: "Let people prank me", type: "toggle", def: 1, info: "Off = lobby toys can't be used on you." },
   { id: "debug", group: "Debug", label: "Debug mode", type: "toggle", def: 0, info: "Shows your attack box and where the server thinks you are." },
 ];
 

@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from "@rbxts/react";
 import { Players, RunService, Workspace } from "@rbxts/services";
 import { getMatch } from "shared/game/net";
-import { BG_BASE, BLUE, BORDER, FONT_DISPLAY, GOLD, playUiSound, PUTTY, RED, WHITE } from "../common/theme";
+import { BLOT, BLUE, FONT_TITLE, INK, MUSTARD, PAPER, PENCIL, playUiSound, RED, SAGE, GRAPE, WHITE } from "../common/theme";
 import { createTopbarButton } from "../common/topbar";
-import { Badge, ModalShell } from "../common/widgets";
+import { Badge, Label, ModalShell } from "../common/widgets";
 import { useFit, useStage } from "../components/use-scale";
 import { Stage } from "../common/stage";
-import { LongHex, Token } from "../common/token";
+import { Blot, LongHex } from "../common/token";
 import { CommunityBoard } from "./community";
 import { InventoryPage, ShopPage } from "./cosmetics";
 import { ReportPage } from "./report";
@@ -20,11 +20,11 @@ type Page = "inventory" | "shop" | "board" | "report" | "settings";
 const attr = <T,>(name: string, fallback: T) => (player.GetAttribute(name) as T | undefined) ?? fallback;
 
 const PAGE_META: Record<Page, { title: string; accent: Color3 }> = {
-  inventory: { title: "LOADOUT", accent: BLUE },
-  shop: { title: "SHOP", accent: GOLD },
-  board: { title: "COMMUNITY", accent: GOLD },
-  report: { title: "REPORT", accent: RED },
-  settings: { title: "SETTINGS", accent: BLUE },
+  inventory: { title: "Loadout", accent: BLUE },
+  shop: { title: "Shop", accent: MUSTARD },
+  board: { title: "The Board", accent: GRAPE },
+  report: { title: "Report", accent: RED },
+  settings: { title: "Settings", accent: SAGE },
 };
 
 export function Menu() {
@@ -77,6 +77,8 @@ export function Menu() {
       ];
 
   const open = pages.some(([id]) => id === page) ? page : undefined;
+  // lets the ctrl lock give the mouse back while a window is up
+  useEffect(() => player.SetAttribute("MenuOpen", open !== undefined), [open]);
   const endsAt = match.GetAttribute("EndsAt") as number | undefined;
   const timeLeft = endsAt !== undefined ? math.max(0, math.ceil(endsAt - Workspace.GetServerTimeNow())) : undefined;
   const points = attr("Points", 0);
@@ -91,20 +93,21 @@ export function Menu() {
           <uilistlayout Padding={new UDim(0, stage.touch ? 5 : 8)} SortOrder={Enum.SortOrder.LayoutOrder}
             VerticalAlignment={Enum.VerticalAlignment.Center} />
           {!playing && (
-            <Token order={0} width={104} accent={GOLD}>
-              <textlabel BackgroundTransparency={1} Position={UDim2.fromOffset(0, 20)} Size={new UDim2(1, 0, 0, 32)} Font={FONT_DISPLAY}
-                Text={`${points}`} TextSize={30} TextColor3={GOLD} />
-              <textlabel BackgroundTransparency={1} Position={UDim2.fromOffset(0, 52)} Size={new UDim2(1, 0, 0, 14)} Font={FONT_DISPLAY}
-                Text={`PP  -  malice ${malice}`} TextSize={11} TextColor3={PUTTY} />
-            </Token>
+            <LongHex order={0} width={150} height={56} color={PAPER} edge={BLOT} tilt={-3}>
+              <Blot size={36} position={UDim2.fromOffset(10, 9)} />
+              <textbutton BackgroundTransparency={1} Size={new UDim2(1, -48, 1, 0)} Position={UDim2.fromOffset(48, 0)} Font={FONT_TITLE}
+                Text={`${points}`} TextSize={26} TextColor3={PENCIL} Event={{ Activated: () => setPage("shop") }} />
+            </LongHex>
           )}
+          {!playing && <Label order={1} text={`Blots   -   malice ${malice}`} size={UDim2.fromOffset(150, 16)} textSize={14} center />}
           {pages.map(([id, label], i) => {
             const active = open === id;
             return (
-              <LongHex key={id} order={i + 1} width={150} height={38} color={active ? PAGE_META[id].accent : BG_BASE}
-                edge={active ? WHITE : BORDER}>
-                <textbutton BackgroundTransparency={1} Size={UDim2.fromScale(1, 1)} Font={FONT_DISPLAY} Text={label} TextSize={20}
-                  TextColor3={WHITE} Event={{ Activated: () => { playUiSound("click"); setPage(active ? undefined : id); } }} />
+              <LongHex key={id} order={i + 2} width={active ? 156 : 140 + (i % 2) * 8} height={38} color={PAGE_META[id].accent}
+                edge={active ? WHITE : undefined} tilt={i % 2 === 0 ? -2.2 : 1.6}>
+                <textbutton BackgroundTransparency={1} Size={UDim2.fromScale(1, 1)} Font={FONT_TITLE} Text={label} TextSize={19}
+                  TextColor3={WHITE} TextStrokeColor3={INK} TextStrokeTransparency={0.2}
+                  Event={{ Activated: () => { playUiSound("click"); setPage(active ? undefined : id); } }} />
               </LongHex>
             );
           })}
@@ -114,8 +117,8 @@ export function Menu() {
           <ModalShell key={open} title={PAGE_META[open].title} accent={PAGE_META[open].accent} size={UDim2.fromOffset(664, 412)}
             position={UDim2.fromScale(0.53, 0.52)} scale={fit} scrim={true}
             rightSlot={
-              <Badge text={phase === "intermission" && timeLeft !== undefined ? `NEXT ${timeLeft}s` : `${points} PP`}
-                color={phase === "intermission" ? BLUE : GOLD} anchor={new Vector2(1, 0.5)} position={new UDim2(1, -40, 0.5, 0)}
+              <Badge text={phase === "intermission" && timeLeft !== undefined ? `NEXT ${timeLeft}s` : `${points} Blots`}
+                color={phase === "intermission" ? BLUE : WHITE} anchor={new Vector2(1, 0.5)} position={new UDim2(1, -40, 0.5, 0)}
                 size={UDim2.fromOffset(78, 20)} />
             }
             onClose={() => setPage(undefined)}>

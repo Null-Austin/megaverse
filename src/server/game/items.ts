@@ -1,6 +1,7 @@
 import { Players, Workspace } from "@rbxts/services";
 import { getItem, ITEMS, MAX_HELD } from "shared/game/items";
 import { getActionRemote } from "shared/game/net";
+import { buildModel, place } from "shared/models/kit";
 import { debuffKiller, flatten, meleeTarget, push } from "./combat";
 import { addStatus } from "./status";
 import { canAct, debrisFolder, fighters, humanoidOf, killerPlayer, playSound, rootOf } from "./state";
@@ -45,32 +46,6 @@ function holding(player: Player): number {
   return (player.GetAttribute("Holding") as number | undefined) ?? -1;
 }
 
-function looks(id: string): BasePart {
-  const part = new Instance("Part");
-  part.Name = "Item";
-  part.CanCollide = false;
-  part.CanQuery = false;
-  part.Massless = true;
-  if (id === "Burger") {
-    part.Shape = Enum.PartType.Cylinder;
-    part.Size = new Vector3(0.9, 1.4, 1.4);
-    part.Color = Color3.fromRGB(196, 140, 70);
-  } else if (id === "Knife") {
-    part.Size = new Vector3(0.25, 0.4, 1.8);
-    part.Color = Color3.fromRGB(150, 155, 165);
-    part.Material = Enum.Material.Metal;
-  } else if (id === "LinkedSword") {
-    part.Size = new Vector3(0.3, 0.5, 3.6);
-    part.Color = Color3.fromRGB(110, 110, 115);
-    part.Material = Enum.Material.Metal;
-  } else {
-    part.Size = new Vector3(0.3, 0.6, 3.8);
-    part.Color = Color3.fromRGB(150, 230, 255);
-    part.Material = Enum.Material.Neon;
-  }
-  return part;
-}
-
 function inHand(player: Player) {
   const character = player.Character;
   character?.FindFirstChild("HeldItem")?.Destroy();
@@ -80,15 +55,16 @@ function inHand(player: Player) {
 
   const hand = (character.FindFirstChild("RightHand") ?? character.FindFirstChild("Right Arm") ?? character.FindFirstChild("HumanoidRootPart")) as BasePart | undefined;
   if (!hand) return;
-  const part = looks(id);
-  part.Name = "HeldItem";
-  part.CFrame = hand.CFrame.mul(new CFrame(0, -0.3, id === "Burger" ? -0.4 : -part.Size.Z / 2));
-  if (id === "Burger") part.CFrame = part.CFrame.mul(CFrame.Angles(0, 0, math.rad(90)));
+  const grip = hand.FindFirstChild("RightGripAttachment") as Attachment | undefined;
+  const offset = grip ? grip.CFrame : new CFrame(0, hand.Name === "Right Arm" ? -1 : -0.15, 0).mul(CFrame.Angles(math.rad(-90), 0, 0));
+  const model = buildModel(id);
+  model.Name = "HeldItem";
+  place(model, hand.CFrame.mul(offset));
   const weld = new Instance("WeldConstraint");
   weld.Part0 = hand;
-  weld.Part1 = part;
-  weld.Parent = part;
-  part.Parent = character;
+  weld.Part1 = model.PrimaryPart!;
+  weld.Parent = model.PrimaryPart;
+  model.Parent = character;
 }
 
 function put(player: Player, slot: number) {
@@ -106,9 +82,12 @@ export function spawnPickup(id: string, at: Vector3) {
   const def = getItem(id);
   if (!def) return;
 
-  const part = looks(id);
+  // the invisible handle is the thing that's anchored; everything hangs off it
+  const model = buildModel(id);
+  const part = model.PrimaryPart!;
+  const tilt = id === "Burger" || id === "TNT" ? 0 : 160;
+  place(model, new CFrame(at.add(new Vector3(0, id === "Burger" ? 0.4 : 2.6, 0))).mul(CFrame.Angles(0, math.rad(math.random(0, 359)), math.rad(tilt))));
   part.Anchored = true;
-  part.CFrame = new CFrame(at.add(new Vector3(0, 1.6, 0))).mul(CFrame.Angles(math.rad(-25), math.rad(math.random(0, 359)), id === "Burger" ? math.rad(90) : 0));
 
   const glow = new Instance("PointLight");
   glow.Color = Color3.fromRGB(255, 220, 140);
@@ -127,19 +106,19 @@ export function spawnPickup(id: string, at: Vector3) {
   prompt.Parent = part;
 
   prompt.Triggered.Connect((player) => {
-    if (!part.Parent || fighters.get(player)?.side !== "survivor" || !canAct(player)) return;
+    if (!model.Parent || fighters.get(player)?.side !== "survivor" || !canAct(player)) return;
     const root = rootOf(player);
     if (!root || root.Position.sub(part.Position).Magnitude > 12) return;
     for (let i = 0; i < MAX_HELD; i++) {
       if (player.GetAttribute(slotName(i)) !== undefined) continue;
       player.SetAttribute(slotName(i), id);
       playSound(root, "rbxasset://sounds/clickfast.wav", 0.8, 1.2);
-      part.Destroy();
+      model.Destroy();
       return;
     }
   });
 
-  part.Parent = debrisFolder();
+  model.Parent = debrisFolder();
 }
 
 // a handful of random items in random spots

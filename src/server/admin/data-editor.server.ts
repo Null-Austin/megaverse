@@ -10,6 +10,7 @@ import {
   save,
   writeStored,
 } from "../data/profile";
+import { transact } from "shared/economy/core";
 import { getBaseRole } from "./roles";
 import { clearBanRecord, getBanRecord, setBanRecord } from "../moderation/service";
 
@@ -63,13 +64,24 @@ function handle(admin: Player, action: unknown, query: unknown, data: unknown) {
 
   if (action === "save") {
     const profile = cleanProfile(data);
+    // history and receipts are not the editor's to rewrite
+    let raw: unknown = target ? getProfile(target) : undefined;
+    let readOk = true;
+    if (!target) [readOk, raw] = readStored(userId);
+    if (!readOk) return reply(false, "datastore didn't answer");
+    const before = cleanProfile(raw);
+    profile.receipts = before.receipts;
+    profile.ledger = before.ledger;
+    const wanted = profile.points;
+    profile.points = before.points;
+    transact(profile, wanted - before.points, `Staff edit by ${admin.Name}`, os.time());
     print(`[data] ${admin.Name} (${admin.UserId}) edited ${userId}`);
     if (target) {
       replaceProfile(target, profile);
       return reply(save(target), "saved", { profile });
     }
     const ok = writeStored(userId, profile);
-    return reply(ok, ok ? "saved" : "save failed, check output", { profile });
+    return reply(ok, ok ? "saved" : "save failed (are they in another server?)", { profile });
   }
 
   if (action === "ban") {

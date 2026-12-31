@@ -9,6 +9,8 @@ import { CommandConsole, CommandConsoleController } from "./admin/command-consol
 import { UtgGui } from "./admin/utg-gui";
 import { DevRoleBar } from "./admin/dev-role-bar";
 import { ModerationPanel } from "./admin/moderation-panel";
+import { StaffMode } from "./admin/staff-mode";
+import { Notices } from "./match/notices";
 import EffectsGui from "shared/poisonEffects";
 import { MatchHud } from "./match/hud";
 import { Menu } from "./menu/menu";
@@ -114,12 +116,14 @@ function App() {
       {showAdmin && <AdminGui title="Admin Console" />}
       {modOpen && hasCommands && <ModerationPanel onClose={() => setModOpen(false)} />}
       {hasCommands && <StaffButtons modOpen={modOpen} toggleMod={() => setModOpen((v) => !v)} />}
+      {(currentRole === "moderator" || currentRole === "admin" || currentRole === "buddy" || currentRole === "developer") && <StaffMode />}
       {isBaseDev && <DevRoleBar currentRole={currentRole} />}
       <Effects />
       <MatchHud />
       <Menu />
       <TokenGame />
       <Results />
+      <Notices />
     </>
   );
 }

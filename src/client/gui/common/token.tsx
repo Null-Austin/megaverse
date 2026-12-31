@@ -1,29 +1,75 @@
-// The Mega Token is the one shape the whole UI is built from. Everything here is plain frames
-// (a flat topped hexagon is three rotated rectangles), so it works before any image is uploaded.
-// Rotated frames ignore ClipsDescendants: keep these out of scrolling lists.
+// Everything chunky in the UI is a painted slab: a drop of ink, a slightly crooked outline and a
+// fill that doesn't quite line up with it. Plain frames only, so nothing has to be uploaded.
+// Rotated frames ignore ClipsDescendants: keep tilted ones out of scrolling lists.
 import React from "@rbxts/react";
-import { BG_BASE, BLUE, CLAMP, FONT_DISPLAY, WHITE } from "./theme";
+import { BG_BASE, BLOT, CLAMP, FONT_DISPLAY, INK, PAPER, WHITE } from "./theme";
 
-const ROOT3 = math.sqrt(3);
-export const hexHeight = (width: number) => (width * ROOT3) / 2;
+const centered = new Vector2(0.5, 0.5);
+const middle = UDim2.fromScale(0.5, 0.5);
+export const hexHeight = (width: number) => math.floor(width * 0.9);
 
-export function Hex(props: { width: number; color: Color3; position?: UDim2; anchor?: Vector2; zindex?: number }) {
-  const h = hexHeight(props.width);
+export function Slab(props: { color: Color3; edge?: Color3; tilt?: number; radius?: number }) {
+  const tilt = props.tilt ?? 0.8;
+  const radius = new UDim(0, props.radius ?? 9);
+  const inset = props.edge ? 7 : 3;
   return (
-    <frame BackgroundTransparency={1} Size={UDim2.fromOffset(props.width, h)} Position={props.position}
-      AnchorPoint={props.anchor} ZIndex={props.zindex}>
-      {[0, 60, 120].map((turn) => (
-        <frame key={`h${turn}`} AnchorPoint={new Vector2(0.5, 0.5)} Position={UDim2.fromScale(0.5, 0.5)}
-          Size={UDim2.fromOffset(props.width / 2, h)} Rotation={turn} BackgroundColor3={props.color} BorderSizePixel={0} />
-      ))}
+    <frame BackgroundTransparency={1} Size={UDim2.fromScale(1, 1)} ZIndex={0}>
+      <frame Position={UDim2.fromOffset(4, 5)} Size={UDim2.fromScale(1, 1)} BackgroundColor3={INK} BackgroundTransparency={0.55}
+        BorderSizePixel={0} Rotation={tilt}>
+        <uicorner CornerRadius={radius} />
+      </frame>
+      <frame Size={UDim2.fromScale(1, 1)} BackgroundColor3={INK} BorderSizePixel={0} Rotation={tilt}>
+        <uicorner CornerRadius={radius} />
+      </frame>
+      {props.edge && (
+        <frame AnchorPoint={centered} Position={middle} Size={new UDim2(1, -6, 1, -6)} BackgroundColor3={props.edge}
+          BorderSizePixel={0} Rotation={-tilt * 0.4}>
+          <uicorner CornerRadius={radius} />
+        </frame>
+      )}
+      <frame AnchorPoint={centered} Position={new UDim2(0.5, 1, 0.5, 0)} Size={new UDim2(1, -inset * 2, 1, -inset * 2)}
+        BackgroundColor3={props.color} BorderSizePixel={0} Rotation={-tilt * 0.6}>
+        <uicorner CornerRadius={new UDim(0, math.max(3, (props.radius ?? 9) - 3))} />
+      </frame>
     </frame>
   );
 }
 
-const centered = new Vector2(0.5, 0.5);
-const middle = UDim2.fromScale(0.5, 0.5);
+/** a small daub of paint (pips, markers) */
+export function Hex(props: { width: number; color: Color3; position?: UDim2; anchor?: Vector2; zindex?: number }) {
+  return (
+    <frame Size={UDim2.fromOffset(props.width, hexHeight(props.width))} Position={props.position} AnchorPoint={props.anchor}
+      ZIndex={props.zindex} BackgroundColor3={props.color} BorderSizePixel={0} Rotation={props.width < 40 ? 8 : 0}>
+      <uicorner CornerRadius={new UDim(0.3, 0)} />
+    </frame>
+  );
+}
 
-/** The token itself: slate body, three clamps on every other corner, lit ring, dark core. */
+/** the currency: a blot of ink with the splashes still around it */
+export function Blot(props: { size: number; position?: UDim2; anchor?: Vector2; color?: Color3; order?: number }) {
+  const color = props.color ?? BLOT;
+  // x, y, diameter as fractions of the icon
+  const drops: [number, number, number][] = [
+    [0.5, 0.54, 0.68], [0.3, 0.36, 0.34], [0.72, 0.4, 0.3], [0.62, 0.78, 0.32], [0.86, 0.14, 0.18], [0.1, 0.78, 0.15], [0.42, 0.08, 0.1],
+  ];
+  return (
+    <frame BackgroundTransparency={1} Size={UDim2.fromOffset(props.size, props.size)} Position={props.position}
+      AnchorPoint={props.anchor} LayoutOrder={props.order}>
+      {drops.map(([x, y, d], i) => (
+        <frame key={`d${i}`} AnchorPoint={centered} Position={UDim2.fromScale(x, y)} Size={UDim2.fromScale(d, d)}
+          BackgroundColor3={color} BorderSizePixel={0}>
+          <uicorner CornerRadius={new UDim(1, 0)} />
+        </frame>
+      ))}
+      <frame Position={UDim2.fromScale(0.34, 0.36)} Size={UDim2.fromScale(0.14, 0.2)} BackgroundColor3={WHITE}
+        BackgroundTransparency={0.35} BorderSizePixel={0} Rotation={30}>
+        <uicorner CornerRadius={new UDim(1, 0)} />
+      </frame>
+    </frame>
+  );
+}
+
+/** a square paint tile with a coloured brush border */
 export function Token(props: React.PropsWithChildren<{
   width: number;
   accent?: Color3;
@@ -34,29 +80,10 @@ export function Token(props: React.PropsWithChildren<{
   zindex?: number;
 }>) {
   const w = props.width;
-  const h = hexHeight(w);
-  const radius = w / 2;
-  const clamp = radius * 0.46;
-  const thick = math.max(3, w * 0.085);
   return (
-    <frame BackgroundTransparency={1} Size={UDim2.fromOffset(w, h)} Position={props.position}
+    <frame BackgroundTransparency={1} Size={UDim2.fromOffset(w, hexHeight(w))} Position={props.position}
       AnchorPoint={props.anchor} LayoutOrder={props.order} ZIndex={props.zindex}>
-      <Hex width={w * 0.93} color={BG_BASE} anchor={centered} position={middle} />
-      {[-60, 60, 180].map((corner) =>
-        [-120, 120].map((side) => {
-          const c = math.rad(corner);
-          const along = math.rad(corner + side);
-          const x = math.cos(c) * radius * 0.94 + (math.cos(along) * clamp) / 2;
-          const y = math.sin(c) * radius * 0.94 + (math.sin(along) * clamp) / 2;
-          return (
-            <frame key={`c${corner}_${side}`} AnchorPoint={centered} Position={new UDim2(0.5, x, 0.5, y)}
-              Size={UDim2.fromOffset(clamp + thick * 0.5, thick)} Rotation={corner + side} BackgroundColor3={CLAMP}
-              BorderSizePixel={0} />
-          );
-        }),
-      )}
-      <Hex width={w * 0.76} color={props.accent ?? BLUE} anchor={centered} position={middle} />
-      <Hex width={w * 0.65} color={props.core ?? BG_BASE} anchor={centered} position={middle} />
+      <Slab color={props.core ?? BG_BASE} edge={props.accent} tilt={w % 4 < 2 ? -2.5 : 2} radius={math.floor(w * 0.16)} />
       <frame BackgroundTransparency={1} Size={UDim2.fromScale(1, 1)} ZIndex={3}>
         {props.children}
       </frame>
@@ -64,32 +91,21 @@ export function Token(props: React.PropsWithChildren<{
   );
 }
 
-/** a bar with token corners on both ends */
+/** a painted strip, for buttons, timers and banners */
 export function LongHex(props: React.PropsWithChildren<{
   width: number;
   height: number;
   color?: Color3;
   edge?: Color3;
+  tilt?: number;
   position?: UDim2;
   anchor?: Vector2;
   order?: number;
 }>) {
-  const { width, height } = props;
-  const layer = (w: number, h: number, color: Color3, key: string) => {
-    const tip = (h * 2) / ROOT3;
-    return (
-      <frame key={key} BackgroundTransparency={1} AnchorPoint={centered} Position={middle} Size={UDim2.fromOffset(w, h)}>
-        <Hex width={tip} color={color} />
-        <Hex width={tip} color={color} position={UDim2.fromOffset(w - tip, 0)} />
-        <frame Position={UDim2.fromOffset(tip / 2, 0)} Size={UDim2.fromOffset(w - tip, h)} BackgroundColor3={color} BorderSizePixel={0} />
-      </frame>
-    );
-  };
   return (
-    <frame BackgroundTransparency={1} Size={UDim2.fromOffset(width, height)} Position={props.position}
+    <frame BackgroundTransparency={1} Size={UDim2.fromOffset(props.width, props.height)} Position={props.position}
       AnchorPoint={props.anchor} LayoutOrder={props.order}>
-      {props.edge && layer(width, height, props.edge, "edge")}
-      {layer(props.edge ? width - 5 : width, props.edge ? height - 4 : height, props.color ?? BG_BASE, "fill")}
+      <Slab color={props.color ?? BG_BASE} edge={props.edge} tilt={props.tilt ?? 160 / props.width} />
       <frame BackgroundTransparency={1} Size={UDim2.fromScale(1, 1)} ZIndex={3}>
         {props.children}
       </frame>
@@ -134,29 +150,15 @@ export function HexBar(props: {
   );
 }
 
-/** a window with its corners cut off at 45 degrees */
+/** a window: a painted board held up with two bits of tape */
 export function Plate(props: { color: Color3; edge: Color3; cut?: number }) {
-  const c = props.cut ?? 18;
-  const shape = (color: Color3, inset: number, k: number) => (
-    <frame key={`p${inset}`} BackgroundTransparency={1} Position={UDim2.fromOffset(inset, inset)}
-      Size={new UDim2(1, -inset * 2, 1, -inset * 2)}>
-      <frame Position={UDim2.fromOffset(0, k)} Size={new UDim2(1, 0, 1, -k * 2)} BackgroundColor3={color} BorderSizePixel={0} />
-      <frame Position={UDim2.fromOffset(k, 0)} Size={new UDim2(1, -k * 2, 1, 0)} BackgroundColor3={color} BorderSizePixel={0} />
-      {[
-        UDim2.fromOffset(k, k),
-        new UDim2(1, -k, 0, k),
-        new UDim2(0, k, 1, -k),
-        new UDim2(1, -k, 1, -k),
-      ].map((at, i) => (
-        <frame key={`d${i}`} AnchorPoint={centered} Position={at} Size={UDim2.fromOffset(k * 1.414, k * 1.414)} Rotation={45}
-          BackgroundColor3={color} BorderSizePixel={0} />
-      ))}
-    </frame>
-  );
   return (
     <frame BackgroundTransparency={1} Size={UDim2.fromScale(1, 1)} ZIndex={0}>
-      {shape(props.edge, 0, c)}
-      {shape(props.color, 2, c - 1)}
+      <Slab color={props.color} edge={props.edge} tilt={0.3} radius={12} />
+      {[[0.16, -5], [0.82, 4]].map(([x, turn]) => (
+        <frame key={`t${turn}`} AnchorPoint={centered} Position={UDim2.fromScale(x, 0)} Size={UDim2.fromOffset(74, 20)}
+          Rotation={turn} BackgroundColor3={PAPER} BackgroundTransparency={0.3} BorderSizePixel={0} />
+      ))}
     </frame>
   );
 }

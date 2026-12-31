@@ -374,7 +374,6 @@ function Spectate() {
 
 export function MatchHud() {
   const [, setFrame] = useState(0);
-  const [message, setMessage] = useState<{ text: string; at: number }>();
   const [flash, setFlash] = useState<{ at: number; length: number }>();
 
   useEffect(() => {
@@ -388,7 +387,6 @@ export function MatchHud() {
     });
 
     const remote = getEffectRemote().OnClientEvent.Connect((kind: unknown, value: unknown) => {
-      if (kind === "banner" && typeIs(value, "string")) setMessage({ text: value, at: os.clock() });
       if (kind === "flash" && typeIs(value, "number")) setFlash({ at: os.clock(), length: value });
     });
 
@@ -428,12 +426,6 @@ export function MatchHud() {
         <Abilities />
         <Spectate />
         <DebugKey />
-        {message && os.clock() - message.at < 3 && (
-          <LongHex width={math.clamp(message.text.size() * 13 + 90, 280, 640)} height={48} edge={T.BLUE}
-            anchor={mid} position={UDim2.fromScale(0.5, 0.27)}>
-            <Text text={message.text} size={UDim2.fromScale(1, 1)} textSize={24} />
-          </LongHex>
-        )}
       </Stage>
       {flashLeft > 0 && (
         <frame Size={UDim2.fromScale(1, 1)} BackgroundColor3={new Color3(1, 1, 1)} BorderSizePixel={0}

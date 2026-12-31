@@ -3,7 +3,6 @@ import { TweenService } from "@rbxts/services";
 import {
   BG_BASE,
   BG_ELEVATED,
-  BG_HOVER,
   BG_SURFACE,
   BG_VOID,
   BLUE,
@@ -16,14 +15,16 @@ import {
   FONT_BODY,
   FONT_DISPLAY,
   FONT_MONO,
+  FONT_TITLE,
   GREY,
+  INK,
   playUiSound,
   PUTTY,
   TWEEN_FAST,
   TWEEN_PANEL,
   WHITE,
 } from "./theme";
-import { Plate, Token } from "./token";
+import { Blot, Plate } from "./token";
 
 export function Sheen(_props: { top?: number; bottom?: number }) {
   return <></>;
@@ -126,46 +127,41 @@ function detent(button: TextButton, to: number) {
 }
 
 export function Button(props: ButtonProps) {
-  const baseColor = props.color ?? BG_SURFACE;
-  const hoverColor = props.color ? props.color : BG_HOVER;
-
+  const color = props.color ?? BG_ELEVATED;
   return (
     <textbutton
       Size={props.size}
       Position={props.position}
       AnchorPoint={props.anchor}
       LayoutOrder={props.order}
-      BorderSizePixel={0}
-      BackgroundColor3={baseColor}
-      Font={props.mono ? FONT_MONO : FONT_DISPLAY}
-      TextSize={(props.textSize ?? 12) + 2}
-      TextColor3={props.textColor ?? WHITE}
-      Text={props.text}
-      TextWrapped={true}
+      BackgroundTransparency={1}
+      Text=""
       AutoButtonColor={false}
       Event={{
         Activated: () => {
           if (!props.silent) playUiSound("click");
           props.onClick();
         },
-        MouseEnter: (b: TextButton) => {
-          detent(b, 1.015);
-          if (!props.color) TweenService.Create(b, TWEEN_FAST, { BackgroundColor3: hoverColor }).Play();
-        },
-        MouseLeave: (b: TextButton) => {
-          detent(b, 1);
-          if (!props.color) TweenService.Create(b, TWEEN_FAST, { BackgroundColor3: baseColor }).Play();
-        },
-        MouseButton1Down: (b: TextButton) => detent(b, 0.965),
-        MouseButton1Up: (b: TextButton) => detent(b, 1.015),
+        MouseEnter: (b: TextButton) => detent(b, 1.05),
+        MouseLeave: (b: TextButton) => detent(b, 1),
+        MouseButton1Down: (b: TextButton) => detent(b, 0.95),
+        MouseButton1Up: (b: TextButton) => detent(b, 1.05),
       }}
     >
-      <uicorner CornerRadius={CORNER_CTRL} />
-      <uistroke Color={props.borderColor ?? BORDER} Thickness={1} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
-      <Sheen top={0.9} bottom={0.3} />
-      {props.accentBar && (
-        <frame Size={new UDim2(0, 3, 1, -4)} Position={UDim2.fromOffset(0, 2)} BackgroundColor3={props.accentBar} BorderSizePixel={0} />
-      )}
+      {/* no rotation here: buttons live in scrolling lists */}
+      <frame Position={UDim2.fromOffset(3, 3)} Size={UDim2.fromScale(1, 1)} BackgroundColor3={INK} BorderSizePixel={0}>
+        <uicorner CornerRadius={CORNER_CTRL} />
+      </frame>
+      <frame Size={UDim2.fromScale(1, 1)} BackgroundColor3={color} BorderSizePixel={0}>
+        <uicorner CornerRadius={CORNER_CTRL} />
+        <uistroke Color={props.borderColor ?? INK} Thickness={2} />
+        {props.accentBar && (
+          <frame Size={new UDim2(0, 4, 1, -4)} Position={UDim2.fromOffset(2, 2)} BackgroundColor3={props.accentBar} BorderSizePixel={0} />
+        )}
+        <textlabel BackgroundTransparency={1} Size={UDim2.fromScale(1, 1)} Font={FONT_DISPLAY} Text={props.text}
+          TextSize={(props.textSize ?? 12) + 4} TextColor3={props.textColor ?? WHITE} TextStrokeColor3={INK}
+          TextStrokeTransparency={0.6} TextWrapped={true} />
+      </frame>
     </textbutton>
   );
 }
@@ -553,9 +549,9 @@ export function ModalShell(
       <frame AnchorPoint={new Vector2(0.5, 0.5)} Position={props.position ?? UDim2.fromScale(0.5, 0.52)} Size={props.size}
         BackgroundTransparency={1} Active={true}>
         <PopIn scale={props.scale} />
-        <Plate color={BG_BASE} edge={BORDER} />
+        <Plate color={BG_BASE} edge={accent} />
         <frame Position={UDim2.fromOffset(50, 6)} Size={new UDim2(1, -64, 0, 36)} BackgroundTransparency={1}>
-          <textlabel BackgroundTransparency={1} Size={new UDim2(0, 260, 1, 0)} Font={FONT_DISPLAY} Text={props.title}
+          <textlabel BackgroundTransparency={1} Size={new UDim2(0, 260, 1, 0)} Font={FONT_TITLE} Text={props.title}
             TextSize={26} TextColor3={WHITE} TextXAlignment={Enum.TextXAlignment.Left} />
           {props.subtitle !== undefined && (
             <Label text={props.subtitle} size={new UDim2(0, 200, 1, 0)} position={UDim2.fromOffset(200, 0)} textSize={12} color={GREY} body />
@@ -565,7 +561,7 @@ export function ModalShell(
             color={BG_ELEVATED} textSize={12} onClick={props.onClose} />
         </frame>
         <frame Position={UDim2.fromOffset(14, 44)} Size={new UDim2(1, -28, 0, 2)} BackgroundColor3={accent} BorderSizePixel={0} />
-        <Token width={58} accent={accent} position={UDim2.fromOffset(-14, -14)} zindex={3} />
+        <Blot size={52} color={accent} position={UDim2.fromOffset(-18, -20)} />
         <frame BackgroundTransparency={1} Position={UDim2.fromOffset(14, 52)} Size={new UDim2(1, -28, 1, -66)}>
           {props.children}
         </frame>

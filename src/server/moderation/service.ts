@@ -182,6 +182,22 @@ function broadcastLocal(text: string) {
   fx?.FireAllClients("banner", text);
 }
 
+/** staff mode tools write into the same audit trail as the desk */
+export function logStaffAction(actor: Player, action: string, target?: Player) {
+  appendAudit({
+    id: newId("a"),
+    timestamp: os.time(),
+    serverId: game.JobId,
+    actorId: actor.UserId,
+    actorName: actor.Name,
+    actorRole: getRole(actor) as RoleName,
+    action,
+    targetId: target?.UserId,
+    targetName: target?.Name,
+    detail: action,
+  });
+}
+
 export function startModerationService() {
   const folder = new Instance("Folder");
   folder.Name = "ModerationRemotes";

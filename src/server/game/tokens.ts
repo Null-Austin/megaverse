@@ -63,7 +63,7 @@ function finish(station: Station) {
   station.part.Material = Enum.Material.Neon;
   playSound(station.part, "rbxasset://sounds/electronicpingshort.wav", 1, 1);
 
-  for (const player of station.workers) if (player.Parent) award(player, 5);
+  for (const player of station.workers) if (player.Parent) award(player, 5, "Fixed a token");
   for (const [player, session] of sessions) {
     if (session.station === station) close(player, "done");
   }

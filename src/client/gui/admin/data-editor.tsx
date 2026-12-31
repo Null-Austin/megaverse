@@ -60,7 +60,7 @@ function Chips({ order, title, all, has, toggle }: { order: number; title: strin
 
 const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
-export function DataEditor() {
+export function DataEditor({ initial }: { initial?: number }) {
   const [query, setQuery] = useState("");
   const [who, setWho] = useState<Loaded>();
   const [data, setData] = useState<Data>();
@@ -94,6 +94,10 @@ export function DataEditor() {
     });
   };
 
+  React.useEffect(() => {
+    if (initial !== undefined) call("load", initial);
+  }, [initial]);
+
   const change = (patch: Partial<Data>) => data && setData({ ...data, ...patch });
   const save = () => {
     if (!who || !data) return;
@@ -113,7 +117,7 @@ export function DataEditor() {
             ScrollBarThickness={4} CanvasSize={new UDim2()} AutomaticCanvasSize={Enum.AutomaticSize.Y}>
             <uilistlayout Padding={new UDim(0, 10)} SortOrder={Enum.SortOrder.LayoutOrder} />
             <frame LayoutOrder={1} Size={new UDim2(1, -8, 0, 30)} BackgroundTransparency={1}>
-              <Label text="points" size={UDim2.fromOffset(60, 30)} />
+              <Label text="Blots" size={UDim2.fromOffset(60, 30)} />
               <Box position={UDim2.fromOffset(62, 0)} size={UDim2.fromOffset(120, 30)} text={points} onText={setPoints} />
               <Label text="malice" size={UDim2.fromOffset(60, 30)} position={UDim2.fromOffset(204, 0)} />
               <Box position={UDim2.fromOffset(266, 0)} size={UDim2.fromOffset(120, 30)} text={malice} onText={setMalice} />

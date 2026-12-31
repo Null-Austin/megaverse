@@ -65,7 +65,14 @@ function areNearby(a: Player, b: Player): boolean {
   return rootA.Position.sub(rootB.Position).Magnitude <= MAX_DISTANCE;
 }
 
+const lastRequest = new Map<Player, number>();
+Players.PlayerRemoving.Connect((player) => lastRequest.delete(player));
+
 remote.OnServerEvent.Connect((player, ...args: unknown[]) => {
+  // every request fans out to the whole server, so no spamming it
+  const now = os.clock();
+  if (now - (lastRequest.get(player) ?? 0) < 0.2) return;
+  lastRequest.set(player, now);
   const action = args[0];
   const animationId = args[1];
 

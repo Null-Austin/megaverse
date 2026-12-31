@@ -26,15 +26,14 @@ function buildPromptGui(prompt: ProximityPrompt, inputType: Enum.ProximityPrompt
   pill.Position = UDim2.fromScale(0.5, 0.5);
   pill.Size = UDim2.fromOffset(0, 30);
   pill.AutomaticSize = Enum.AutomaticSize.X;
-  pill.BackgroundColor3 = Color3.fromRGB(16, 18, 22);
-  pill.BackgroundTransparency = 0.14;
+  pill.BackgroundColor3 = Color3.fromRGB(240, 231, 209);
+  pill.Rotation = -2;
   pill.BorderSizePixel = 0;
   pill.Parent = gui;
 
   const stroke = new Instance("UIStroke");
-  stroke.Color = Color3.fromRGB(232, 236, 240);
-  stroke.Thickness = 1;
-  stroke.Transparency = 0.45;
+  stroke.Color = Color3.fromRGB(16, 11, 18);
+  stroke.Thickness = 3;
   stroke.Parent = pill;
 
   const pad = new Instance("UIPadding");
@@ -50,22 +49,22 @@ function buildPromptGui(prompt: ProximityPrompt, inputType: Enum.ProximityPrompt
 
   const keyBox = new Instance("TextLabel");
   keyBox.Size = UDim2.fromOffset(22, 20);
-  keyBox.BackgroundColor3 = Color3.fromRGB(236, 240, 244);
+  keyBox.BackgroundColor3 = Color3.fromRGB(16, 11, 18);
   keyBox.BorderSizePixel = 0;
-  keyBox.Font = Enum.Font.GothamBold;
+  keyBox.Font = Enum.Font.PermanentMarker;
   keyBox.Text = inputType === Enum.ProximityPromptInputType.Gamepad ? prompt.GamepadKeyCode.Name.gsub("Button", "")[0] : keyLabel(prompt);
   keyBox.TextSize = 12;
-  keyBox.TextColor3 = Color3.fromRGB(16, 18, 22);
+  keyBox.TextColor3 = Color3.fromRGB(250, 245, 232);
   keyBox.Parent = pill;
 
   const text = new Instance("TextLabel");
   text.Size = UDim2.fromOffset(0, 20);
   text.AutomaticSize = Enum.AutomaticSize.X;
   text.BackgroundTransparency = 1;
-  text.Font = Enum.Font.GothamBold;
+  text.Font = Enum.Font.PatrickHand;
   text.Text = prompt.ObjectText.size() > 0 ? `${prompt.ActionText} ${prompt.ObjectText}` : prompt.ActionText;
-  text.TextSize = 13;
-  text.TextColor3 = Color3.fromRGB(240, 242, 245);
+  text.TextSize = 18;
+  text.TextColor3 = Color3.fromRGB(44, 40, 52);
   text.Parent = pill;
 
   const scale = new Instance("UIScale");

@@ -61,7 +61,7 @@ export function Results() {
               <textlabel BackgroundTransparency={1} Position={UDim2.fromOffset(0, 40)} Size={new UDim2(1, 0, 0, 56)} Font={FONT_DISPLAY}
                 Text={`+${result.points}`} TextSize={52} TextColor3={GOLD} />
               <textlabel BackgroundTransparency={1} Position={UDim2.fromOffset(0, 94)} Size={new UDim2(1, 0, 0, 20)} Font={FONT_DISPLAY}
-                Text="PP" TextSize={18} TextColor3={PUTTY} />
+                Text="Blots" TextSize={18} TextColor3={PUTTY} />
             </Token>
             <textlabel BackgroundTransparency={1} Position={UDim2.fromOffset(0, 248)} Size={new UDim2(1, 0, 0, 28)} Font={FONT_HAND}
               Text={result.gained > 0 ? `malice ${result.malice}  (+${result.gained})` : `malice ${result.malice}`} TextSize={26}
