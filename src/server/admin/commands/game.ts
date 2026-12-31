@@ -146,7 +146,7 @@ export const gameCommands: AdminCommandModule[] = [
   },
   roundOnly("settime", "Set Timer", "Seconds left in the round.",
     { seconds: { type: "number", label: "Seconds", defaultValue: 120 } },
-    (args) => control()?.Fire("time", num(args.seconds, 120, 5, 3600))),
+    (args) => control()?.Fire("time", num(args.seconds, 120, 5, math.huge))),
   roundOnly("fixtokens", "Fix All Tokens", "Every Mega Token, done.", {}, () => control()?.Fire("tokens")),
   roundOnly("openexits", "Open Exits", "Skip straight to running away.", {}, () => control()?.Fire("exits")),
   roundOnly("crashout", "Force Crashout", "Make the killer lose it.", {}, () => control()?.Fire("crashout")),
