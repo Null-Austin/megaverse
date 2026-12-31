@@ -1,4 +1,4 @@
-import { Workspace } from "@rbxts/services";
+import { ReplicatedStorage, ServerStorage, Workspace } from "@rbxts/services";
 
 export type RGB = [number, number, number];
 export type SkinRarity = "standard" | "distinct" | "signal" | "event" | "legacy";
@@ -235,7 +235,7 @@ export const BUILTIN_SKINS: SkinDef[] = [
 export const SKINS: SkinDef[] = BUILTIN_SKINS;
 
 export function getSkinTemplate(characterId: string, skinId: string): Instance | undefined {
-  const wsChars = Workspace.FindFirstChild("characters");
+  const wsChars = ReplicatedStorage.FindFirstChild("characters");
   if (!wsChars) return undefined;
   for (const child of wsChars.GetChildren()) {
     if (child.Name.lower() === characterId.lower()) {

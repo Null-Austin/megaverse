@@ -1,4 +1,4 @@
-import { StarterPlayer, Workspace } from "@rbxts/services";
+import { ReplicatedStorage, ServerStorage, StarterPlayer, Workspace } from "@rbxts/services";
 
 export type Side = "killer" | "survivor";
 export type JumpType = "Normal" | "Light" | "Boost";
@@ -163,7 +163,7 @@ for (const c of DEFAULT_CHARACTERS) {
 const DEFAULT_MAP = new Map<string, CharacterDef>(DEFAULT_CHARACTERS.map((c) => [c.id, c]));
 
 export function getCharactersFolder(): Folder | undefined {
-  const found = Workspace.FindFirstChild("characters") ?? Workspace.FindFirstChild("Characters");
+  const found = ReplicatedStorage.FindFirstChild("characters")
   return found && found.IsA("Folder") ? found : undefined;
 }
 
