@@ -81,5 +81,5 @@ export function sacredCheese() {
       );
     }
   });
-  cheese.Parent = Workspace;
+  cheese.Parent = Workspace.FindFirstChild("map");
 }
