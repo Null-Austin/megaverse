@@ -1,3 +1,4 @@
+import { allowTeleport } from "../../anticheat/engine";
 import { resolveTargetPlayers, type AdminCommandModule } from "./types";
 
 export const bringCommand: AdminCommandModule = {
@@ -26,6 +27,7 @@ export const bringCommand: AdminCommandModule = {
     for (const target of targets) {
       const targetRoot = target.Character?.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
       if (targetRoot) {
+        allowTeleport(target);
         targetRoot.CFrame = senderRoot.CFrame.add(new Vector3(3, 0, 0));
       }
     }

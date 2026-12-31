@@ -1,3 +1,4 @@
+import { allowTeleport } from "../anticheat/engine";
 import { Players, Workspace } from "@rbxts/services";
 import { attackBox, SLAM, touches } from "shared/game/hitbox";
 import { showAttack } from "./debug";
@@ -21,6 +22,7 @@ export function damage(target: Player, amount: number) {
 }
 
 export function push(target: Player, velocity: Vector3) {
+  allowTeleport(target, 1.5);
   effects.FireClient(target, "push", velocity);
 }
 

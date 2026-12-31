@@ -23,8 +23,30 @@ let gripUntil = 0;
 let gripNormal: Vector3 | undefined;
 let ragdolled = false;
 
-// vaulting and mantling: a short scripted curve from here to over (or onto) the ledge
-let vault: { from: CFrame; control: Vector3; to: Vector3; t: number; length: number; exit: Vector3 } | undefined;
+// vaulting and climbing: a scripted path from here over (or up onto) a ledge
+const MAX_CLIMB = 12.5;
+
+interface Vault {
+  kind: "vault" | "climb";
+  from: CFrame;
+  into: Vector3;
+  // [time 0..1, position]
+  path: [number, Vector3][];
+  t: number;
+  length: number;
+  exit: Vector3;
+}
+let vault: Vault | undefined;
+
+function endVault() {
+  vault = undefined;
+  character?.SetAttribute("Vaulting", undefined);
+}
+
+// only things you can actually see can be climbed
+function solid(part: BasePart) {
+  return part.Anchored && part.Transparency === 0;
+}
 
 function tryVault(): boolean {
   if (!character || !humanoid || !root || vault) return false;
@@ -41,61 +63,124 @@ function tryVault(): boolean {
   const rootHeight = humanoid.RigType === Enum.HumanoidRigType.R6 ? 3 : humanoid.HipHeight + root.Size.Y / 2;
   const origin = root.Position;
   const feet = origin.Y - rootHeight;
+  const flat = (a: Vector3) => new Vector3(a.X - origin.X, 0, a.Z - origin.Z).Magnitude;
+  const ahead = (y: number, length: number) => Workspace.Raycast(new Vector3(origin.X, y, origin.Z), forward.mul(length), params);
 
   let face: RaycastResult | undefined;
-  for (const height of [1, 2.6]) {
-    face = Workspace.Raycast(new Vector3(origin.X, feet + height, origin.Z), forward.mul(3.2), params);
+  for (let height = 1; height <= 12; height += 1) {
+    face = ahead(feet + height, 3.2);
     if (face) break;
   }
-  if (!face || math.abs(face.Normal.Y) > 0.3 || !face.Instance.Anchored) return false;
+  if (!face || math.abs(face.Normal.Y) > 0.3 || !solid(face.Instance)) return false;
+  const normal = new Vector3(face.Normal.X, 0, face.Normal.Z).Unit;
+  const into = normal.mul(-1);
+  if (forward.Dot(into) < 0.45) return false;
 
-  const down = (ahead: number) => {
-    const at = face!.Position.add(forward.mul(ahead));
-    return Workspace.Raycast(new Vector3(at.X, feet + 7.5, at.Z), new Vector3(0, -12, 0), params);
+  // walk rays up the wall until one gets past it, that gap is just above the ledge
+  const reach = flat(face.Position);
+  let gap: number | undefined;
+  for (let y = face.Position.Y + 0.5; y <= feet + MAX_CLIMB + 0.5; y += 0.5) {
+    const hit = ahead(y, 4.2);
+    if (!hit || flat(hit.Position) > reach + 0.8) {
+      gap = y;
+      break;
+    }
+  }
+  if (gap === undefined) return false;
+
+  const down = (inward: number, fromY: number, length: number) => {
+    const at = face!.Position.add(into.mul(inward));
+    return Workspace.Raycast(new Vector3(at.X, fromY, at.Z), new Vector3(0, -length, 0), params);
   };
+  const lip = down(0.2, gap + 0.1, 1.2);
+  if (!lip || !solid(lip.Instance)) return false;
+  const top = lip.Position.Y;
+  const height = top - feet;
+  if (height < 1.2 || height > MAX_CLIMB) return false;
 
-  const lip = down(0.3);
-  if (!lip) return false;
-  const height = lip.Position.Y - feet;
-  if (height < 1.2 || height > 6.5) return false;
+  const beyond = down(2.8, top + 0.5, height + 5);
+  const thin = beyond !== undefined && beyond.Position.Y < top - 1;
+  const kind = thin && height <= 5 ? "vault" : "climb";
 
-  const beyond = down(2.8);
-  const vaulting = height <= 4.5 && beyond !== undefined && beyond.Position.Y < lip.Position.Y - 1;
-  const landing = vaulting ? beyond!.Position : down(1.4)?.Position;
-  if (!landing) return false;
+  let endPoint: Vector3;
+  if (thin) {
+    endPoint = new Vector3(beyond!.Position.X, kind === "vault" ? beyond!.Position.Y + rootHeight : top + rootHeight, beyond!.Position.Z);
+  } else {
+    const floor = down(1.4, top + 0.6, 1.4) ?? lip;
+    endPoint = floor.Position.add(new Vector3(0, rootHeight + 0.1, 0));
+  }
 
-  const to = landing.add(new Vector3(0, rootHeight + 0.1, 0));
-  // room to stand at the far end, and nothing overhead on the way up
-  if (Workspace.Raycast(landing.add(new Vector3(0, 0.1, 0)), new Vector3(0, 4.5, 0), params)) return false;
-  if (Workspace.Raycast(origin, new Vector3(0, math.max(lip.Position.Y + 2.5 - origin.Y, 1), 0), params)) return false;
+  // nothing overhead on the way up, or where you end up
+  const upBy = math.max(top + 1.5 - origin.Y, 1);
+  if (Workspace.Raycast(origin, new Vector3(0, upBy, 0), params)) return false;
+  if (Workspace.Raycast(lip.Position.add(new Vector3(0, 0.1, 0)), new Vector3(0, 3, 0), params)) return false;
 
-  const peak = lip.Position.Y + rootHeight * (vaulting ? 0.75 : 1) + 0.3;
-  const mid = vaulting ? face.Position.add(forward.mul(0.6)) : face.Position.sub(forward.mul(0.8));
+  const hug = face.Position.add(normal.mul(0.9));
+  const at = (y: number) => new Vector3(hug.X, y, hug.Z);
+  let path: [number, Vector3][];
+  let length: number;
+
+  if (kind === "vault") {
+    const peak = top + rootHeight * 0.6;
+    const over = face.Position.add(into.mul(0.6));
+    const control = new Vector3(over.X, 2 * peak - (origin.Y + endPoint.Y) / 2, over.Z);
+    path = [[0, origin]];
+    for (let i = 1; i <= 8; i++) {
+      const t = i / 8;
+      path.push([t, origin.Lerp(control, t).Lerp(control.Lerp(endPoint, t), t)]);
+    }
+    length = 0.46;
+  } else {
+    const hang = math.max(origin.Y, top - 2.6);
+    const press = top + 1;
+    const mid = new Vector3((hug.X + endPoint.X) / 2, math.max(endPoint.Y, press) + 0.2, (hug.Z + endPoint.Z) / 2);
+    path = [
+      [0, origin],
+      [0.3, at(hang)],
+      [0.45, at(hang + 0.2)],
+      [0.75, at(math.max(press, hang))],
+      [0.87, mid],
+      [1, endPoint],
+    ];
+    length = 0.45 + height * 0.055;
+  }
+
   vault = {
-    from: CFrame.lookAt(origin, origin.add(forward)),
-    control: new Vector3(mid.X, 2 * peak - (origin.Y + to.Y) / 2, mid.Z),
-    to,
+    kind,
+    from: root.CFrame,
+    into,
+    path,
     t: 0,
-    length: vaulting ? 0.36 : 0.5,
-    exit: forward.mul(vaulting ? 18 : 6),
+    length,
+    exit: into.mul(kind === "vault" ? 18 : thin ? 10 : 3),
   };
-  character.SetAttribute("Vaulting", true);
+  character.SetAttribute("VaultTime", length);
+  character.SetAttribute("Vaulting", kind);
+  // so everyone else sees the move
+  action.FireServer("parkour", kind, length);
   return true;
 }
 
 function stepVault(dt: number) {
-  if (!vault || !root || !character) return;
+  if (!vault || !root) return;
   vault.t = math.min(vault.t + dt / vault.length, 1);
   const t = vault.t;
-  const a = vault.from.Position.Lerp(vault.control, t);
-  const b = vault.control.Lerp(vault.to, t);
-  root.CFrame = vault.from.Rotation.add(a.Lerp(b, t));
+
+  const path = vault.path;
+  let i = 0;
+  while (i < path.size() - 2 && t > path[i + 1][0]) i++;
+  const [t0, a] = path[i];
+  const [t1, b] = path[i + 1];
+  let x = math.clamp((t - t0) / (t1 - t0), 0, 1);
+  // climbs ease in and out of every beat, vaults keep their momentum
+  if (vault.kind === "climb") x = x * x * (3 - 2 * x);
+  const position = a.Lerp(b, x);
+
+  const facing = CFrame.lookAt(Vector3.zero, vault.into);
+  root.CFrame = vault.from.Rotation.Lerp(facing, math.min(t / 0.18, 1)).add(position);
   root.AssemblyAngularVelocity = Vector3.zero;
   root.AssemblyLinearVelocity = t < 1 ? Vector3.zero : vault.exit;
-  if (t >= 1) {
-    vault = undefined;
-    character.SetAttribute("Vaulting", undefined);
-  }
+  if (t >= 1) endVault();
 }
 
 function def(): CharacterDef | undefined {
@@ -220,8 +305,7 @@ RunService.Heartbeat.Connect((dt) => {
   const info = def();
   if (vault) {
     if (hasStatus(character, "Stun") || hasStatus(character, "Ragdoll")) {
-      vault = undefined;
-      character.SetAttribute("Vaulting", undefined);
+      endVault();
     } else {
       stepVault(dt);
       return;

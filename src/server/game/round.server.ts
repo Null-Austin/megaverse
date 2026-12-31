@@ -1,3 +1,4 @@
+import { allowTeleport } from "../anticheat/engine";
 import { Players, ReplicatedStorage, Workspace } from "@rbxts/services";
 import { charactersFor, getCharacter, type CharacterDef, type Side } from "shared/game/characters";
 import { SETTINGS } from "shared/game/settings";
@@ -135,6 +136,7 @@ function spawnFighter(player: Player, def: CharacterDef, at: CFrame) {
   character.SetAttribute("CharacterId", def.id);
 
   const spot = at.add(new Vector3(0, 4, 0));
+  allowTeleport(player, 4);
   character.PivotTo(spot);
   root.AssemblyLinearVelocity = Vector3.zero;
   // a few seconds where nothing can touch you
@@ -157,6 +159,7 @@ function spawnFighter(player: Player, def: CharacterDef, at: CFrame) {
     for (let i = 0; i < 20 && character.Parent; i++) {
       task.wait(0.25);
       if (root.Position.Y < at.Position.Y - 25) {
+        allowTeleport(player);
         character.PivotTo(spot);
         root.AssemblyLinearVelocity = Vector3.zero;
       }

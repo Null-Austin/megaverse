@@ -1,3 +1,4 @@
+import { allowTeleport } from "../../anticheat/engine";
 import { Players, ReplicatedStorage } from "@rbxts/services";
 import { CHARACTERS } from "shared/game/characters";
 import { SETTINGS } from "shared/game/settings";
@@ -118,6 +119,7 @@ export const gameCommands: AdminCommandModule[] = [
         log("Can't get there.", "warn");
         return;
       }
+      allowTeleport(executor);
       here.CFrame = there.CFrame.add(new Vector3(3, 1, 0));
       log(`Went to ${target.Name}`, "success");
     },

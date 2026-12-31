@@ -128,7 +128,7 @@ function recordFlag(
 // ---------------------------------------------------------------- default modular checks
 
 registerCheck("speed_envelope", (ctx) => {
-  if (ctx.horizSpeed > ctx.maxAllowedSpeed * 1.45 && ctx.dist > 6) {
+  if (ctx.horizSpeed > ctx.maxAllowedSpeed * 1.8 && ctx.dist > 14) {
     return {
       rubberband: true,
       flag: {
@@ -143,7 +143,7 @@ registerCheck("speed_envelope", (ctx) => {
 });
 
 registerCheck("teleport_delta", (ctx) => {
-  const maxStep = math.max(24, ctx.maxAllowedSpeed * ctx.dt * 2.8);
+  const maxStep = math.max(70, ctx.maxAllowedSpeed * ctx.dt * 4);
   if (ctx.dist > maxStep) {
     return {
       rubberband: true,
@@ -159,7 +159,7 @@ registerCheck("teleport_delta", (ctx) => {
 });
 
 registerCheck("sustained_air", (ctx) => {
-  if (ctx.state.airSeconds > 4.2 && ctx.root.AssemblyLinearVelocity.Y >= -1.5) {
+  if (ctx.state.airSeconds > 6 && ctx.root.AssemblyLinearVelocity.Y >= -1.5) {
     return {
       flag: {
         check: "sustained_air",
@@ -198,8 +198,25 @@ export function recordRemotePulse(player: Player, remoteName: string) {
   }
 }
 
+// Call right before the server moves someone on purpose (spawns, admin teleports, knockback),
+// otherwise the move looks like a teleport hack and gets undone.
+const exemptUntil = new Map<Player, number>();
+export function allowTeleport(who: Player | Instance | undefined, seconds = 2.5) {
+  if (!who) return;
+  const player = who.IsA("Player") ? who : Players.GetPlayerFromCharacter(who);
+  if (player) exemptUntil.set(player, os.clock() + seconds);
+}
+
+const strikes = new Map<Player, number>();
+const lastBody = new Map<Player, Model>();
+
 export function startAntiCheat() {
-  Players.PlayerRemoving.Connect((p) => simStates.delete(p));
+  Players.PlayerRemoving.Connect((p) => {
+    simStates.delete(p);
+    exemptUntil.delete(p);
+    strikes.delete(p);
+    lastBody.delete(p);
+  });
 
   let acc = 0;
   RunService.Heartbeat.Connect((dt) => {
@@ -215,6 +232,13 @@ export function startAntiCheat() {
       if (!char || !root || !hum || hum.Health <= 0) {
         simStates.delete(player);
         continue;
+      }
+
+      // a new body starts somewhere else, that isn't movement
+      if (lastBody.get(player) !== char) {
+        lastBody.set(player, char);
+        simStates.delete(player);
+        strikes.delete(player);
       }
 
       const now = os.clock();
@@ -242,7 +266,7 @@ export function startAntiCheat() {
       if (hum.FloorMaterial === Enum.Material.Air) prev.airSeconds += stepDt;
       else prev.airSeconds = 0;
 
-      if (acEnabled && now >= prev.graceUntil) {
+      if (acEnabled && now >= prev.graceUntil && now >= (exemptUntil.get(player) ?? 0)) {
         const ctx: CheckContext = {
           player,
           root,
@@ -259,12 +283,15 @@ export function startAntiCheat() {
         for (const [, fn] of checks) {
           const res = fn(ctx);
           if (res.rubberband) shouldRubberband = true;
-          if (res.flag && !protectedUser) {
+          if (res.flag && !protectedUser && (!res.rubberband || (strikes.get(player) ?? 0) >= 1 || delta.Magnitude > 120)) {
             recordFlag(player, res.flag);
           }
         }
 
-        if (shouldRubberband && !protectedUser) {
+        // one odd sample is usually lag. only a huge jump, or two in a row, gets pulled back
+        const count = shouldRubberband ? (strikes.get(player) ?? 0) + 1 : 0;
+        strikes.set(player, count);
+        if (shouldRubberband && !protectedUser && (count >= 2 || delta.Magnitude > 120)) {
           root.CFrame = new CFrame(prev.lastPos);
           root.AssemblyLinearVelocity = Vector3.zero;
           continue;

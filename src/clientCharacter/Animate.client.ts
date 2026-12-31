@@ -7,6 +7,7 @@ import {
 
 import { ContextActionUtility as ContextActionService } from "shared/ContextActionUtility";
 import { getCharacter } from "shared/game/characters";
+import { CLIMB, SLIDE, VAULT, samplePose, type Pose } from "shared/game/poses";
 import { speedMultiplier } from "shared/game/status";
 
 // ============================================================
@@ -332,6 +333,10 @@ interface BodyRecord {
   saved: Map<Instance, SavedTransform>;
   elbow: number;
   dust?: ParticleEmitter;
+  // the parkour move being posed, and how strongly any keyframe pose shows
+  move?: { kind: string; start: number; length: number };
+  pose?: Pose;
+  weight: number;
 }
 
 const records = new Map<Model, BodyRecord>();
@@ -346,6 +351,7 @@ function getRecord(model: Model): BodyRecord {
       dir: new Vector3(0, 0, -1),
       reversed: false,
       elbow: 0,
+      weight: 0,
       saved: new Map<Instance, SavedTransform>(),
     };
 
@@ -402,10 +408,20 @@ function same(a: CFrame, b: CFrame): boolean {
   );
 }
 
+// the frame a joint rotates in. R15 joints are square to the body, R6 ones are turned
+function jointFrame(joint: TransformJoint): CFrame {
+  if (joint.IsA("Motor6D")) return joint.C0.Rotation;
+  return joint.Attachment0?.CFrame.Rotation ?? CFrame.identity;
+}
+
+// offset and override are both given in body space. offset adds onto the animation,
+// override replaces it by `weight`
 function applyOffset(
   record: BodyRecord,
   joint: TransformJoint | undefined,
   offset: CFrame,
+  override?: CFrame,
+  weight = 0,
 ): void {
   if (!joint) {
     return;
@@ -420,7 +436,11 @@ function applyOffset(
     base = saved.base;
   }
 
-  const written = offset.mul(base);
+  const frame = jointFrame(joint);
+  const inJoint = (cf: CFrame) => frame.Inverse().mul(cf).mul(frame);
+
+  let written = inJoint(offset).mul(base);
+  if (override && weight > 0.001) written = written.Lerp(inJoint(override), weight);
 
   writeTransform(joint, written);
 
@@ -428,6 +448,53 @@ function applyOffset(
     base,
     written,
   });
+}
+
+// [R15 part, R15 joint, R6 joint in Torso, pose columns for pitch and roll]
+const LIMBS: [string, string, string | undefined, number, number | undefined][] = [
+  ["RightUpperArm", "RightShoulder", "Right Shoulder", 3, 4],
+  ["LeftUpperArm", "LeftShoulder", "Left Shoulder", 5, 6],
+  ["RightLowerArm", "RightElbow", undefined, 7, undefined],
+  ["LeftLowerArm", "LeftElbow", undefined, 8, undefined],
+  ["RightUpperLeg", "RightHip", "Right Hip", 9, undefined],
+  ["LeftUpperLeg", "LeftHip", "Left Hip", 10, undefined],
+  ["RightLowerLeg", "RightKnee", undefined, 11, undefined],
+  ["LeftLowerLeg", "LeftKnee", undefined, 12, undefined],
+];
+
+function turn(pitch: number, roll = 0) {
+  return CFrame.Angles(math.rad(pitch), 0, math.rad(roll));
+}
+
+// which keyframe pose a body should be in right now, if any
+function keyframes(
+  record: BodyRecord,
+  model: Model,
+  mode: Action | undefined,
+  dt: number,
+): void {
+  const mine = model === character;
+  const kind = model.GetAttribute(mine ? "Vaulting" : "Parkour");
+
+  if (typeIs(kind, "string")) {
+    if (!record.move || record.move.kind !== kind) {
+      const length = (model.GetAttribute(mine ? "VaultTime" : "ParkourTime") as number | undefined) ?? 0.6;
+      record.move = { kind, start: os.clock(), length };
+    }
+  } else {
+    record.move = undefined;
+  }
+
+  let target = 0;
+  if (record.move) {
+    const t = math.clamp((os.clock() - record.move.start) / record.move.length, 0, 1);
+    record.pose = samplePose(record.move.kind === "vault" ? VAULT : CLIMB, t);
+    target = 1;
+  } else if (mode === "slide") {
+    record.pose = SLIDE;
+    target = 1;
+  }
+  record.weight += (target - record.weight) * (1 - math.exp(-(target > 0 ? 24 : 12) * dt));
 }
 
 function targetPose(
@@ -615,6 +682,7 @@ function poseStep(dt: number): void {
     let waist = CFrame.identity;
     let elbow = 0;
     let dustRate = 0;
+    let mode2: Action | undefined;
 
     const state = otherHumanoid.GetState();
 
@@ -646,6 +714,7 @@ function poseStep(dt: number): void {
         landed = rise < 2;
       }
 
+      mode2 = mode;
       const v = otherRoot.AssemblyLinearVelocity;
       const flatSpeed = new Vector3(v.X, 0, v.Z).Magnitude;
       if (mode === "slide") {
@@ -665,6 +734,14 @@ function poseStep(dt: number): void {
       );
     }
 
+    keyframes(record, model, mode2, dt);
+    if (record.move) {
+      hips = CFrame.identity;
+      waist = CFrame.identity;
+      elbow = 0;
+      dustRate = 0;
+    }
+
     record.root = record.root.Lerp(hips, alpha);
     record.waist = record.waist.Lerp(waist, alpha);
     record.elbow += (elbow - record.elbow) * alpha;
@@ -676,31 +753,33 @@ function poseStep(dt: number): void {
       dust.Enabled = dustRate > 0;
     }
 
+    const pose = record.pose;
+    const weight = record.weight;
+    const lean = pose ? turn(pose[1], pose[2]) : undefined;
+    // only parkour takes over the hips and waist, sliding keeps its own tilt
+    const full = record.move ? weight : 0;
+    const bend = turn(record.elbow);
+
     if (otherR6) {
-      applyOffset(
-        record,
-        findJoint(model, "HumanoidRootPart", "RootJoint"),
-        record.root,
-      );
-      applyOffset(
-        record,
-        findJoint(model, "Torso", "Neck"),
-        record.waist,
-      );
+      applyOffset(record, findJoint(model, "HumanoidRootPart", "RootJoint"), record.root, lean, full);
+      applyOffset(record, findJoint(model, "Torso", "Neck"), record.waist);
     } else {
+      applyOffset(record, findJoint(model, "LowerTorso", "Root"), record.root, lean, full);
+      applyOffset(record, findJoint(model, "UpperTorso", "Waist"), record.waist, CFrame.identity, full);
+    }
+
+    for (const [partName, jointName, r6Name, pitch, roll] of LIMBS) {
+      const joint = otherR6
+        ? r6Name !== undefined ? findJoint(model, "Torso", r6Name) : undefined
+        : findJoint(model, partName, jointName);
+      const offset = jointName === "RightElbow" || jointName === "LeftElbow" ? bend : CFrame.identity;
       applyOffset(
         record,
-        findJoint(model, "LowerTorso", "Root"),
-        record.root,
+        joint,
+        offset,
+        pose ? turn(pose[pitch], roll !== undefined ? pose[roll] : 0) : undefined,
+        weight,
       );
-      applyOffset(
-        record,
-        findJoint(model, "UpperTorso", "Waist"),
-        record.waist,
-      );
-      const bend = CFrame.Angles(math.rad(record.elbow), 0, 0);
-      applyOffset(record, findJoint(model, "RightLowerArm", "RightElbow"), bend);
-      applyOffset(record, findJoint(model, "LeftLowerArm", "LeftElbow"), bend);
     }
   }
 }
@@ -1048,7 +1127,7 @@ function update(dt: number): void {
     }
   }
 
-  const vaulting = character.GetAttribute("Vaulting") === true;
+  const vaulting = character.GetAttribute("Vaulting") !== undefined;
   if (action && (mult === 0 || vaulting)) endAction();
 
   // ease in and out of top speed. slides stay snappy
@@ -1079,7 +1158,8 @@ function update(dt: number): void {
   fallTime = humanoidState === State.Freefall ? fallTime + dt : 0;
 
   if (vaulting) {
-    wanted = "climb";
+    // the keyframes in shared/game/poses do the work, keep the body quiet under them
+    wanted = "idle";
     fade = 0.08;
   } else if (action === "slide") {
     wanted = "slide";
@@ -1164,7 +1244,7 @@ function update(dt: number): void {
     setSpeed(rate, "walk", "run");
   } else if (wanted === "climb") {
     setSpeed(
-      vaulting ? 1.8 : velocity.Y / (5 * heightScale),
+      velocity.Y / (5 * heightScale),
       "climb",
     );
   } else if (wanted === "swim") {

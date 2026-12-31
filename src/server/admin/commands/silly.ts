@@ -1,3 +1,4 @@
+import { allowTeleport } from "../../anticheat/engine";
 import { Debris, Lighting, ReplicatedStorage, TextService, Workspace } from "@rbxts/services";
 import { getEffectRemote } from "shared/game/net";
 import { CHEESE, cheeseChunk, confetti, honk } from "../../game/silly";
@@ -102,6 +103,7 @@ export const sillyCommands: AdminCommandModule[] = [
     Debris.AddItem(spin, 4);
   }),
   onPlayers("fling", "Fling", "Bye bye.", {}, (target) => {
+    allowTeleport(target, 4);
     getEffectRemote().FireClient(target, "push", new Vector3(math.random(-90, 90), 160, math.random(-90, 90)));
   }, "admin"),
   global("disco", "Disco", "Party lights for 15 seconds.", {}, () => {

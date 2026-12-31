@@ -1,5 +1,5 @@
 import { Players, RunService } from "@rbxts/services";
-import { getRoleRank, isStaffRole, ROLE_RANK, type RoleName } from "./commands";
+import { getRoleRank, isStaffRole, ROLE_RANK, type RoleName } from "./commands/types";
 
 export type { RoleName };
 export { ROLE_RANK };

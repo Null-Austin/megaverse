@@ -1,3 +1,4 @@
+import { allowTeleport } from "../anticheat/engine";
 // Staff mode. The client only asks: every action is checked here against the caller's real role,
 // whether they are on duty, and whether they outrank the person they are touching.
 import { Players, ReplicatedStorage } from "@rbxts/services";
@@ -59,13 +60,16 @@ remote.OnServerInvoke = (caller: Player, action: unknown, targetId: unknown) => 
   if (!mine || !theirs) return reply(false, "Nobody to move.");
 
   if (action === "goto") {
+    allowTeleport(caller);
     caller.Character?.PivotTo(theirs.CFrame.mul(new CFrame(0, 0, 5)));
   } else {
     if (getPlayerRank(caller) <= getPlayerRank(target)) return reply(false, "You don't outrank them.");
     if (action === "bring") {
       if (fighting(target)) return reply(false, "Not out of a live round.");
+      allowTeleport(target);
       target.Character?.PivotTo(mine.CFrame.mul(new CFrame(0, 0, -5)));
     } else if (action === "freeze") {
+      allowTeleport(target);
       theirs.Anchored = !theirs.Anchored;
     } else return reply(false, "Unknown action.");
   }

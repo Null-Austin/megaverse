@@ -91,6 +91,13 @@ export function startAbilities() {
       useAbility(player, a, b.Unit);
     } else if (kind === "pound") {
       groundPound(player);
+    } else if (kind === "parkour" && (a === "vault" || a === "climb") && typeIs(b, "number") && b === b) {
+      // only for show: lets other players see the climbing pose
+      const body = player.Character;
+      if (!body || body.GetAttribute("Parkour") !== undefined) return;
+      body.SetAttribute("ParkourTime", math.clamp(b, 0.2, 1.4));
+      body.SetAttribute("Parkour", a);
+      task.delay(math.clamp(b, 0.2, 1.4), () => body.SetAttribute("Parkour", undefined));
     }
   });
 

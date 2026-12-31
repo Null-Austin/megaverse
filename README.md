@@ -6,7 +6,7 @@ npm install
 npm run watch      # compiles src -> out
 rojo serve         # second terminal, then connect from studio
 ```
-Open `Megaverse_dev.rbxl` from this zip (it has the map in it). `rojo build` on its own makes an empty place with no map.
+Open `build/build.rbxl` from this zip (it has the map in it). Older place files still hold the old map. `rojo build` on its own makes an empty place with no map.
 
 ## testing alone
 Admin panel -> Start Round. Leave Killer empty to play a survivor, or tick yourself to play DemoBot.
