@@ -83,6 +83,11 @@
       "Tools":{
         "$path":"game/ServerStorage/Tools.rbxm"
       }
+    },
+    "Lighting": {
+      "$properties": {
+        "LightingStyle": "Realistic"
+      }
     }
   }
 }
