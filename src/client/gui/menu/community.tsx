@@ -55,7 +55,7 @@ export function CommunityBoard() {
           [
             ["notes", "Changelog"],
             ["people", "People"],
-            ["respect", "Respect"],
+            // ["respect", "Respect"],
             ["donate", "Donate"],
           ] as [Tab, string][]
         ).map(([id, label]) => (
