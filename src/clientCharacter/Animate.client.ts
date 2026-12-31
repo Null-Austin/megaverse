@@ -1,6 +1,7 @@
 import {
   Players,
   RunService,
+  Teams,
   UserInputService,
   Workspace,
 } from "@rbxts/services";
@@ -22,6 +23,7 @@ const CONFIG = {
   DiveSpeed: 36,
   DiveUp: 38,
   Cooldown: 0.5,
+  killerSpeedMult: 1.23,
 
   MaxStamina: 100,
   SprintDrain: 18,
@@ -1083,6 +1085,9 @@ function update(dt: number): void {
   let walkSpeed = sprinting
     ? info?.sprint ?? CONFIG.SprintSpeed
     : info?.walk ?? CONFIG.WalkSpeed;
+  if (Players.LocalPlayer.Team == Teams.FindFirstChild("Slasher")) {
+    walkSpeed *= CONFIG.killerSpeedMult;
+  }
 
   if (action) {
     const t = now - actionStart;

@@ -2,6 +2,7 @@
 - [ ] REMOVE SHIFTLOCK
 - [ ] Remove cheese from lobby
 - [X] Set time to night
+- [X] Killers faster
 - [ ] Better music
 - [ ] Chase music
 - [ ] Add breathing sounds
