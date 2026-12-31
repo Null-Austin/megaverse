@@ -27,12 +27,12 @@ export interface ButtonData {
   Button: ImageButton;
   Slot: number | undefined;
   Connections: ButtonConnections;
+  IsPressed: boolean;
+  ActiveInput: InputObject | undefined;
 }
 
 const player = Players.LocalPlayer;
 const playerGui = player.WaitForChild("PlayerGui") as PlayerGui;
-
-const isMobile = UserInputService.TouchEnabled;
 
 // 1.1x fill priority slots (1 = highest)
 const BUTTON_POSITIONS: ReadonlyArray<UDim2> = [
@@ -46,6 +46,135 @@ const BUTTON_POSITIONS: ReadonlyArray<UDim2> = [
 
 const buttons = new Map<string, ButtonData>();
 
+// Shared JumpButton tracking (avoids unbounded WaitForChild warnings & duplicate threads)
+let cachedJumpButton: ImageButton | undefined;
+let watcherStarted = false;
+let touchGuiChildConn: RBXScriptConnection | undefined;
+let touchGuiDestroyConn: RBXScriptConnection | undefined;
+let touchFrameChildConn: RBXScriptConnection | undefined;
+let touchFrameDestroyConn: RBXScriptConnection | undefined;
+let jumpButtonDestroyConn: RBXScriptConnection | undefined;
+
+function isButtonPressInput(inputObject: InputObject): boolean {
+  const inputType = inputObject.UserInputType;
+  return inputType === Enum.UserInputType.Touch || inputType === Enum.UserInputType.MouseButton1;
+}
+
+function getTitleLabel(button: ImageButton): TextLabel | undefined {
+  const child = button.FindFirstChild("title");
+  return child && child.IsA("TextLabel") ? child : undefined;
+}
+
+function applyButtonVisualState(data: ButtonData): void {
+  const color = data.IsPressed ? data.Button.BorderColor3 : data.Button.BackgroundColor3;
+  data.Button.ImageColor3 = color;
+
+  const title = getTitleLabel(data.Button);
+  if (title) {
+    title.TextColor3 = color;
+  }
+}
+
+function ensureJumpButtonCorner(jumpButton: ImageButton): void {
+  if (!jumpButton.FindFirstChildOfClass("UICorner")) {
+    const uiCorner = new Instance("UICorner");
+    uiCorner.CornerRadius = new UDim(0.5, 0);
+    uiCorner.Parent = jumpButton;
+  }
+}
+
+function parentToJumpButton(button: ImageButton): void {
+  if (!cachedJumpButton || !cachedJumpButton.Parent) return;
+  if (button.Parent === cachedJumpButton) return;
+  ensureJumpButtonCorner(cachedJumpButton);
+  button.Parent = cachedJumpButton;
+}
+
+function attachAllPendingButtons(): void {
+  buttons.forEach((data) => {
+    parentToJumpButton(data.Button);
+  });
+}
+
+function bindJumpButton(jumpButton: ImageButton): void {
+  if (cachedJumpButton === jumpButton) return;
+
+  jumpButtonDestroyConn?.Disconnect();
+  cachedJumpButton = jumpButton;
+
+  jumpButtonDestroyConn = jumpButton.Destroying.Connect(() => {
+    if (cachedJumpButton === jumpButton) {
+      cachedJumpButton = undefined;
+    }
+  });
+
+  attachAllPendingButtons();
+}
+
+function watchTouchControlFrame(touchControlFrame: Instance): void {
+  touchFrameChildConn?.Disconnect();
+  touchFrameDestroyConn?.Disconnect();
+
+  const existing = touchControlFrame.FindFirstChild("JumpButton");
+  if (existing && existing.IsA("ImageButton")) {
+    bindJumpButton(existing);
+  }
+
+  touchFrameChildConn = touchControlFrame.ChildAdded.Connect((child) => {
+    if (child.Name === "JumpButton" && child.IsA("ImageButton")) {
+      bindJumpButton(child);
+    }
+  });
+
+  touchFrameDestroyConn = touchControlFrame.Destroying.Connect(() => {
+    touchFrameChildConn?.Disconnect();
+    touchFrameChildConn = undefined;
+    cachedJumpButton = undefined;
+  });
+}
+
+function watchTouchGui(touchGui: Instance): void {
+  touchGuiChildConn?.Disconnect();
+  touchGuiDestroyConn?.Disconnect();
+
+  const existing = touchGui.FindFirstChild("TouchControlFrame");
+  if (existing) {
+    watchTouchControlFrame(existing);
+  }
+
+  touchGuiChildConn = touchGui.ChildAdded.Connect((child) => {
+    if (child.Name === "TouchControlFrame") {
+      watchTouchControlFrame(child);
+    }
+  });
+
+  touchGuiDestroyConn = touchGui.Destroying.Connect(() => {
+    touchGuiChildConn?.Disconnect();
+    touchFrameChildConn?.Disconnect();
+    touchFrameDestroyConn?.Disconnect();
+    touchGuiChildConn = undefined;
+    touchFrameChildConn = undefined;
+    touchFrameDestroyConn = undefined;
+    cachedJumpButton = undefined;
+  });
+}
+
+function ensureJumpButtonWatcher(): void {
+  if (watcherStarted) return;
+  watcherStarted = true;
+
+  const existing = playerGui.FindFirstChild("TouchGui");
+  if (existing) {
+    watchTouchGui(existing);
+  }
+
+  playerGui.ChildAdded.Connect((child) => {
+    if (child.Name === "TouchGui") {
+      watchTouchGui(child);
+    }
+  });
+}
+
 // An action that returns nothing would sink the input, which blocks movement and jumping
 // when it is bound to those inputs. Pass it on unless the callback says otherwise.
 function passByDefault(functionToBind: ActionCallback): ActionCallback {
@@ -53,33 +182,6 @@ function passByDefault(functionToBind: ActionCallback): ActionCallback {
     const result = functionToBind(actionName, inputState, inputObject) as Enum.ContextActionResult | undefined;
     return result ?? Enum.ContextActionResult.Pass;
   };
-}
-
-// Waits for the jump button in its own thread, so nothing else is held up
-// if TouchGui is late or never appears (e.g. a PC with a touchscreen).
-function attachToJumpButton(actionName: string, button: ImageButton): void {
-  task.spawn(() => {
-    const touchGui = playerGui.WaitForChild("TouchGui");
-    const touchControlFrame = touchGui.WaitForChild("TouchControlFrame");
-    const jumpButton = touchControlFrame.WaitForChild("JumpButton") as ImageButton;
-
-    // The action may have been unbound while we were waiting
-    if (buttons.get(actionName)?.Button !== button) return;
-
-    // Fix default jump button hitbox locking
-    if (!jumpButton.FindFirstChildOfClass("UICorner")) {
-      const uiCorner = new Instance("UICorner");
-      uiCorner.CornerRadius = new UDim(0.5, 0);
-      uiCorner.Parent = jumpButton;
-    }
-
-    button.Parent = jumpButton;
-  });
-}
-
-function getTitleLabel(button: ImageButton): TextLabel | undefined {
-  const child = button.FindFirstChild("title");
-  return child && child.IsA("TextLabel") ? child : undefined;
 }
 
 function getNextSlot(): number | undefined {
@@ -113,6 +215,8 @@ function disconnectButton(actionName: string): void {
   conns.MouseLeave?.Disconnect();
 
   data.Connections = {};
+  data.IsPressed = false;
+  data.ActiveInput = undefined;
 }
 
 function connectButton(actionName: string, functionToBind: ActionCallback): void {
@@ -122,43 +226,46 @@ function connectButton(actionName: string, functionToBind: ActionCallback): void
   const button = data.Button;
   const connections: ButtonConnections = {};
 
-  connections.Begin = button.InputBegan.Connect((inputObject) => {
-    functionToBind(actionName, Enum.UserInputState.Begin, inputObject);
-    button.ImageColor3 = button.BorderColor3;
+  const releaseButton = (inputObject?: InputObject) => {
+    if (!data.IsPressed) return;
+    const resolvedInput = inputObject ?? data.ActiveInput ?? ({} as InputObject);
+    data.IsPressed = false;
+    data.ActiveInput = undefined;
+    applyButtonVisualState(data);
+    functionToBind(actionName, Enum.UserInputState.End, resolvedInput);
+  };
 
-    const title = getTitleLabel(button);
-    if (title) {
-      title.TextColor3 = button.BorderColor3;
-    }
+  connections.Begin = button.InputBegan.Connect((inputObject) => {
+    if (!isButtonPressInput(inputObject)) return;
+    if (data.IsPressed) return;
+
+    data.IsPressed = true;
+    data.ActiveInput = inputObject;
+    applyButtonVisualState(data);
+    functionToBind(actionName, Enum.UserInputState.Begin, inputObject);
   });
 
   connections.Changed = button.InputChanged.Connect((inputObject) => {
+    if (!data.IsPressed) return;
+    if (data.ActiveInput && inputObject !== data.ActiveInput) return;
+
     functionToBind(actionName, Enum.UserInputState.Change, inputObject);
   });
 
-  const inputEndedHandler = (inputObject?: InputObject) => {
-    functionToBind(
-      actionName,
-      Enum.UserInputState.End,
-      inputObject ?? ({} as InputObject),
-    );
-    button.ImageColor3 = button.BackgroundColor3;
+  connections.End = button.InputEnded.Connect((inputObject) => {
+    if (!isButtonPressInput(inputObject)) return;
+    if (data.ActiveInput && inputObject !== data.ActiveInput) return;
 
-    const title = getTitleLabel(button);
-    if (title) {
-      title.TextColor3 = button.BackgroundColor3;
-    }
-  };
+    releaseButton(inputObject);
+  });
 
-  connections.MenuOpened = GuiService.MenuOpened.Connect(() => inputEndedHandler());
-  connections.End = button.InputEnded.Connect(inputEndedHandler);
+  connections.MenuOpened = GuiService.MenuOpened.Connect(() => {
+    releaseButton();
+  });
 
   connections.MouseLeave = button.MouseLeave.Connect(() => {
-    button.ImageColor3 = button.BackgroundColor3;
-
-    const title = getTitleLabel(button);
-    if (title) {
-      title.TextColor3 = button.BackgroundColor3;
+    if (!data.IsPressed) {
+      applyButtonVisualState(data);
     }
   });
 
@@ -191,6 +298,8 @@ function newDefaultButton(actionName: string, slot: number | undefined): ImageBu
 }
 
 function bindButton(actionName: string, functionToBind: ActionCallback): void {
+  ensureJumpButtonWatcher();
+
   let button: ImageButton;
   let slot: number | undefined;
 
@@ -198,31 +307,25 @@ function bindButton(actionName: string, functionToBind: ActionCallback): void {
   if (existing) {
     disconnectButton(actionName);
     slot = existing.Slot ?? getNextSlot();
-
-    if (existing.Button) {
-      button = existing.Button;
-      button.ImageColor3 = button.BackgroundColor3;
-      const title = getTitleLabel(button);
-      if (title) {
-        title.TextColor3 = button.BackgroundColor3;
-      }
-    } else {
-      button = newDefaultButton(actionName, slot);
-    }
+    button = existing.Button;
   } else {
     slot = getNextSlot();
     button = newDefaultButton(actionName, slot);
   }
 
-  buttons.set(actionName, {
+  const data: ButtonData = {
     Name: actionName,
     Button: button,
     Slot: slot,
     Connections: {},
-  });
+    IsPressed: false,
+    ActiveInput: undefined,
+  };
 
+  buttons.set(actionName, data);
+  applyButtonVisualState(data);
   connectButton(actionName, functionToBind);
-  attachToJumpButton(actionName, button);
+  parentToJumpButton(button);
 }
 
 function unbindButton(actionName: string): void {
@@ -239,14 +342,7 @@ function disableButton(actionName: string): void {
   if (!data) return;
 
   disconnectButton(actionName);
-
-  const button = data.Button;
-  button.ImageColor3 = button.BackgroundColor3;
-
-  const title = getTitleLabel(button);
-  if (title) {
-    title.TextColor3 = button.BackgroundColor3;
-  }
+  applyButtonVisualState(data);
 }
 
 export namespace ContextActionUtility {
@@ -265,8 +361,10 @@ export namespace ContextActionUtility {
     ...inputTypes: InputBinding[]
   ): void {
     ContextActionService.BindAction(actionName, passByDefault(functionToBind), false, ...inputTypes);
-    if (createTouchButton && isMobile) {
+    if (createTouchButton && UserInputService.TouchEnabled) {
       bindButton(actionName, functionToBind);
+    } else if (buttons.has(actionName)) {
+      unbindButton(actionName);
     }
   }
 
@@ -284,23 +382,21 @@ export namespace ContextActionUtility {
       priorityLevel,
       ...inputTypes,
     );
-    if (createTouchButton && isMobile) {
+    if (createTouchButton && UserInputService.TouchEnabled) {
       bindButton(actionName, functionToBind);
+    } else if (buttons.has(actionName)) {
+      unbindButton(actionName);
     }
   }
 
   export function UnbindAction(actionName: string): void {
     ContextActionService.UnbindAction(actionName);
-    if (isMobile) {
-      unbindButton(actionName);
-    }
+    unbindButton(actionName);
   }
 
   export function DisableAction(actionName: string, _effectList?: unknown): void {
     ContextActionService.UnbindAction(actionName);
-    if (isMobile) {
-      disableButton(actionName);
-    }
+    disableButton(actionName);
   }
 
   export function SetTitle(actionName: string, title?: string): void {
@@ -321,13 +417,13 @@ export namespace ContextActionUtility {
       textLabel.Font = Enum.Font.SourceSansBold;
       textLabel.TextScaled = true;
       textLabel.TextTransparency = 0.5;
-      textLabel.TextColor3 = Color3.fromRGB(255, 255, 255);
       textLabel.TextXAlignment = Enum.TextXAlignment.Center;
       textLabel.TextYAlignment = Enum.TextYAlignment.Center;
     }
 
     textLabel.Visible = true;
     textLabel.Text = resolvedTitle;
+    textLabel.TextColor3 = data.IsPressed ? button.BorderColor3 : button.BackgroundColor3;
     textLabel.Parent = button;
   }
 
@@ -347,19 +443,18 @@ export namespace ContextActionUtility {
     const data = buttons.get(actionName);
     if (!data) return;
     data.Button.BorderColor3 = color;
+    if (data.IsPressed) {
+      applyButtonVisualState(data);
+    }
   }
 
   export function SetReleasedColor(actionName: string, color: Color3): void {
     const data = buttons.get(actionName);
     if (!data) return;
 
-    const button = data.Button;
-    button.ImageColor3 = color;
-    button.BackgroundColor3 = color;
-
-    const title = getTitleLabel(button);
-    if (title) {
-      title.TextColor3 = color;
+    data.Button.BackgroundColor3 = color;
+    if (!data.IsPressed) {
+      applyButtonVisualState(data);
     }
   }
 
