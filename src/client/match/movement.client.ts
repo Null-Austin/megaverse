@@ -39,6 +39,7 @@ interface Vault {
   exit: Vector3;
 }
 let vault: Vault | undefined;
+let autoVaultAt = 0;
 
 function endVault() {
   vault = undefined;
@@ -237,6 +238,11 @@ function jumpPressed() {
     kick(gripNormal);
     return;
   }
+
+  if (os.clock() - autoVaultAt > 0.12 && humanoid.MoveDirection.Magnitude > 0.1) {
+    autoVaultAt = os.clock();
+    if (tryVault()) return;
+  }
   if (!airborne() || os.clock() - jumpedAt < 0.2 || pounding) return;
 
   const wall = info.wallKick !== "None" ? findWall() : undefined;
@@ -339,7 +345,7 @@ RunService.Heartbeat.Connect((dt) => {
   humanoid.UseJumpPower = false;
   const held = hasStatus(character, "Stun") || hasStatus(character, "Rooted") || hasStatus(character, "Ragdoll");
   const adminJumpHeight = character.GetAttribute("AdminJumpHeight") as number | undefined;
-  humanoid.JumpHeight = held ? 0 : adminJumpHeight ?? (info?.jump === "Light" ? 4 : 3.2);
+  humanoid.JumpHeight = held ? 0 : adminJumpHeight ?? (info?.jump === "Light" ? 5.2 : 4.8);
   if (!info) return;
 
   if (os.clock() - holdingJump < 0.12 && os.clock() - jumpedAt < 0.28) {

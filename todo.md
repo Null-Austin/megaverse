@@ -6,7 +6,7 @@
 - [ ] Better music
 - [ ] Chase music
 - [ ] Add breathing sounds
-- [ ] Bring jump height up some
+- [X] Bring jump height up some
 - [ ] Replace the Sentry model
 - [X] Sword command to give 47433 and rocket launcher 47637 also add to tools
 - [ ] Add a command to insert objects: some default objects include 59524622 6433323089 59524676 6418230807 59524606 6433272094 6418221666 6418234850 59524699 6418239833 6433330180 248210662 125896025 AND add a preview image to the admin panel if using a preset
@@ -38,7 +38,7 @@
 - [X] fix picking up items
 - [ ] fix tasks for mobile and console
   - [ ] For proximity prompts make sure dont show coregui one (it does sometimes) and add a way and a new button for console and mobile (insert ids here for both)
-- [ ] when running into a wall automatically vault it; but make sure they are trying to do so.  taller walls can wall jump
+- [X] when running into a wall automatically vault it; but make sure they are trying to do so.  taller walls can wall jump
 - [ ] Vaulting over a wall takes 10 energy and has a TINY cooldown; and vaulting over a mini wall only takes 3 energy and a tiny bit longer cooldown / dont claim energy while vaulting or slinding and slow down stamina regeneration and add a debuff when you hit 0 for both slasher and survivor
 - [ ] HEAVILY SLASHER SIDED; FIX THIS
 - [X] Survivors dont win when time is over, initally open doors for around 45 seconds and then if anyone makes it out, survivors win otherwise slashers wins
@@ -61,7 +61,7 @@
 - [ ] Leaderboard: donations / kills / survivor wins / slasher wins
 - [ ] Private server admin panel (seperate from admin)
 - [ ] You get 1 down, the killer can execute you otherwise you live for 15 seconds; if you are revived you will die next time: also all players get a alert on their screen of where the knocked player is
-- [ ] Pursuit core call outs
+- [X] Pursuit core call outs
 - [ ] Environmental events (load modules on a sub folder of a map)
 
 - [X] pings survivor during lms ever few seconds

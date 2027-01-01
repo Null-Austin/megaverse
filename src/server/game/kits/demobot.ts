@@ -191,7 +191,7 @@ const rsod: AbilityFn = (info) => {
     glow.Destroy();
     if (interrupted(info)) return;
 
-    const length = 90;
+    const length = 225;
     const start = info.root.CFrame.mul(new CFrame(0, 1, -2));
 
     // stays behind for a few seconds as a wall
@@ -202,7 +202,7 @@ const rsod: AbilityFn = (info) => {
     beam.Material = Enum.Material.Neon;
     beam.Color = RED;
     beam.Transparency = 0.25;
-    beam.Size = new Vector3(2, 5, length);
+    beam.Size = new Vector3(2, 1000, length);
     beam.CFrame = start.mul(new CFrame(0, -0.5, -length / 2 - 2));
     beam.Parent = debrisFolder();
 
@@ -212,7 +212,7 @@ const rsod: AbilityFn = (info) => {
         const root = rootOf(target);
         if (!root || hit.has(target)) continue;
         const p = beam.CFrame.PointToObjectSpace(root.Position);
-        if (math.abs(p.X) < 3 && math.abs(p.Y) < 5 && math.abs(p.Z) < length / 2) {
+        if (math.abs(p.X) < 3 && math.abs(p.Y) < 500 && math.abs(p.Z) < length / 2) {
           hit.add(target);
           damage(target, 35 * power(info));
           push(target, beam.CFrame.RightVector.mul(p.X >= 0 ? 45 : -45));
@@ -224,7 +224,7 @@ const rsod: AbilityFn = (info) => {
       conn.Disconnect();
       beam.Transparency = 0.7;
     });
-    task.delay(3.5, () => beam.Destroy());
+    task.delay(8.75, () => beam.Destroy());
   });
 };
 
