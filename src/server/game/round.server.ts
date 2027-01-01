@@ -1,5 +1,5 @@
 import { allowTeleport } from "../anticheat/engine";
-import { Players, ReplicatedStorage, Workspace } from "@rbxts/services";
+import { Lighting, Players, ReplicatedStorage, Workspace } from "@rbxts/services";
 import { charactersFor, getCharacter, type CharacterDef, type Side } from "shared/game/characters";
 import { SETTINGS } from "shared/game/settings";
 import { getSlasherTeam, getSpectatorTeam, getSurvivorTeam } from "../Teams";
@@ -31,12 +31,28 @@ control.Parent = ReplicatedStorage;
 let forceStart = false;
 let forceEnd = false;
 let forcedKillers: Player[] = [];
+let timeTweenToken = 0;
 
 control.Event.Connect((action: unknown, who: unknown, extra: unknown) => {
   const inRound = match.GetAttribute("Phase") === "round";
 
   if (action === "time" && inRound && typeIs(who, "number")) {
     match.SetAttribute("EndsAt", Workspace.GetServerTimeNow() + who);
+  } else if (action === "timeTween" && inRound) {
+    const enabled = who === true;
+    match.SetAttribute("TimeTween", enabled);
+    const token = ++timeTweenToken;
+    if (enabled) {
+      task.spawn(() => {
+        let direction = 1;
+        while (match.GetAttribute("TimeTween") === true && token === timeTweenToken) {
+          Lighting.ClockTime = (Lighting.ClockTime + direction * 0.12) % 24;
+          if (Lighting.ClockTime >= 23.5) direction = -1;
+          if (Lighting.ClockTime <= 0.5) direction = 1;
+          task.wait(0.05);
+        }
+      });
+    }
   } else if (action === "tokens" && inRound) {
     fixTokens();
   } else if (action === "exits" && inRound) {

@@ -49,6 +49,7 @@ function useAbility(player: Player, slot: number, aim: Vector3) {
   if (ability.cost !== undefined) player.SetAttribute("Charges", charges - ability.cost);
 
   let cooldown = typeIs(result, "number") ? result : ability.cooldown;
+  if (def.id === "Bacon") cooldown = 0;
   const matchFolder = ReplicatedStorage.FindFirstChild("Match");
   const globalMultiplier = (matchFolder?.GetAttribute("CooldownMultiplier") as number | undefined) ?? 1;
   if (globalMultiplier === globalMultiplier && globalMultiplier > 0) cooldown *= globalMultiplier;

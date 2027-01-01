@@ -257,6 +257,7 @@ UserInputService.JumpRequest.Connect(() => {
   const now = os.clock();
   const fresh = now - lastRequest > 0.15;
   lastRequest = now;
+  holdingJump = now;
   if (fresh) jumpPressed();
 });
 
@@ -321,6 +322,11 @@ RunService.Heartbeat.Connect((dt) => {
   const adminJumpHeight = character.GetAttribute("AdminJumpHeight") as number | undefined;
   humanoid.JumpHeight = held ? 0 : adminJumpHeight ?? (info?.jump === "Light" ? 4 : 3.2);
   if (!info) return;
+
+  if (os.clock() - holdingJump < 0.12 && os.clock() - jumpedAt < 0.28) {
+    const velocity = root.AssemblyLinearVelocity;
+    root.AssemblyLinearVelocity = new Vector3(velocity.X, velocity.Y + 28 * dt, velocity.Z);
+  }
 
   const down = hasStatus(character, "Ragdoll");
   if (down !== ragdolled) {

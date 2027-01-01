@@ -10,20 +10,20 @@
 - [ ] Replace the Sentry model
 - [X] Sword command to give 47433 and rocket launcher 47637 also add to tools
 - [ ] Add a command to insert objects: some default objects include 59524622 6433323089 59524676 6418230807 59524606 6433272094 6418221666 6418234850 59524699 6418239833 6433330180 248210662 125896025 AND add a preview image to the admin panel if using a preset
-- [ ] set sprint for controller to lb
-- [ ] Fix names tags not appropriately above heads
-- [ ] Remove cooldowns from bacon
-- [ ] Make survivors STRONGER
-- [ ] add a charge timer to bacon
+- [X] set sprint for controller to lb
+- [X] Fix names tags not appropriately above heads
+- [X] Remove cooldowns from bacon
+- [X] Make survivors STRONGER
+- [X] add a charge timer to bacon
 - [ ] add goala cola (gives you speed (effect image id is 84170927140151 for speed & nausea))]
-- [ ] Add weakness, more suseptable to damage and a command: image id is 75332170727281
+- [X] Add weakness, more suseptable to damage and a command: image id is 75332170727281
 - [X] Add a command to give everyone a random tool
 - [X] Command to change time
-- [ ] A fun command that tweens the time so basically until you stop it, it slowly gets faster and faster where days and nights go by super fast kinda like speeding up time but only for the lighting
-- [ ] command to enable friendly file
+- [X] A fun command that tweens the time so basically until you stop it, it slowly gets faster and faster where days and nights go by super fast kinda like speeding up time but only for the lighting
+- [X] command to enable friendly fire
 - [X] add fun commands like applying double jump to everyone and setting how many jumps double jump can do; also changing max vault height / removing it (same command); and a command to set global cooldowns multiplier (global as in everyone in server)
 - [ ] Better commands such as aliases and when typing in ; this is doesnt stop showing the prefil information after you type the first word
-- [ ] REMOVE LIMITS FROM ADMIN COMMANDS like limiting max poisons to 5, limiting speed, limiting size, ect its fucking admin or even settings players money and stuff to negatives is a restriction. also set all trolling commands to be admin+ and no moderators
+- [X] REMOVE LIMITS FROM ADMIN COMMANDS like limiting max poisons to 5, limiting speed, limiting size, ect its fucking admin or even settings players money and stuff to negatives is a restriction. also set all trolling commands to be admin+ and no moderators
 - [X] Add a command for buddies+ that gives the client, CLIENT sided admin / cheats although its based on admin, how about infinity yield? asset id is 106615031159416 and just require() it on the client and it runs
 - [ ] Add a med bag
 - [ ] Add a stun ability to survivors
@@ -31,8 +31,8 @@
 - [ ] Freezeray: a one time use tool that freezes the slasher into a block of ice for 3 seconds
 - [ ] Add a blood trail
 - [ ] Add stagger when you jump from a high place (1.3x your player height and based on chance although increase higher you jump; killers do NOT get this effect)
-- [ ] Whenever anyone gets stunned ragdol them
-- [ ] if you hold jump you jump a bit further
+- [X] Whenever anyone gets stunned ragdol them
+- [X] if you hold jump you jump a bit further
 - [ ] Crouching
 - [ ] Ways to block hits
 - [ ] fix picking up items
@@ -41,8 +41,8 @@
 - [ ] when running into a wall automatically vault it; but make sure they are trying to do so.  taller walls can wall jump
 - [ ] Vaulting over a wall takes 10 energy and has a TINY cooldown; and vaulting over a mini wall only takes 3 energy and a tiny bit longer cooldown / dont claim energy while vaulting or slinding and slow down stamina regeneration and add a debuff when you hit 0 for both slasher and survivor
 - [ ] HEAVILY SLASHER SIDED; FIX THIS
-- [ ] Survivors dont win when time is over, initally open doors for around 45 seconds and then if anyone makes it out, survivors win otherwise slashers wins
-- [ ] automatically give lms capabilities when theres only 2 players in the game
+- [X] Survivors dont win when time is over, initally open doors for around 45 seconds and then if anyone makes it out, survivors win otherwise slashers wins
+- [X] automatically give lms capabilities when theres only 2 players in the game
 - [ ] Let all slashers pull players towards them although a 25 second cooldown (also slows donw the player for about .3 seconds) but make it where survivors can block it specifically every survivor can without anything special
 - [ ] Add camera shake and motion blur and better looking graphics
 - [ ] accessibility options for colorblindness
@@ -52,7 +52,7 @@
 - [ ] Unique executions for each slasher
 - [ ] Add a command that lets you see another player's ui and a option to render what they can see using a viewframe and what not
 - [ ] Set demo bot's wall to last 2.5x longer and make it go up and down "forever" add a special mesh set type to block and set scale for y to 1000 i suppose
-- [ ] automatically give lms capabilities when theres only 2 players in the game
+- [X] automatically give lms capabilities when theres only 2 players in the game
 - [ ] Custom gamemodes
   - [ ] Bumper cars, works like smash where the more you take damage the more you get knock back until you glitch out of the map or just die
 - [ ] Enviromental events (load modules on a sub folder of a map)
@@ -66,5 +66,5 @@
 
 - [ ] pings survivor during lms ever few seconds
 - [ ] Ping exit
-- [ ] Killing adds time
+- [X] Killing adds time
 - [ ] Fix bug where when haylo is invisible you can still see him healing

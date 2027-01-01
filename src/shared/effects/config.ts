@@ -15,7 +15,7 @@ export const EFFECT_CONFIG: Record<EffectId, EffectDef> = {
   poison: {
     id: "poison",
     label: "Poison",
-    icon: "rbxassetid://137941451836670",
+    icon: "rbxassetid://131699978895858",
     tint: [110, 220, 70],
     maxStacks: 150,
     defaultDuration: 6,

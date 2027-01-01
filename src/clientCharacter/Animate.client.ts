@@ -917,7 +917,7 @@ bindButton(
     sprintToggle = !sprintToggle;
   },
   Enum.KeyCode.LeftShift,
-  Enum.KeyCode.ButtonL3,
+  Enum.KeyCode.ButtonL1,
 );
 
 bindButton(

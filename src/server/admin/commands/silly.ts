@@ -88,11 +88,11 @@ export const sillyCommands: AdminCommandModule[] = [
     { size: { type: "number", label: "Head size", defaultValue: 2.5 } },
     (_target, character, args) => {
       const scale = character.FindFirstChildOfClass("Humanoid")?.FindFirstChild("HeadScale") as NumberValue | undefined;
-      if (scale) scale.Value = num(args.size, 2.5, 0.3, 6);
+      if (scale) scale.Value = num(args.size, 2.5, 0.01, 100);
     }),
   onPlayers("size", "Size", "Tiny or huge. 1 is normal.",
     { size: { type: "number", label: "Size", defaultValue: 2 } },
-    (_target, character, args) => character.ScaleTo(num(args.size, 1, 0.3, 5)), "admin"),
+    (_target, character, args) => character.ScaleTo(num(args.size, 1, 0.01, 100)), "admin"),
   onPlayers("spin", "Spin", "You spin me right round.", {}, (target) => {
     const root = rootOf(target);
     if (!root) return;

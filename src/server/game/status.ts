@@ -6,6 +6,11 @@ export function addStatus(character: Model, name: StatusName, seconds: number) {
   // never shorten one thats already running
   if (statusLeft(character, name) >= seconds) return;
   character.SetAttribute(`Fx_${name}`, Workspace.GetServerTimeNow() + seconds);
+  if (name === "Stun") {
+    const ragdollUntil = Workspace.GetServerTimeNow() + seconds;
+    const current = (character.GetAttribute("Fx_Ragdoll") as number | undefined) ?? 0;
+    if (current < ragdollUntil) character.SetAttribute("Fx_Ragdoll", ragdollUntil);
+  }
 }
 
 export function slow(character: Model, seconds: number, to = 0.6) {

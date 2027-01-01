@@ -72,7 +72,7 @@ export const gameCommands: AdminCommandModule[] = [
     (target, args) => {
       const humanoid = humanoidOf(target);
       if (!humanoid) return;
-      humanoid.MaxHealth = num(args.hp, 100, 1, 100000);
+      humanoid.MaxHealth = num(args.hp, 100, -1000000, 1000000);
       humanoid.Health = humanoid.MaxHealth;
     },
   ),
@@ -193,6 +193,15 @@ export const gameCommands: AdminCommandModule[] = [
   roundOnly("settime", "Set Timer", "Seconds left in the round.",
     { seconds: { type: "number", label: "Seconds", defaultValue: 120 } },
     (args) => control()?.Fire("time", num(args.seconds, 120, 5, math.huge))),
+  roundOnly("timetween", "Tween Time", "Accelerate Lighting day/night cycles until disabled.",
+    { enabled: { type: "boolean", label: "Enabled", defaultValue: true } },
+    (args) => control()?.Fire("timeTween", args.enabled === true)),
+  roundOnly("friendlyfire", "Friendly Fire", "Toggle damage between players on the same side.",
+    { enabled: { type: "boolean", label: "Enabled", defaultValue: false } },
+    (args) => {
+      const match = ReplicatedStorage.FindFirstChild("Match");
+      match?.SetAttribute("FriendlyFire", args.enabled === true);
+    }),
   roundOnly("cooldown", "Global Cooldown", "Multiply every ability cooldown for the server.",
     { multiplier: { type: "number", label: "Multiplier", defaultValue: 1 } },
     (args) => {
