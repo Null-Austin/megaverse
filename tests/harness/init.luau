@@ -354,6 +354,13 @@ function Harness.new()
 		table.insert(sim.sent, { remote = self.Name, to = "all", args = { ... } })
 	end
 	function methods.Play() end
+	function methods.Emit() end
+	function methods.ApplyImpulse() end
+	function methods.ApplyAngularImpulse() end
+	function methods.SetNetworkOwner() end
+	function methods.GetMass()
+		return 10
+	end
 	function methods.Stop() end
 	function methods.LoadAnimation()
 		return { Play = function() end, Stop = function() end }

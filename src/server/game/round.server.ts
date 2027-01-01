@@ -18,9 +18,10 @@ import { startPranks } from "../economy/pranks";
 import { payRound } from "../economy/rewards";
 import { startShop } from "../economy/shop";
 import { startSplats } from "../economy/splats";
-import { loadMap, openExits, unloadMap } from "./map";
+import { exitSpots, loadMap, openExits, unloadMap } from "./map";
+import { afterKill, madeIt, survivorsWin } from "shared/game/rules";
 import { confettiForAll, sacredCheese } from "./silly";
-import { banner, debrisFolder, effects, fighters, killerPlayer, killerPlayers, match, rootOf, survivors } from "./state";
+import { banner, debrisFolder, effects, fighters, isAlive, killerPlayer, killerPlayers, match, rootOf, survivors } from "./state";
 
 // poked by the admin commands
 const control = new Instance("BindableEvent");
@@ -115,6 +116,13 @@ function chooseKillers(list: Player[]): Player[] {
 // Track the body each fighter is currently meant to be in
 const bodies = new Map<Player, Model>();
 
+function addKillTime() {
+  if (match.GetAttribute("Phase") !== "round" || match.GetAttribute("LastChance") === true) return;
+  const endsAt = match.GetAttribute("EndsAt") as number;
+  const longest = match.GetAttribute("MaxRoundTime") as number;
+  match.SetAttribute("EndsAt", afterKill(endsAt, Workspace.GetServerTimeNow(), SETTINGS.killTime, longest));
+}
+
 function spawnFighter(player: Player, def: CharacterDef, at: CFrame) {
   // so the old body being swapped out doesn't count as dying
   bodies.delete(player);
@@ -176,6 +184,7 @@ function spawnFighter(player: Player, def: CharacterDef, at: CFrame) {
       else clearItems(player);
       banner(`${player.DisplayName} died`);
       for (const killer of killerPlayers()) award(killer, 20, `Erased ${player.DisplayName}`);
+      addKillTime();
     }
     task.delay(Players.RespawnTime, () => {
       if (player.Parent && !fighters.has(player)) setRole(player, "spectator");
@@ -191,7 +200,7 @@ function spawnFighter(player: Player, def: CharacterDef, at: CFrame) {
 }
 
 function checkLms(startingSurvivors: number) {
-  if (match.GetAttribute("LMS") === true || startingSurvivors < 2) return;
+  if (match.GetAttribute("LMS") === true || startingSurvivors < 1 || killerPlayers().size() === 0) return;
   const alive = survivors();
   if (alive.size() !== 1) return;
 
@@ -201,7 +210,8 @@ function checkLms(startingSurvivors: number) {
 
   match.SetAttribute("LMS", true);
   match.SetAttribute("LMSName", special ? "DISASSEMBLY" : "THE HUNT : MEGA FINAL");
-  match.SetAttribute("EndsAt", Workspace.GetServerTimeNow() + SETTINGS.lmsTime);
+  // a one on one starts in last-man-standing, so it keeps its full clock
+  if (startingSurvivors > 1) match.SetAttribute("EndsAt", Workspace.GetServerTimeNow() + SETTINGS.lmsTime);
   banner(special ? "DISASSEMBLY" : "THE HUNT : MEGA FINAL");
 
   // highlight the survivor and killers so it actually ends
@@ -213,6 +223,29 @@ function checkLms(startingSurvivors: number) {
     mark.OutlineColor = player === killer ? Color3.fromRGB(255, 50, 50) : Color3.fromRGB(90, 200, 255);
     mark.Parent = character;
     task.delay(6, () => mark.Destroy());
+  }
+}
+
+// the clock ran out: open the doors and make them run for it
+function startLastChance() {
+  match.SetAttribute("LastChance", true);
+  openExits();
+  match.SetAttribute("EndsAt", Workspace.GetServerTimeNow() + SETTINGS.exitTime);
+  banner("LAST CHANCE. Get out or get erased.");
+}
+
+// the killer gets told where the last one is, the survivors get told where the door is
+function ping() {
+  if (match.GetAttribute("LastChance") === true) {
+    const spots = exitSpots();
+    for (const player of survivors()) {
+      for (const spot of spots) effects.FireClient(player, "ping", spot, "exit");
+    }
+  }
+  const alive = survivors();
+  if (match.GetAttribute("LMS") === true && alive.size() === 1) {
+    const at = rootOf(alive[0])?.Position;
+    if (at) for (const killer of killerPlayers()) effects.FireClient(killer, "ping", at, "prey");
   }
 }
 
@@ -240,6 +273,7 @@ function runRound(list: Player[]) {
 
   setPhase("loading");
   match.SetAttribute("LMS", false);
+  match.SetAttribute("LastChance", false);
   match.SetAttribute("Escaped", 0);
   resetCrashout();
 
@@ -288,6 +322,8 @@ function runRound(list: Player[]) {
     tokenCap,
     openExits,
     () => {
+      // the last chance is a fixed window, a late repair can't shorten it
+      if (match.GetAttribute("LastChance") === true) return;
       const now = Workspace.GetServerTimeNow();
       const endsAt = (match.GetAttribute("EndsAt") as number | undefined) ?? now;
       match.SetAttribute("EndsAt", math.max(now, endsAt - cutPerToken));
@@ -299,6 +335,8 @@ function runRound(list: Player[]) {
   let meterAt = os.clock() + SETTINGS.meterEvery;
   let openedSeen = false;
   forceEnd = false;
+  let timedOut = false;
+  let pingAt = os.clock() + SETTINGS.pingEvery;
 
   while (!forceEnd) {
     task.wait(0.25);
@@ -318,21 +356,35 @@ function runRound(list: Player[]) {
       }
     }
 
-    if (Workspace.GetServerTimeNow() >= (match.GetAttribute("EndsAt") as number)) break;
+    if (os.clock() >= pingAt) {
+      pingAt += SETTINGS.pingEvery;
+      ping();
+    }
+
+    if (Workspace.GetServerTimeNow() >= (match.GetAttribute("EndsAt") as number)) {
+      if (match.GetAttribute("LastChance") !== true && survivors().size() > 0) {
+        startLastChance();
+        pingAt = os.clock() + 1;
+        continue;
+      }
+      timedOut = true;
+      break;
+    }
   }
 
-  const lived = survivors().size() + ((match.GetAttribute("Escaped") as number) ?? 0);
+  const alive = survivors().size();
+  const escaped = (match.GetAttribute("Escaped") as number) ?? 0;
   const killerGone = chosenKillers.size() === 0 || killerPlayer() === undefined;
   setPhase("results", SETTINGS.resultsTime);
 
-  const survivorsWon = lived > 0 || killerGone;
+  const survivorsWon = survivorsWin({ escaped, alive, killerGone, timedOut });
   const headline = solo ? "Test round over" : survivorsWon ? "Survivors win" : `${match.GetAttribute("Killer")} got everyone`;
 
   for (const player of list) {
     if (!player.Parent) continue;
     const isKiller = killerSet.has(player);
     // 10 for playing, 40 more for making it
-    const made = player.GetAttribute("Escaped") === true || (fighters.has(player) && !isKiller);
+    const made = !isKiller && madeIt(player.GetAttribute("Escaped") === true, isAlive(player), timedOut && !killerGone);
     let malice = 0;
     if (!solo) {
       payRound(player, made);
@@ -351,7 +403,7 @@ function runRound(list: Player[]) {
     });
   }
 
-  if (survivorsWon && lived > 0 && !killerGone) confettiForAll();
+  if (survivorsWon && alive + escaped > 0 && !killerGone) confettiForAll();
   task.wait(SETTINGS.resultsTime);
 }
 
@@ -367,6 +419,7 @@ function cleanup() {
   resetHeldTokens();
   debrisFolder().ClearAllChildren();
   match.SetAttribute("LMS", false);
+  match.SetAttribute("LastChance", false);
   match.SetAttribute("Killer", undefined);
   match.SetAttribute("KillerAs", undefined);
   match.SetAttribute("MaxRoundTime", undefined);

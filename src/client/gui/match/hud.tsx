@@ -100,13 +100,15 @@ function TopBar() {
   if (phase === "waiting") title = "Waiting for one more player";
   else if (phase === "intermission") title = "Intermission";
   else if (phase === "loading") title = "Loading map...";
+  else if (match.GetAttribute("LastChance") === true) title = "LAST CHANCE - GET OUT";
   else if (lms) title = match.GetAttribute("LMSName") as string;
 
   const tokens = match.GetAttribute("Tokens") as number | undefined;
   const needed = match.GetAttribute("TokensNeeded") as number | undefined;
   const cutBy = match.GetAttribute("TokenTimeCut") as number | undefined;
   const open = match.GetAttribute("ExitsOpen") === true;
-  const hot = lms || (phase === "round" && left <= 30);
+  const lastChance = match.GetAttribute("LastChance") === true;
+  const hot = lms || lastChance || (phase === "round" && left <= 30);
   const pip = math.min(22, 300 / math.max(1, needed ?? 1));
 
   return (
@@ -119,8 +121,8 @@ function TopBar() {
         </LongHex>
       )}
       {title !== "" && <Text text={title} size={new UDim2(1, 0, 0, 24)} position={UDim2.fromOffset(0, 56)} textSize={20}
-        color={lms ? T.RED : T.WHITE} />}
-      {phase === "round" && !lms && tokens !== undefined && needed !== undefined && (
+        color={lms || lastChance ? T.RED : T.WHITE} />}
+      {phase === "round" && !lms && !lastChance && tokens !== undefined && needed !== undefined && (
         <>
           {open ? (
             <Text text="EXITS OPEN" size={new UDim2(1, 0, 0, 24)} position={UDim2.fromOffset(0, 58)} textSize={22} color={T.GOLD} />
