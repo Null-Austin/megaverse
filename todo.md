@@ -1,6 +1,6 @@
 - [X] Set poison icon to 131699978895858
 - [X] REMOVE SHIFTLOCK
-- [ ] Remove cheese from lobby
+- [X] Remove cheese from lobby
 - [X] Set time to night
 - [X] Killers faster
 - [ ] Better music
@@ -64,7 +64,7 @@
 - [ ] Pursuit core call outs
 - [ ] Environmental events (load modules on a sub folder of a map)
 
-- [ ] pings survivor during lms ever few seconds
-- [ ] Ping exit
+- [X] pings survivor during lms ever few seconds
+- [X] Ping exit
 - [X] Killing adds time
-- [ ] Fix bug where when haylo is invisible you can still see him healing
+- [X] Fix bug where when haylo is invisible you can still see him healing

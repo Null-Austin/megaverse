@@ -20,7 +20,7 @@ import { startShop } from "../economy/shop";
 import { startSplats } from "../economy/splats";
 import { exitSpots, loadMap, openExits, unloadMap } from "./map";
 import { afterKill, madeIt, survivorsWin } from "shared/game/rules";
-import { confettiForAll, sacredCheese } from "./silly";
+import { confettiForAll } from "./silly";
 import { banner, debrisFolder, effects, fighters, isAlive, killerPlayer, killerPlayers, match, rootOf, survivors } from "./state";
 
 // poked by the admin commands
@@ -468,7 +468,6 @@ startTnt();
 startAbilities();
 startItems();
 startDebug();
-sacredCheese();
 
 task.spawn(() => {
   while (true) {
