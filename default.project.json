@@ -35,8 +35,10 @@
 
     "StarterPlayer": {
       "$className": "StarterPlayer",
-      "$properties":{
-        "EnableMouseLockOption": false
+      "$properties": {
+        "EnableMouseLockOption": false,
+        "CameraMaxZoomDistance": 28,
+        "CameraMinZoomDistance": 8
       },
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
@@ -46,8 +48,8 @@
         "$className": "StarterCharacterScripts",
         "$path": "out/clientCharacter"
       },
-      "CharacterRigs":{
-        "$path":"game/StarterPlayer/CharacterRigs.rbxm"
+      "CharacterRigs": {
+        "$path": "game/StarterPlayer/CharacterRigs.rbxm"
       }
     },
 
