@@ -1,5 +1,6 @@
-import { ServerStorage } from "@rbxts/services";
+import { InsertService, ServerStorage } from "@rbxts/services";
 import { resolveTargetPlayers, type AdminCommandModule } from "./types";
+import { whoOption } from "./util";
 
 const ALL_TOOLS_TOKEN = "ALL";
 
@@ -129,5 +130,72 @@ export const giveCommand: AdminCommandModule = {
       `Gave ${requestedTools.size()} tool(s) to ${targets.map((p) => p.Name).join(", ")}.`,
       "success",
     );
+  },
+};
+
+function giveMarketplaceTool(player: Player, assetId: number, name: string): boolean {
+  const [ok, loaded] = pcall(() => InsertService.LoadAsset(assetId));
+  if (!ok || !loaded.IsA("Instance")) return false;
+  const tool = loaded.FindFirstChildOfClass("Tool") ?? loaded.FindFirstChildWhichIsA("Tool", true);
+  if (!tool) {
+    loaded.Destroy();
+    return false;
+  }
+  const clone = tool.Clone();
+  clone.Name = name;
+  clone.Parent = player.FindFirstChildOfClass("Backpack") ?? player.Character;
+  loaded.Destroy();
+  return clone.Parent !== undefined;
+}
+
+export const swordCommand: AdminCommandModule = {
+  spec: {
+    id: "sword",
+    name: "Give Sword or Launcher",
+    permission: "admin",
+    description: "Give Sword (47433) or Rocket Launcher (47637).",
+    options: {
+      who: whoOption,
+      weapon: { type: "enum", label: "Weapon", choices: ["Sword", "RocketLauncher"], defaultValue: "Sword" },
+    },
+  },
+  execute: ({ executor, args, log }) => {
+    const targets = resolveTargetPlayers(args.who, executor);
+    const weapon = args.weapon === "RocketLauncher" ? "RocketLauncher" : "Sword";
+    const assetId = weapon === "Sword" ? 47433 : 47637;
+    let given = 0;
+    for (const target of targets) if (giveMarketplaceTool(target, assetId, weapon)) given++;
+    log(given > 0 ? `Gave ${weapon} to ${given} player(s).` : "Could not load that asset.", given > 0 ? "success" : "error");
+  },
+};
+
+export const randomToolCommand: AdminCommandModule = {
+  spec: {
+    id: "randomtool",
+    name: "Give Random Tool",
+    permission: "admin",
+    description: "Give each target a random tool from ServerStorage.tools.",
+    options: { who: whoOption },
+  },
+  execute: ({ executor, args, log }) => {
+    const folder = getToolsFolder();
+    if (!folder) {
+      log("ServerStorage.tools folder not found.", "error");
+      return;
+    }
+    const tools = getAvailableToolNames();
+    if (tools.size() === 0) {
+      log("No tools are available.", "warn");
+      return;
+    }
+    let given = 0;
+    for (const target of resolveTargetPlayers(args.who, executor)) {
+      const tool = folder.FindFirstChild(tools[math.random(0, tools.size() - 1)]);
+      if (!tool || !tool.IsA("Tool")) continue;
+      const clone = tool.Clone();
+      clone.Parent = target.FindFirstChildOfClass("Backpack") ?? target.Character;
+      if (clone.Parent) given++;
+    }
+    log(given > 0 ? `Gave a random tool to ${given} player(s).` : "No tools were given.", given > 0 ? "success" : "warn");
   },
 };

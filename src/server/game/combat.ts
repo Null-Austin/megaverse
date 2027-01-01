@@ -15,7 +15,8 @@ export function damage(target: Player, amount: number) {
   // bacon holding the token out drops it if he gets hit
   character.SetAttribute("Interrupted", Workspace.GetServerTimeNow());
 
-  humanoid.TakeDamage(amount);
+  const weakness = hasStatus(character, "Weakness");
+  humanoid.TakeDamage(weakness ? amount * 1.5 : amount);
   const root = rootOf(target);
   if (root) playSound(root, "rbxasset://sounds/swordslash.wav", 0.5, 0.8);
   return true;

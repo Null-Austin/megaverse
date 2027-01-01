@@ -4,6 +4,7 @@ import { CHARACTERS } from "shared/game/characters";
 import { SETTINGS } from "shared/game/settings";
 import { num, rootOf, whoOption } from "./util";
 import { resolveTargetPlayers, type AdminCommandModule, type CommandContext, type CommandOptionSpec, type RoleName } from "./types";
+import { addStatus } from "../../game/status";
 
 function control() {
   return ReplicatedStorage.FindFirstChild("RoundControl") as BindableEvent | undefined;
@@ -84,6 +85,51 @@ export const gameCommands: AdminCommandModule[] = [
     (target, args) => target.Character?.SetAttribute("AdminSpeed", num(args.mult, 1, 0, math.huge)),
   ),
   each(
+    "weakness",
+    "Weakness",
+    "Makes 50% more damage apply to the target.",
+    "admin",
+    {
+      duration: { type: "number", label: "Duration", defaultValue: 30 },
+    },
+    (target, args) => {
+      const character = target.Character;
+      if (character) addStatus(character, "Weakness", num(args.duration, 30, 1, 3600));
+    },
+  ),
+  each(
+    "jumpheight",
+    "Jump Height",
+    "Override a character's jump height.",
+    "admin",
+    { height: { type: "number", label: "Height", defaultValue: 7.2 } },
+    (target, args) => target.Character?.SetAttribute("AdminJumpHeight", num(args.height, 7.2, 0, 100)),
+  ),
+  each(
+    "doublejump",
+    "Double Jump",
+    "Set how many extra jumps a player gets.",
+    "admin",
+    { jumps: { type: "number", label: "Extra Jumps", defaultValue: 1 } },
+    (target, args) => target.Character?.SetAttribute("DoubleJumpCount", math.floor(num(args.jumps, 1, 0, 10))),
+  ),
+  each(
+    "vault",
+    "Vault Settings",
+    "Enable or disable vaulting and set the maximum height.",
+    "admin",
+    {
+      enabled: { type: "boolean", label: "Enabled", defaultValue: true },
+      height: { type: "number", label: "Max Height", defaultValue: 12.5 },
+    },
+    (target, args) => {
+      const character = target.Character;
+      if (!character) return;
+      character.SetAttribute("VaultEnabled", args.enabled !== false);
+      character.SetAttribute("MaxVaultHeight", num(args.height, 12.5, 0, 100));
+    },
+  ),
+  each(
     "god",
     "God Mode",
     "Round attacks do nothing to them.",
@@ -147,6 +193,12 @@ export const gameCommands: AdminCommandModule[] = [
   roundOnly("settime", "Set Timer", "Seconds left in the round.",
     { seconds: { type: "number", label: "Seconds", defaultValue: 120 } },
     (args) => control()?.Fire("time", num(args.seconds, 120, 5, math.huge))),
+  roundOnly("cooldown", "Global Cooldown", "Multiply every ability cooldown for the server.",
+    { multiplier: { type: "number", label: "Multiplier", defaultValue: 1 } },
+    (args) => {
+      const match = ReplicatedStorage.FindFirstChild("Match");
+      match?.SetAttribute("CooldownMultiplier", num(args.multiplier, 1, 0.05, 100));
+    }),
   roundOnly("fixtokens", "Fix All Tokens", "Every Mega Token, done.", {}, () => control()?.Fire("tokens")),
   roundOnly("openexits", "Open Exits", "Skip straight to running away.", {}, () => control()?.Fire("exits")),
   roundOnly("crashout", "Force Crashout", "Make the killer lose it.", {}, () => control()?.Fire("crashout")),

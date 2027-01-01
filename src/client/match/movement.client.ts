@@ -16,7 +16,7 @@ let root: BasePart | undefined;
 let lastRequest = 0;
 let jumpedAt = 0;
 let holdingJump = 0;
-let doubleUsed = false;
+let doubleUsed = 0;
 let pounding = false;
 let lastWall: Vector3 | undefined;
 let gripUntil = 0;
@@ -24,7 +24,8 @@ let gripNormal: Vector3 | undefined;
 let ragdolled = false;
 
 // vaulting and climbing: a scripted path from here over (or up onto) a ledge
-const MAX_CLIMB = 12.5;
+const DEFAULT_MAX_CLIMB = 12.5;
+let maxClimb = DEFAULT_MAX_CLIMB;
 
 interface Vault {
   kind: "vault" | "climb";
@@ -50,6 +51,8 @@ function solid(part: BasePart) {
 
 function tryVault(): boolean {
   if (!character || !humanoid || !root || vault) return false;
+  if (character.GetAttribute("VaultEnabled") === false) return false;
+  maxClimb = (character.GetAttribute("MaxVaultHeight") as number | undefined) ?? DEFAULT_MAX_CLIMB;
   const move = humanoid.MoveDirection;
   if (move.Magnitude < 0.1) return false;
   const forward = new Vector3(move.X, 0, move.Z).Unit;
@@ -79,7 +82,7 @@ function tryVault(): boolean {
   // walk rays up the wall until one gets past it, that gap is just above the ledge
   const reach = flat(face.Position);
   let gap: number | undefined;
-  for (let y = face.Position.Y + 0.5; y <= feet + MAX_CLIMB + 0.5; y += 0.5) {
+  for (let y = face.Position.Y + 0.5; y <= feet + maxClimb + 0.5; y += 0.5) {
     const hit = ahead(y, 4.2);
     if (!hit || flat(hit.Position) > reach + 0.8) {
       gap = y;
@@ -96,7 +99,7 @@ function tryVault(): boolean {
   if (!lip || !solid(lip.Instance)) return false;
   const top = lip.Position.Y;
   const height = top - feet;
-  if (height < 1.2 || height > MAX_CLIMB) return false;
+  if (height < 1.2 || height > maxClimb) return false;
 
   const beyond = down(2.8, top + 0.5, height + 5);
   const thin = beyond !== undefined && beyond.Position.Y < top - 1;
@@ -241,8 +244,9 @@ function jumpPressed() {
     return;
   }
 
-  if (info.side === "killer" && !doubleUsed) {
-    doubleUsed = true;
+  const doubleJumpCount = (character.GetAttribute("DoubleJumpCount") as number | undefined) ?? (info.side === "killer" ? 1 : 0);
+  if (doubleJumpCount > doubleUsed) {
+    doubleUsed++;
     const v = root.AssemblyLinearVelocity;
     root.AssemblyLinearVelocity = new Vector3(v.X, 30, v.Z);
   }
@@ -276,7 +280,7 @@ function onCharacter(model: Model) {
   character = model;
   humanoid = model.WaitForChild("Humanoid") as Humanoid;
   root = model.WaitForChild("HumanoidRootPart") as BasePart;
-  doubleUsed = false;
+  doubleUsed = 0;
   pounding = false;
   gripNormal = undefined;
   lastWall = undefined;
@@ -286,7 +290,7 @@ function onCharacter(model: Model) {
   humanoid.StateChanged.Connect((_, state) => {
     if (state === Enum.HumanoidStateType.Jumping) jumpedAt = os.clock();
     if (state === Enum.HumanoidStateType.Landed || state === Enum.HumanoidStateType.Running) {
-      doubleUsed = false;
+      doubleUsed = 0;
       lastWall = undefined;
       gripNormal = undefined;
       if (pounding) {
@@ -314,7 +318,8 @@ RunService.Heartbeat.Connect((dt) => {
   // grounded, human-sized jumps. walls get vaulted instead of hopped
   humanoid.UseJumpPower = false;
   const held = hasStatus(character, "Stun") || hasStatus(character, "Rooted") || hasStatus(character, "Ragdoll");
-  humanoid.JumpHeight = held ? 0 : info?.jump === "Light" ? 4 : 3.2;
+  const adminJumpHeight = character.GetAttribute("AdminJumpHeight") as number | undefined;
+  humanoid.JumpHeight = held ? 0 : adminJumpHeight ?? (info?.jump === "Light" ? 4 : 3.2);
   if (!info) return;
 
   const down = hasStatus(character, "Ragdoll");

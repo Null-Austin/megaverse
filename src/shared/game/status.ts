@@ -10,7 +10,8 @@ export type StatusName =
   | "Invincible"
   | "Strength"
   | "Invis"
-  | "Rooted";
+  | "Rooted"
+  | "Weakness";
 
 export function statusLeft(character: Instance, name: StatusName): number {
   const ends = character.GetAttribute(`Fx_${name}`);

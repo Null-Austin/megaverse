@@ -1,4 +1,4 @@
-import { Players, Workspace } from "@rbxts/services";
+import { Players, ReplicatedStorage, Workspace } from "@rbxts/services";
 import { SETTINGS } from "shared/game/settings";
 import { getActionRemote } from "shared/game/net";
 import { bacon } from "./kits/bacon";
@@ -49,6 +49,9 @@ function useAbility(player: Player, slot: number, aim: Vector3) {
   if (ability.cost !== undefined) player.SetAttribute("Charges", charges - ability.cost);
 
   let cooldown = typeIs(result, "number") ? result : ability.cooldown;
+  const matchFolder = ReplicatedStorage.FindFirstChild("Match");
+  const globalMultiplier = (matchFolder?.GetAttribute("CooldownMultiplier") as number | undefined) ?? 1;
+  if (globalMultiplier === globalMultiplier && globalMultiplier > 0) cooldown *= globalMultiplier;
   if (def.side === "survivor" && !ability.lmsOnly) cooldown += duplicates(def.id) * SETTINGS.duplicatePenalty;
   // killer rage (crashout)
   if (def.side === "killer" && character.GetAttribute("Fx_Strength") !== undefined) {

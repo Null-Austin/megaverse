@@ -8,7 +8,7 @@
 - [ ] Add breathing sounds
 - [ ] Bring jump height up some
 - [ ] Replace the Sentry model
-- [ ] Sword command to give 47433 and rocket launcher 47637 also add to tools
+- [X] Sword command to give 47433 and rocket launcher 47637 also add to tools
 - [ ] Add a command to insert objects: some default objects include 59524622 6433323089 59524676 6418230807 59524606 6433272094 6418221666 6418234850 59524699 6418239833 6433330180 248210662 125896025 AND add a preview image to the admin panel if using a preset
 - [ ] set sprint for controller to lb
 - [ ] Fix names tags not appropriately above heads
@@ -17,11 +17,11 @@
 - [ ] add a charge timer to bacon
 - [ ] add goala cola (gives you speed (effect image id is 84170927140151 for speed & nausea))]
 - [ ] Add weakness, more suseptable to damage and a command: image id is 75332170727281
-- [ ] Add a command to give everyone a random tool
-- [ ] Command to change time
+- [X] Add a command to give everyone a random tool
+- [X] Command to change time
 - [ ] A fun command that tweens the time so basically until you stop it, it slowly gets faster and faster where days and nights go by super fast kinda like speeding up time but only for the lighting
 - [ ] command to enable friendly file
-- [ ] add fun commands like applying double jump to everyone and setting how many jumps double jump can do; also changing max vault height / removing it (same command); and a command to set global cooldowns multiplier (global as in everyone in server)
+- [X] add fun commands like applying double jump to everyone and setting how many jumps double jump can do; also changing max vault height / removing it (same command); and a command to set global cooldowns multiplier (global as in everyone in server)
 - [ ] Better commands such as aliases and when typing in ; this is doesnt stop showing the prefil information after you type the first word
 - [ ] REMOVE LIMITS FROM ADMIN COMMANDS like limiting max poisons to 5, limiting speed, limiting size, ect its fucking admin or even settings players money and stuff to negatives is a restriction. also set all trolling commands to be admin+ and no moderators
 - [X] Add a command for buddies+ that gives the client, CLIENT sided admin / cheats although its based on admin, how about infinity yield? asset id is 106615031159416 and just require() it on the client and it runs
