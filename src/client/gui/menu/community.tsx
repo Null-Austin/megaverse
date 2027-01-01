@@ -1,11 +1,11 @@
 import React, { useState } from "@rbxts/react";
 import { Players, ReplicatedStorage } from "@rbxts/services";
-import { COMMENDATION_KINDS, COMMUNITY_PEOPLE, PATCH_NOTES } from "shared/game/community";
+import { COMMENDATION_KINDS, COMMUNITY_PEOPLE, CREDITS, PATCH_NOTES } from "shared/game/community";
 import { DONATE_MILESTONES, DONATE_TIERS } from "shared/game/donate";
 import { BLUE, BORDER, CARD, DARK, GOLD, GREEN, GREY, PUTTY, WHITE } from "../common/theme";
 import { Button, Label } from "../common/widgets";
 
-type Tab = "notes" | "people" | "respect" | "donate" | "leaderboard";
+type Tab = "notes" | "people" | "respect" | "donate" | "leaderboard" | "credits";
 
 function Scroll({ children, position, size }: React.PropsWithChildren<{ position?: UDim2; size: UDim2 }>) {
   return (
@@ -56,6 +56,7 @@ export function CommunityBoard() {
             ["notes", "Changelog"],
             ["people", "People"],
             ["leaderboard", "Leaderboard"],
+            ["credits", "Credits"],
             // ["respect", "Respect"],
             ["donate", "Donate"],
           ] as [Tab, string][]
@@ -179,6 +180,23 @@ export function CommunityBoard() {
                 </frame>
               );
             })}
+
+          {tab === "credits" &&
+            CREDITS.map((entry, idx) => (
+              <frame key={entry.name} LayoutOrder={idx} Size={new UDim2(1, -6, 0, 44)} BackgroundColor3={CARD} BorderSizePixel={0}>
+                <uistroke Color={BORDER} Thickness={1} />
+                <Label text={entry.name} size={new UDim2(1, -16, 0, 18)} position={UDim2.fromOffset(10, 4)} color={GOLD} textSize={13} />
+                <Label text={entry.credit} size={new UDim2(1, -16, 0, 16)} position={UDim2.fromOffset(10, 23)} color={PUTTY} textSize={11} />
+              </frame>
+            ))}
+          {tab === "credits" &&
+            COMMUNITY_PEOPLE.map((person, idx) => (
+              <frame key={`credit-${person.name}`} LayoutOrder={CREDITS.size() + idx} Size={new UDim2(1, -6, 0, 44)} BackgroundColor3={CARD} BorderSizePixel={0}>
+                <uistroke Color={BORDER} Thickness={1} />
+                <Label text={`${person.name} — ${person.role}`} size={new UDim2(1, -16, 0, 18)} position={UDim2.fromOffset(10, 4)} color={GOLD} textSize={13} />
+                <Label text={person.note} size={new UDim2(1, -16, 0, 16)} position={UDim2.fromOffset(10, 23)} color={PUTTY} textSize={11} />
+              </frame>
+            ))}
 
           {tab === "respect" && (
             <>

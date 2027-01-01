@@ -238,6 +238,7 @@ function Health() {
 /** an ability is a token: its ring goes out while it recharges and the shade drains off it */
 function AbilityToken(props: {
   name: string;
+  image?: string;
   keyName: string;
   left: number;
   ratio: number;
@@ -248,7 +249,7 @@ function AbilityToken(props: {
   y: number;
   onClick: () => void;
 }) {
-  const image = art(ICONS, props.name);
+  const image = props.image ?? art(ICONS, props.name);
   const ready = props.left <= 0 && !props.blocked;
   const h = hexHeight(BUTTON);
   return (
@@ -315,7 +316,7 @@ function Abilities() {
           const broke = ability.cost !== undefined && charges < ability.cost;
           const key = KEYS[def.side][slot];
           return (
-            <AbilityToken key={ability.name} name={ability.name} x={i * STEP} y={rise(i)} accent={accent} cost={ability.cost}
+            <AbilityToken key={ability.name} name={ability.name} image={ability.icon} x={i * STEP} y={rise(i)} accent={accent} cost={ability.cost}
               left={left} ratio={len > 0 ? left / len : 0} blocked={broke || busy}
               keyName={gamepad ? key[2].Name.gsub("Button", "")[0] : key[0]} onClick={() => use(slot)} />
           );

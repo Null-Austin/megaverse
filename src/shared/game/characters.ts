@@ -9,6 +9,7 @@ export interface AbilityDef {
   name: string;
   cooldown: number;
   info: string;
+  icon?: string;
   cost?: number;
   lmsOnly?: boolean;
 }
@@ -120,9 +121,9 @@ export const DEFAULT_CHARACTERS: CharacterDef[] = [
     order: 1,
     passive: "Bluetooth: tokens take you less time",
     abilities: [
-      { name: "Screenshot", cooldown: 30, info: "Flash the killer, then go invisible for a bit." },
-      { name: "Grid", cooldown: 60, info: "Heal 30 slowly. You're slow while it runs." },
-      { name: "BLAST", cooldown: 5, info: "Tiny blast, knocks DemoBot back.", lmsOnly: true },
+      { name: "Heal", cooldown: 60, info: "Heal yourself over time.", icon: "rbxassetid://84258700288837" },
+      { name: "Ball", cooldown: 5, info: "Throw a ball at the killer during last man standing.", lmsOnly: true, icon: "rbxassetid://129376463560937" },
+      { name: "Flash", cooldown: 30, info: "Flash the killer, then briefly disappear.", icon: "rbxassetid://84234376043048" },
     ],
   },
   {

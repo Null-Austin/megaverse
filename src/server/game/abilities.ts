@@ -10,7 +10,7 @@ import { damage, slamTargets } from "./combat";
 import { addStatus } from "./status";
 import { canAct, fighters, match, playSound, rootOf, survivors } from "./state";
 
-const KITS: Record<string, AbilityFn[]> = { DemoBot: demobot, Null: nullKit, Haylo: haylo, Bacon: bacon };
+const KITS: Record<string, AbilityFn[]> = { DemoBot: demobot, Null: nullKit, Haylo: [haylo[1], haylo[2], haylo[0]], Bacon: bacon };
 
 const poundReady = new Map<Player, number>();
 

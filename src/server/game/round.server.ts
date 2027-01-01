@@ -32,6 +32,10 @@ let forceStart = false;
 let forceEnd = false;
 let forcedKillers: Player[] = [];
 let timeTweenToken = 0;
+Workspace.Gravity = 205;
+Lighting.LightingStyle = Enum.LightingStyle.Realistic;
+Lighting.GlobalShadows = true;
+Lighting.PrioritizeLightingQuality = true;
 
 control.Event.Connect((action: unknown, who: unknown, extra: unknown) => {
   const inRound = match.GetAttribute("Phase") === "round";
@@ -244,9 +248,102 @@ function checkLms(startingSurvivors: number) {
 }
 
 // the clock ran out: open the doors and make them run for it
-function startLastChance() {
+function createExitFire(position: Vector3): BasePart {
+  const fire = new Instance("Part");
+  fire.Name = "ExitFire";
+  fire.Size = new Vector3(2, 1, 2);
+  fire.Position = position.add(new Vector3(0, 0.4, 0));
+  fire.Anchored = true;
+  fire.CanCollide = false;
+  fire.CanTouch = false;
+  fire.CanQuery = false;
+  fire.Transparency = 1;
+  fire.Parent = Workspace;
+
+  const flames = new Instance("ParticleEmitter");
+  flames.Texture = "rbxasset://textures/particles/fire_main.dds";
+  flames.Rate = 34;
+  flames.Lifetime = new NumberRange(0.45, 0.9);
+  flames.Speed = new NumberRange(3, 7);
+  flames.SpreadAngle = new Vector2(18, 18);
+  flames.LightEmission = 0.8;
+  flames.Color = new ColorSequence(Color3.fromRGB(255, 224, 122), Color3.fromRGB(236, 58, 24));
+  flames.Size = new NumberSequence([new NumberSequenceKeypoint(0, 1.8), new NumberSequenceKeypoint(1, 0.1)]);
+  flames.Transparency = new NumberSequence([new NumberSequenceKeypoint(0, 0.1), new NumberSequenceKeypoint(1, 1)]);
+  flames.Parent = fire;
+
+  const smoke = new Instance("Smoke");
+  smoke.Color = Color3.fromRGB(72, 62, 58);
+  smoke.Opacity = 0.25;
+  smoke.RiseVelocity = 5;
+  smoke.Size = 6;
+  smoke.Parent = fire;
+
+  const light = new Instance("PointLight");
+  light.Color = Color3.fromRGB(255, 115, 40);
+  light.Brightness = 2.2;
+  light.Range = 16;
+  light.Shadows = true;
+  light.Parent = fire;
+  task.spawn(() => {
+    while (fire.Parent) {
+      light.Brightness = math.random(16, 25) / 10;
+      task.wait(math.random(8, 18) / 20);
+    }
+  });
+  task.delay(SETTINGS.exitTime + 5, () => fire.Destroy());
+  return fire;
+}
+
+function spreadExitFire(spawns: BasePart[]) {
+  const exits = exitSpots();
+  if (exits.size() === 0 || spawns.size() === 0) return;
+  const exit = exits[0];
+  const start = spawns.reduce((farthest, spawn) =>
+    spawn.Position.sub(exit).Magnitude > farthest.Position.sub(exit).Magnitude ? spawn : farthest,
+  ).Position;
+  const distance = start.sub(exit).Magnitude;
+  const steps = distance < 1 ? 0 : math.ceil(distance / 14);
+  const interval = SETTINGS.exitTime / math.max(steps, 1);
+  const fires: BasePart[] = [];
+
+  task.spawn(() => {
+    for (let step = 0; step <= steps; step++) {
+      if (match.GetAttribute("LastChance") !== true || match.GetAttribute("Phase") !== "round") return;
+      const progress = steps === 0 ? 0 : step / steps;
+      const point = start.Lerp(exit, progress);
+      const params = new RaycastParams();
+      params.FilterType = Enum.RaycastFilterType.Exclude;
+      const characters: Instance[] = [];
+      for (const player of Players.GetPlayers()) {
+        const character = player.Character;
+        if (character) characters.push(character);
+      }
+      params.FilterDescendantsInstances = characters;
+      const floor = Workspace.Raycast(point.add(new Vector3(0, 200, 0)), new Vector3(0, -400, 0), params);
+      fires.push(createExitFire(floor?.Position ?? point));
+      if (step < steps) task.wait(interval);
+    }
+  });
+
+  task.spawn(() => {
+    while (match.GetAttribute("LastChance") === true && match.GetAttribute("Phase") === "round") {
+      for (const player of Players.GetPlayers()) {
+        if (!isAlive(player)) continue;
+        const root = rootOf(player);
+        const humanoid = player.Character?.FindFirstChildOfClass("Humanoid");
+        if (!root || !humanoid || humanoid.Health <= 0) continue;
+        if (fires.some((fire) => fire.Parent && fire.Position.sub(root.Position).Magnitude < 7)) humanoid.TakeDamage(7);
+      }
+      task.wait(1);
+    }
+  });
+}
+
+function startLastChance(spawns: BasePart[]) {
   match.SetAttribute("LastChance", true);
   openExits();
+  spreadExitFire(spawns);
   match.SetAttribute("EndsAt", Workspace.GetServerTimeNow() + SETTINGS.exitTime);
   banner("LAST CHANCE. Get out or get erased.");
 }
@@ -270,6 +367,10 @@ function runRound(list: Player[]) {
   const chosenKillers = chooseKillers(list);
   forcedKillers = [];
   const killerSet = new Set<Player>(chosenKillers);
+  match.SetAttribute(
+    "ChaseMusic",
+    math.random(1, 100) === 1 ? SETTINGS.music.chaseRare : SETTINGS.music.chase,
+  );
 
   for (const player of list) {
     player.SetAttribute("Escaped", false);
@@ -380,7 +481,7 @@ function runRound(list: Player[]) {
 
     if (Workspace.GetServerTimeNow() >= (match.GetAttribute("EndsAt") as number)) {
       if (match.GetAttribute("LastChance") !== true && survivors().size() > 0) {
-        startLastChance();
+        startLastChance(map.survivorSpawns);
         pingAt = os.clock() + 1;
         continue;
       }

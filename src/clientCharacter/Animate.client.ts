@@ -189,20 +189,24 @@ let lastMeterPercentage = -1;
 
 player.SetAttribute("StaminaPercentage", 100);
 
-UserInputService.InputBegan.Connect((input) => {
-  if (input.KeyCode === Enum.KeyCode.LeftControl || input.KeyCode === Enum.KeyCode.ButtonL3) {
-    crouching = true;
-    character.SetAttribute("Crouching", true);
-    character.SetAttribute("Blocking", true);
-  }
-});
-UserInputService.InputEnded.Connect((input) => {
-  if (input.KeyCode === Enum.KeyCode.LeftControl || input.KeyCode === Enum.KeyCode.ButtonL3) {
-    crouching = false;
-    character.SetAttribute("Crouching", undefined);
-    character.SetAttribute("Blocking", undefined);
-  }
-});
+function setCrouching(enabled: boolean) {
+  crouching = enabled;
+  character.SetAttribute("Crouching", enabled ? true : undefined);
+  character.SetAttribute("Blocking", enabled ? true : undefined);
+}
+
+ContextActionService.BindAction(
+  "OmniCrouch",
+  (_name, inputState) => {
+    if (inputState === Enum.UserInputState.Begin) setCrouching(true);
+    else if (inputState === Enum.UserInputState.End || inputState === Enum.UserInputState.Cancel) setCrouching(false);
+    return Enum.ContextActionResult.Pass;
+  },
+  true,
+  Enum.KeyCode.LeftControl,
+  Enum.KeyCode.ButtonL3,
+);
+ContextActionService.SetTitle("OmniCrouch", "Crouch");
 
 // ============================================================
 // ANIMATION TRACKS
@@ -1061,7 +1065,9 @@ function update(dt: number): void {
   const maxStamina = info?.stamina ?? CONFIG.MaxStamina;
   const mult = speedMultiplier(character);
 
-  const activelySprinting = sprinting && moving && !action;
+  const activelySprinting = sprinting && moving && !action && !crouching;
+  const staminaDraining = activelySprinting || action === "slide" || character.GetAttribute("Vaulting") !== undefined;
+  character.SetAttribute("Sprinting", activelySprinting);
 
   const vaultCost = character.GetAttribute("VaultCost") as number | undefined;
   if (vaultCost !== undefined) {
@@ -1069,7 +1075,7 @@ function update(dt: number): void {
     character.SetAttribute("VaultCost", undefined);
   }
 
-  if (activelySprinting) {
+  if (staminaDraining) {
     stamina = math.max(
       0,
       stamina - CONFIG.SprintDrain * dt,

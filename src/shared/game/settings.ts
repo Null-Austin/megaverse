@@ -24,8 +24,14 @@ export const SETTINGS = {
   meterMax: 5,
 
   music: {
-    lobby: "rbxassetid://142376088",
-    chase: "",
+    lobbyTracks: [
+      { id: "rbxassetid://97185065880822", title: "Skeleton Waltz Theme", credit: "Wolfgang_ / OpenGameArt.org" },
+      { id: "rbxassetid://79008608497803", title: "The Adventure Begins", credit: "bart / OpenGameArt.org & Garritan Personal Orchestra" },
+      { id: "rbxassetid://138132179368068", title: "Snowfall", credit: "Kistol / OpenGameArt.org" },
+      { id: "rbxassetid://135654315610558", title: "A Journey Awaits!", credit: "Pierre Bondoerffer (@pbondoer)" },
+    ],
+    chase: "rbxassetid://85214333918906",
+    chaseRare: "rbxassetid://1836675698",
     lms: "",
     disassembly: "",
   },

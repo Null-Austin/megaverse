@@ -14,6 +14,7 @@ export interface Piece {
   color: [number, number, number];
   mat?: Enum.Material;
   clear?: number;
+  meshId?: string;
 }
 
 type Rgb = [number, number, number];
@@ -153,9 +154,7 @@ function medBag(): Piece[] {
 
 function gualaCola(): Piece[] {
   return [
-    post(1.5, 0.48, [0, 0, 0], [55, 45, 35]),
-    box([0.55, 0.12, 0.55], [0, 0.78, 0], [180, 160, 120], METAL),
-    ball(0.22, [0, 0.98, 0], [210, 190, 140], METAL),
+    { ...box([1, 1.2, 1], [0, 0.6, 0], [210, 170, 55]), meshId: "rbxassetid://28501623" },
   ];
 }
 
@@ -222,6 +221,13 @@ export function buildModel(id: string): Model {
     part.Color = Color3.fromRGB(...piece.color);
     part.Material = piece.mat ?? Enum.Material.SmoothPlastic;
     part.Transparency = piece.clear ?? 0;
+    if (piece.meshId) {
+      const mesh = new Instance("SpecialMesh");
+      mesh.MeshType = Enum.MeshType.FileMesh;
+      mesh.MeshId = piece.meshId;
+      mesh.Scale = Vector3.one;
+      mesh.Parent = part;
+    }
     part.CanCollide = false;
     part.CanQuery = false;
     part.CanTouch = false;

@@ -30,6 +30,9 @@
       "$path": "out/shared",
       "characters":{
         "$path":"game/ReplicatedStorage/characters.rbxm"
+      },
+      "props": {
+        "$path": "game/props"
       }
     },
 
@@ -56,7 +59,8 @@
     "Workspace": {
       "$className": "Workspace",
       "$properties": {
-        "FilteringEnabled": true
+        "FilteringEnabled": true,
+        "Gravity": 205
       },
       "map":{
         "$path": "game/workspace/lobby.rbxm"

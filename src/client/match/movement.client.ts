@@ -15,7 +15,6 @@ let root: BasePart | undefined;
 
 let lastRequest = 0;
 let jumpedAt = 0;
-let holdingJump = 0;
 let doubleUsed = 0;
 let pounding = false;
 let lastWall: Vector3 | undefined;
@@ -269,7 +268,6 @@ UserInputService.JumpRequest.Connect(() => {
   const now = os.clock();
   const fresh = now - lastRequest > 0.15;
   lastRequest = now;
-  holdingJump = now;
   if (fresh) jumpPressed();
 });
 
@@ -293,6 +291,11 @@ function onCharacter(model: Model) {
   character = model;
   humanoid = model.WaitForChild("Humanoid") as Humanoid;
   root = model.WaitForChild("HumanoidRootPart") as BasePart;
+  humanoid.UseJumpPower = false;
+  const adminJumpHeight = model.GetAttribute("AdminJumpHeight") as number | undefined;
+  humanoid.JumpHeight = adminJumpHeight ?? 0;
+  humanoid.SetStateEnabled(Enum.HumanoidStateType.Jumping, adminJumpHeight !== undefined && adminJumpHeight > 0);
+  if (humanoid.RigType !== Enum.HumanoidRigType.R6) humanoid.HipHeight += 0.15;
   doubleUsed = 0;
   pounding = false;
   gripNormal = undefined;
@@ -310,7 +313,7 @@ function onCharacter(model: Model) {
       if (fallStart > 0 && root && def()?.side !== "killer") {
         const drop = math.max(0, fallStart - root.Position.Y);
         const playerHeight = root.Size.Y + 3;
-        if (drop > playerHeight * 1.3 && math.random() < math.clamp(drop / (playerHeight * 4), 0.15, 0.8)) {
+        if (drop > playerHeight * 1.6 && math.random() < math.clamp(drop / (playerHeight * 5), 0.1, 0.6)) {
           action.FireServer("stagger");
         }
       }
@@ -340,16 +343,22 @@ RunService.Heartbeat.Connect((dt) => {
       return;
     }
   }
-  // grounded, human-sized jumps. walls get vaulted instead of hopped
+  // Sprinting into ledges vaults/climbs without a normal jump.
   humanoid.UseJumpPower = false;
-  const held = hasStatus(character, "Stun") || hasStatus(character, "Rooted") || hasStatus(character, "Ragdoll");
   const adminJumpHeight = character.GetAttribute("AdminJumpHeight") as number | undefined;
-  humanoid.JumpHeight = held ? 0 : adminJumpHeight ?? (info?.jump === "Light" ? 5.2 : 4.8);
+  humanoid.JumpHeight = adminJumpHeight ?? 0;
+  humanoid.SetStateEnabled(Enum.HumanoidStateType.Jumping, adminJumpHeight !== undefined && adminJumpHeight > 0);
+  const held = hasStatus(character, "Stun") || hasStatus(character, "Rooted") || hasStatus(character, "Ragdoll");
+  if (held) humanoid.JumpHeight = 0;
   if (!info) return;
 
-  if (os.clock() - holdingJump < 0.12 && os.clock() - jumpedAt < 0.28) {
-    const velocity = root.AssemblyLinearVelocity;
-    root.AssemblyLinearVelocity = new Vector3(velocity.X, velocity.Y + 28 * dt, velocity.Z);
+  if (
+    character.GetAttribute("Sprinting") === true &&
+    humanoid.MoveDirection.Magnitude > 0.1 &&
+    os.clock() - autoVaultAt > 0.15
+  ) {
+    autoVaultAt = os.clock();
+    if (tryVault()) return;
   }
 
   const down = hasStatus(character, "Ragdoll");

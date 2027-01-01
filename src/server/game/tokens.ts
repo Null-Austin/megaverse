@@ -13,6 +13,7 @@ const FASTEST = 1.2;
 
 interface Station {
   part: BasePart;
+  visual?: Instance;
   charge: number;
   done: boolean;
   workers: Set<Player>;
@@ -61,6 +62,13 @@ function finish(station: Station) {
   station.label.TextColor3 = Color3.fromRGB(90, 220, 255);
   station.part.Color = Color3.fromRGB(35, 190, 255);
   station.part.Material = Enum.Material.Neon;
+  if (station.visual) {
+    const pieces = station.visual.IsA("BasePart") ? [station.visual] : station.visual.GetDescendants().filter((item): item is BasePart => item.IsA("BasePart"));
+    for (const piece of pieces) {
+      piece.Color = Color3.fromRGB(90, 220, 255);
+      piece.Material = Enum.Material.Neon;
+    }
+  }
   playSound(station.part, "rbxasset://sounds/electronicpingshort.wav", 1, 1);
 
   for (const player of station.workers) if (player.Parent) award(player, 5, "Fixed a token");
@@ -164,6 +172,36 @@ function label(station: BasePart) {
   return text;
 }
 
+function showToken(part: BasePart): Instance | undefined {
+  const props = ReplicatedStorage.FindFirstChild("props");
+  const template = props?.FindFirstChild("mega-token") ?? props?.FindFirstChild("Mega Token") ?? props?.FindFirstChild("MegaToken");
+  if (!template || (!template.IsA("Model") && !template.IsA("BasePart"))) {
+    warn("Mega Token prop is missing or is not a model/basepart; keeping map token visual");
+    return undefined;
+  }
+
+  const visual = template.Clone();
+  visual.Parent = part.Parent;
+  if (visual.IsA("Model")) visual.PivotTo(part.CFrame);
+  else visual.CFrame = part.CFrame;
+  for (const descendant of visual.GetDescendants()) {
+    if (descendant.IsA("BasePart")) {
+      descendant.Anchored = true;
+      descendant.CanCollide = false;
+      descendant.CanTouch = false;
+      descendant.CanQuery = false;
+    }
+  }
+  if (visual.IsA("BasePart")) {
+    visual.Anchored = true;
+    visual.CanCollide = false;
+    visual.CanTouch = false;
+    visual.CanQuery = false;
+  }
+  part.Transparency = 1;
+  return visual;
+}
+
 // spots = every token part on the map. spawn up to `cap` tokens for the round
 export function startTokens(spots: BasePart[], cap: number, enough: () => void, each?: () => void) {
   clearTokens();
@@ -189,7 +227,8 @@ export function startTokens(spots: BasePart[], cap: number, enough: () => void, 
     prompt.GamepadKeyCode = Enum.KeyCode.ButtonL1;
     prompt.Parent = part;
 
-    const station: Station = { part, charge: 0, done: false, workers: new Set(), prompt, label: label(part) };
+    const visual = showToken(part);
+    const station: Station = { part, visual, charge: 0, done: false, workers: new Set(), prompt, label: label(part) };
     stations.push(station);
     prompt.Triggered.Connect((player) => open(player, station));
   }

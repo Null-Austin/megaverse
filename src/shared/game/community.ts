@@ -20,6 +20,18 @@ export interface CommunityPerson {
   note: string;
 }
 
+export const CREDITS = [
+  { name: "Skeleton Waltz Theme", credit: "Wolfgang_ / OpenGameArt.org" },
+  { name: "The Adventure Begins", credit: "bart / OpenGameArt.org & Garritan Personal Orchestra" },
+  { name: "Snowfall", credit: "Kistol / OpenGameArt.org" },
+  { name: "A Journey Awaits!", credit: "Pierre Bondoerffer (@pbondoer)" },
+  { name: "Roblox-TS", credit: "Roblox TypeScript compiler and runtime ecosystem" },
+  { name: "React-Lua", credit: "`@rbxts/react` and `@rbxts/react-roblox` UI framework" },
+  { name: "Rojo", credit: "Roblox project synchronization and builds" },
+  { name: "Lune", credit: "Luau execution and test runtime" },
+  { name: "Roblox", credit: "Roblox engine and platform services" },
+];
+
 export const PATCH_NOTES: PatchNote[] = [
   {
     version: "v0.9.6",
