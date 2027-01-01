@@ -142,6 +142,39 @@ function carpet(): Piece[] {
   return out;
 }
 
+function medBag(): Piece[] {
+  return [
+    box([1.8, 1.1, 0.6], [0, 0, 0], [220, 220, 210]),
+    box([0.35, 1.4, 0.12], [0, 0, 0.34], RED),
+    box([1.4, 0.35, 0.12], [0, 0, 0.34], RED),
+    box([0.7, 0.2, 0.2], [0, 0.8, 0], INK),
+  ];
+}
+
+function gualaCola(): Piece[] {
+  return [
+    post(1.5, 0.48, [0, 0, 0], [55, 45, 35]),
+    box([0.55, 0.12, 0.55], [0, 0.78, 0], [180, 160, 120], METAL),
+    ball(0.22, [0, 0.98, 0], [210, 190, 140], METAL),
+  ];
+}
+
+function flashbang(): Piece[] {
+  return [
+    ball(0.9, [0, 0, 0], [190, 195, 205], METAL),
+    box([0.18, 0.4, 0.18], [0, 0.55, 0], INK),
+    box([0.12, 0.18, 0.12], [0, 0.78, 0], [255, 180, 50], NEON),
+  ];
+}
+
+function freezeray(): Piece[] {
+  return [
+    post(1.7, 0.35, [0, 0, 0], [90, 190, 255], NEON),
+    ball(0.55, [0, -0.5, 0], [70, 130, 200], METAL),
+    box([0.18, 1.1, 0.18], [0, 0.5, 0.45], [210, 245, 255], NEON),
+  ];
+}
+
 const RECIPES: { [id: string]: () => Piece[] } = {
   Burger: burger,
   Knife: knife,
@@ -151,6 +184,10 @@ const RECIPES: { [id: string]: () => Piece[] } = {
   Flashlight: flashlight,
   Anvil: anvil,
   Carpet: carpet,
+  MedBag: medBag,
+  GualaCola: gualaCola,
+  Flashbang: flashbang,
+  Freezeray: freezeray,
 };
 
 const SHAPES = { box: Enum.PartType.Block, ball: Enum.PartType.Ball, rod: Enum.PartType.Cylinder, wedge: Enum.PartType.Wedge };

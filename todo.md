@@ -15,7 +15,7 @@
 - [X] Remove cooldowns from bacon
 - [X] Make survivors STRONGER
 - [X] add a charge timer to bacon
-- [ ] add goala cola (gives you speed (effect image id is 84170927140151 for speed & nausea))]
+- [X] add goala cola (gives you speed (effect image id is 84170927140151 for speed & nausea))]
 - [X] Add weakness, more suseptable to damage and a command: image id is 75332170727281
 - [X] Add a command to give everyone a random tool
 - [X] Command to change time
@@ -25,10 +25,10 @@
 - [ ] Better commands such as aliases and when typing in ; this is doesnt stop showing the prefil information after you type the first word
 - [X] REMOVE LIMITS FROM ADMIN COMMANDS like limiting max poisons to 5, limiting speed, limiting size, ect its fucking admin or even settings players money and stuff to negatives is a restriction. also set all trolling commands to be admin+ and no moderators
 - [X] Add a command for buddies+ that gives the client, CLIENT sided admin / cheats although its based on admin, how about infinity yield? asset id is 106615031159416 and just require() it on the client and it runs
-- [ ] Add a med bag
-- [ ] Add a stun ability to survivors
-- [ ] Add flashbangs, increase haylo's flash duration a bit and make the flashbangs about 2x long as haylos and make it a meaningful length but not broken
-- [ ] Freezeray: a one time use tool that freezes the slasher into a block of ice for 3 seconds
+- [X] Add a med bag
+- [X] Add a stun ability to survivors
+- [X] Add flashbangs, increase haylo's flash duration a bit and make the flashbangs about 2x long as haylos and make it a meaningful length but not broken
+- [X] Freezeray: a one time use tool that freezes the slasher into a block of ice for 3 seconds
 - [ ] Add a blood trail
 - [ ] Add stagger when you jump from a high place (1.3x your player height and based on chance although increase higher you jump; killers do NOT get this effect)
 - [X] Whenever anyone gets stunned ragdol them

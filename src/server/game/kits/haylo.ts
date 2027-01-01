@@ -24,7 +24,7 @@ const screenshot: AbilityFn = (info) => {
     if (killer && root) {
       const offset = info.root.Position.sub(root.Position);
       if (offset.Magnitude < 40 && flatten(offset).Dot(flatten(root.CFrame.LookVector)) > 0.2) {
-        debuffKiller(info.player, (target) => effects.FireClient(target, "flash", 1.5));
+        debuffKiller(info.player, (target) => effects.FireClient(target, "flash", 2));
       }
     }
 

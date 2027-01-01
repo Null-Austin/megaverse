@@ -4,7 +4,7 @@ import { getActionRemote } from "shared/game/net";
 import { buildModel, place } from "shared/models/kit";
 import { debuffKiller, flatten, meleeTarget, push } from "./combat";
 import { addStatus } from "./status";
-import { canAct, debrisFolder, fighters, humanoidOf, killerPlayer, playSound, rootOf } from "./state";
+import { canAct, debrisFolder, effects, fighters, humanoidOf, killerPlayer, playSound, rootOf } from "./state";
 
 const ready = new Map<Player, number>();
 
@@ -35,6 +35,60 @@ const EFFECTS: Record<string, (player: Player, root: BasePart, aim: Vector3) => 
   Illumina: (player, root, aim) => {
     playSound(root, "rbxasset://sounds/unsheath.wav", 0.6, 1.4);
     push(player, flatten(aim).mul(95).add(new Vector3(0, 18, 0)));
+    return true;
+  },
+  MedBag: (player, root) => {
+    const humanoid = humanoidOf(player);
+    if (!humanoid || humanoid.Health >= humanoid.MaxHealth) return false;
+    task.spawn(() => {
+      for (let i = 0; i < 6 && humanoid.Parent && humanoid.Health > 0 && humanoid.Health < humanoid.MaxHealth; i++) {
+        humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + 10);
+        playSound(root, "rbxasset://sounds/electronicpingshort.wav", 0.5, 1.2);
+        task.wait(0.5);
+      }
+    });
+    return true;
+  },
+  GualaCola: (player, root) => {
+    const character = player.Character;
+    if (!character) return false;
+    addStatus(character, "Speed", 8);
+    effects.FireClient(player, "flash", 0.8);
+    playSound(root, "rbxasset://sounds/electronicpingshort.wav", 0.8, 1.8);
+    return true;
+  },
+  Flashbang: (player, root, aim) => {
+    const killer = killerPlayer();
+    if (!killer) return true;
+    const hit = meleeTarget(root, aim, [killer], 24, 14);
+    if (hit) debuffKiller(player, (target) => effects.FireClient(target, "flash", 3));
+    playSound(root, "rbxasset://sounds/electronicpingshort.wav", 0.9, 0.6);
+    return true;
+  },
+  Freezeray: (player, root, aim) => {
+    const killer = killerPlayer();
+    if (!killer) return true;
+    const hit = meleeTarget(root, aim, [killer], 12, 8);
+    if (!hit) return true;
+    debuffKiller(player, (target, character) => {
+      addStatus(character, "Stun", 3);
+      addStatus(character, "Ragdoll", 3);
+      const killerRoot = rootOf(target);
+      if (!killerRoot) return;
+      const ice = new Instance("Part");
+      ice.Name = "FreezerayIce";
+      ice.Shape = Enum.PartType.Ball;
+      ice.Size = new Vector3(7, 8, 7);
+      ice.Color = Color3.fromRGB(150, 230, 255);
+      ice.Material = Enum.Material.Ice;
+      ice.Transparency = 0.15;
+      ice.Anchored = true;
+      ice.CanCollide = true;
+      ice.Position = killerRoot.Position;
+      ice.Parent = debrisFolder();
+      task.delay(3, () => ice.Destroy());
+    });
+    playSound(root, "rbxasset://sounds/unsheath.wav", 1, 1.2);
     return true;
   },
 };
