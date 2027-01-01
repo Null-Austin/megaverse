@@ -22,7 +22,7 @@
 - [X] A fun command that tweens the time so basically until you stop it, it slowly gets faster and faster where days and nights go by super fast kinda like speeding up time but only for the lighting
 - [X] command to enable friendly fire
 - [X] add fun commands like applying double jump to everyone and setting how many jumps double jump can do; also changing max vault height / removing it (same command); and a command to set global cooldowns multiplier (global as in everyone in server)
-- [ ] Better commands such as aliases and when typing in ; this is doesnt stop showing the prefil information after you type the first word
+- [X] Better commands such as aliases and when typing in ; this is doesnt stop showing the prefil information after you type the first word
 - [X] REMOVE LIMITS FROM ADMIN COMMANDS like limiting max poisons to 5, limiting speed, limiting size, ect its fucking admin or even settings players money and stuff to negatives is a restriction. also set all trolling commands to be admin+ and no moderators
 - [X] Add a command for buddies+ that gives the client, CLIENT sided admin / cheats although its based on admin, how about infinity yield? asset id is 106615031159416 and just require() it on the client and it runs
 - [X] Add a med bag
@@ -44,8 +44,8 @@
 - [X] Survivors dont win when time is over, initally open doors for around 45 seconds and then if anyone makes it out, survivors win otherwise slashers wins
 - [X] automatically give lms capabilities when theres only 2 players in the game
 - [ ] Let all slashers pull players towards them although a 25 second cooldown (also slows donw the player for about .3 seconds) but make it where survivors can block it specifically every survivor can without anything special
-- [ ] Add camera shake and motion blur and better looking graphics
-- [ ] accessibility options for colorblindness
+- [X] Add camera shake and motion blur and better looking graphics
+- [X] accessibility options for colorblindness
 - [ ] Character levels and custom skins at certain levels
 - [ ] Skin packs
 - [x] NO P2W
@@ -57,7 +57,7 @@
   - [ ] Bumper cars, works like smash where the more you take damage the more you get knock back until you glitch out of the map or just die
 - [ ] Enviromental events (load modules on a sub folder of a map)
 - [ ] Match statistics, and who survived / winner when match is over; when teleporting hide the hud smoothly (except when brought or what not)
-- [ ] All time stats
+- [X] All time stats
 - [ ] Leaderboard: donations / kills / survivor wins / slasher wins
 - [ ] Private server admin panel (seperate from admin)
 - [ ] You get 1 down, the killer can execute you otherwise you live for 15 seconds; if you are revived you will die next time: also all players get a alert on their screen of where the knocked player is

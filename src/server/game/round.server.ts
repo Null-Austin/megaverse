@@ -200,6 +200,7 @@ function spawnFighter(player: Player, def: CharacterDef, at: CFrame) {
       else clearItems(player);
       banner(`${player.DisplayName} died`);
       for (const killer of killerPlayers()) award(killer, 20, `Erased ${player.DisplayName}`);
+      for (const killer of killerPlayers()) edit(killer, (profile) => profile.kills++);
       addKillTime();
     }
     task.delay(Players.RespawnTime, () => {
@@ -409,6 +410,14 @@ function runRound(list: Player[]) {
         edit(player, (profile) => (profile.malice += malice));
       }
     }
+    edit(player, (profile) => {
+      profile.matches++;
+      if (isKiller) {
+        if (survivorsWon === false) profile.slasherWins++;
+      } else if (survivorsWon) {
+        profile.survivorWins++;
+      }
+    });
     const profile = getProfile(player);
     effects.FireClient(player, "results", {
       headline,

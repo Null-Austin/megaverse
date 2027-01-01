@@ -16,6 +16,9 @@ export const OPTIONS: OptionDef[] = [
   { id: "sfx", group: "Audio", label: "Game sounds", type: "slider", def: 1 },
   { id: "prankable", group: "Lobby", label: "Let people prank me", type: "toggle", def: 1, info: "Off = lobby toys can't be used on you." },
   { id: "debug", group: "Debug", label: "Debug mode", type: "toggle", def: 0, info: "Shows your attack box and where the server thinks you are." },
+  { id: "colorblind", group: "Accessibility", label: "Colorblind-friendly cues", type: "toggle", def: 0, info: "Adds stronger icons and labels for important match states." },
+  { id: "camerashake", group: "Graphics", label: "Camera shake", type: "toggle", def: 1, info: "Allows attacks and impacts to shake the camera." },
+  { id: "motionblur", group: "Graphics", label: "Motion blur", type: "toggle", def: 1, info: "Adds directional motion blur during fast movement." },
 ];
 
 export function getOption(id: unknown): OptionDef | undefined {

@@ -123,6 +123,15 @@ function splitTokens(raw: string): string[] {
   return out;
 }
 
+const COMMAND_ALIASES: Record<string, string> = {
+  hp: "sethp",
+  tp: "bring",
+  gm: "become",
+  jump: "jumpheight",
+  cd: "cooldown",
+  random: "randomtool",
+};
+
 function buildUsage(cmd: AdminCommandDef): string {
   const parts: string[] = [];
   if (cmd.options) {
@@ -235,7 +244,8 @@ export const CommandConsoleController = {
     const tokens = splitTokens(body);
     if (tokens.size() === 0) return true;
 
-    const cmd = tokens[0].lower();
+    const typedCmd = tokens[0].lower();
+    const cmd = COMMAND_ALIASES[typedCmd] ?? typedCmd;
     const rest = tokens.filter((_, i) => i >= 1);
 
     if (cmd === "commands" || cmd === "cmds" || cmd === "help") {
@@ -361,8 +371,10 @@ export function CommandConsole() {
   // Ghost autofill suggestion (MDRT BackText style)
   const ghost = useMemo(() => {
     const q = input.gsub("^;", "")[0].lower();
-    if (q === "" || q.find(" ")[0] !== undefined) return "";
-    const hit = catalog.find((c) => c.id.lower().sub(1, q.size()) === q);
+    if (q === "") return "";
+    const first = splitTokens(q)[0] ?? "";
+    if (first === "") return "";
+    const hit = catalog.find((c) => c.id.lower().sub(1, first.size()) === first);
     return hit ? hit.usage : "";
   }, [input, catalog]);
 

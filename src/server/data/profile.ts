@@ -35,6 +35,11 @@ export interface Profile {
   receipts: string[];
   // day number of the last first-round-of-the-day bonus
   lastDaily: number;
+  matches: number;
+  kills: number;
+  survivorWins: number;
+  slasherWins: number;
+  escapes: number;
 }
 
 const profiles = new Map<Player, Profile>();
@@ -61,6 +66,11 @@ export function freshProfile(): Profile {
     ledger: [],
     receipts: [],
     lastDaily: 0,
+    matches: 0,
+    kills: 0,
+    survivorWins: 0,
+    slasherWins: 0,
+    escapes: 0,
   };
 }
 
@@ -116,6 +126,11 @@ export function cleanProfile(raw: unknown): Profile {
   }
   profile.receipts = unique(data.receipts, () => true);
   profile.lastDaily = whole(data.lastDaily, 0);
+  profile.matches = whole(data.matches, 0);
+  profile.kills = whole(data.kills, 0);
+  profile.survivorWins = whole(data.survivorWins, 0);
+  profile.slasherWins = whole(data.slasherWins, 0);
+  profile.escapes = whole(data.escapes, 0);
   return profile;
 }
 
@@ -141,6 +156,11 @@ function publish(player: Player) {
   player.SetAttribute("Skins", profile.skins.join(","));
   player.SetAttribute("Emotes", emotes.filter((e) => hasEmote(profile, e.id)).map((e) => e.id).join(","));
   player.SetAttribute("Wheel", profile.wheel.join(","));
+  player.SetAttribute("StatMatches", profile.matches);
+  player.SetAttribute("StatKills", profile.kills);
+  player.SetAttribute("StatSurvivorWins", profile.survivorWins);
+  player.SetAttribute("StatSlasherWins", profile.slasherWins);
+  player.SetAttribute("StatEscapes", profile.escapes);
   for (const def of CHARACTERS) player.SetAttribute(`Wearing_${def.id}`, profile.wearing[def.id]);
   for (const option of OPTIONS) player.SetAttribute(`Cfg_${option.id}`, profile.settings[option.id] ?? option.def);
 }

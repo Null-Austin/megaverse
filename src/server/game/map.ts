@@ -2,6 +2,7 @@ import { ServerStorage, Workspace } from "@rbxts/services";
 import { getSpectatorTeam } from "../Teams";
 import { banner, fighters, isAlive, match, playSound } from "./state";
 import { confetti } from "./silly";
+import { edit } from "../data/profile";
 
 // A map is a model in ServerStorage.Maps with:
 //   Spawns/     parts named "Survivor" or "Killer"
@@ -87,6 +88,7 @@ export function openExits() {
           match.SetAttribute("Escaped", ((match.GetAttribute("Escaped") as number) ?? 0) + 1);
           banner(`${player.DisplayName} GOT OUT!!`);
           player.SetAttribute("Escaped", true);
+          edit(player, (profile) => profile.escapes++);
           player.SetAttribute("Role", "spectator");
           player.Team = getSpectatorTeam();
           task.defer(() => player.LoadCharacterAsync());
