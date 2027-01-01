@@ -1,6 +1,7 @@
 import { DataStoreService, HttpService, MessagingService, Players, ReplicatedStorage, TeleportService } from "@rbxts/services";
 import {
   hasPermission,
+  type Permission,
   isProtectedRole,
   type AntiCheatFlag,
   type AuditLogEntry,
@@ -11,7 +12,8 @@ import {
   type ReportCategory,
   type RoleName,
 } from "shared/moderation/types";
-import { getRole } from "../admin/roles";
+import { getRole, outranks } from "../admin/roles";
+import { filterText } from "../text-filter";
 import {
   clearBanWaveEntry,
   getBanWaveQueue,
@@ -198,6 +200,15 @@ export function logStaffAction(actor: Player, action: string, target?: Player) {
   });
 }
 
+const ACTION_PERMISSION = new Map<ModActionType, Permission>([
+  ["warn", "player.warn"],
+  ["kick", "player.kick"],
+  ["ban", "player.ban"],
+  ["tempban", "player.ban"],
+  ["unban", "player.ban"],
+  ["note", "player.note"],
+]);
+
 export function startModerationService() {
   const folder = new Instance("Folder");
   folder.Name = "ModerationRemotes";
@@ -261,6 +272,7 @@ export function startModerationService() {
     if (!typeIs(targetName, "string") || !typeIs(category, "string") || !validCats.has(category)) {
       return { ok: false, message: "Invalid input." };
     }
+    cooldown.set(reporter, os.clock());
     const target = Players.FindFirstChild(targetName) as Player | undefined;
     const phase = (ReplicatedStorage.FindFirstChild("Match")?.GetAttribute("Phase") as string | undefined) ?? "lobby";
     const rep: PlayerReport = {
@@ -270,22 +282,25 @@ export function startModerationService() {
       reporterId: reporter.UserId,
       reporterName: reporter.Name,
       targetId: target ? target.UserId : 0,
-      targetName: target ? target.Name : targetName,
+      targetName: target ? target.Name : targetName.sub(1, 20),
       category: category as ReportCategory,
-      note: typeIs(note, "string") ? note.sub(1, 240) : "",
+      note: typeIs(note, "string") ? (filterText(note.sub(1, 240), reporter.UserId) ?? "(couldn't be filtered)") : "",
       contextPhase: phase,
       status: "open",
       kind: "report",
     };
     memReports.insert(0, rep);
     while (memReports.size() > 80) memReports.pop();
-    cooldown.set(reporter, os.clock());
     return { ok: true, message: `Sent (${rep.id}).` };
   };
 
   submitModcall.OnServerInvoke = (caller, reason: unknown) => {
     if (os.clock() - (cooldown.get(caller) ?? 0) < 30) return { ok: false, message: "Wait before calling again." };
-    const text = typeIs(reason, "string") && reason.size() > 0 ? reason.sub(1, 200) : "Assistance requested";
+    cooldown.set(caller, os.clock());
+    const text =
+      typeIs(reason, "string") && reason.size() > 0
+        ? (filterText(reason.sub(1, 200), caller.UserId) ?? "(message couldn't be filtered)")
+        : "Assistance requested";
     const phase = (ReplicatedStorage.FindFirstChild("Match")?.GetAttribute("Phase") as string | undefined) ?? "lobby";
     const call: PlayerReport = {
       id: newId("mc"),
@@ -302,7 +317,7 @@ export function startModerationService() {
       kind: "modcall",
     };
     memReports.insert(0, call);
-    cooldown.set(caller, os.clock());
+    while (memReports.size() > 80) memReports.pop();
 
     // Silently notify online staff only
     const fx = ReplicatedStorage.FindFirstChild("Match")?.FindFirstChild("Effect") as RemoteEvent | undefined;
@@ -353,18 +368,25 @@ export function startModerationService() {
         announce?: boolean;
         serverOnly?: boolean;
       };
-      if (!req.targetId || !req.targetName || !req.kind) return { ok: false, message: "Missing fields." };
-      const reason = typeIs(req.reason, "string") && req.reason.size() > 0 ? req.reason.sub(1, 200) : "No reason";
+      if (!typeIs(req.targetId, "number") || !typeIs(req.targetName, "string") || !typeIs(req.kind, "string")) {
+        return { ok: false, message: "Missing fields." };
+      }
+      if (!ACTION_PERMISSION.has(req.kind)) return { ok: false, message: "Unknown action." };
+      if (!hasPermission(role, ACTION_PERMISSION.get(req.kind)!)) return { ok: false, message: "Denied." };
+      if (req.kind !== "note" && !outranks(staff, req.targetId)) {
+        return { ok: false, message: "You don't outrank them." };
+      }
+      // a temp ban with no length would quietly be a permanent one
+      if (req.kind === "tempban" && !(typeIs(req.durationSeconds, "number") && req.durationSeconds > 0)) {
+        return { ok: false, message: "Pick how long." };
+      }
+      const targetName = Players.GetPlayerByUserId(req.targetId)?.Name ?? req.targetName.sub(1, 20);
+      const typed = typeIs(req.reason, "string") && req.reason.size() > 0 ? req.reason.sub(1, 200) : "No reason";
+      const reason = filterText(typed, staff.UserId) ?? "No reason";
       const hideAdmin = req.hideAdmin === true;
       const actorLabel = hideAdmin ? "Staff" : staff.Name;
 
-      if (req.kind === "warn" && !hasPermission(role, "player.warn")) return { ok: false, message: "Denied." };
-      if (req.kind === "kick" && !hasPermission(role, "player.kick")) return { ok: false, message: "Denied." };
-      if ((req.kind === "ban" || req.kind === "tempban" || req.kind === "unban") && !hasPermission(role, "player.ban")) {
-        return { ok: false, message: "Denied." };
-      }
-
-      const entry = recordCase(staff, req.targetId, req.targetName, req.kind, reason, req.durationSeconds);
+      const entry = recordCase(staff, req.targetId, targetName, req.kind, reason, req.durationSeconds);
       const online = Players.GetPlayerByUserId(req.targetId);
       const fx = ReplicatedStorage.FindFirstChild("Match")?.FindFirstChild("Effect") as RemoteEvent | undefined;
 
@@ -401,7 +423,7 @@ export function startModerationService() {
 
       if (req.announce === true && (req.kind === "warn" || req.kind === "kick" || req.kind === "ban" || req.kind === "tempban")) {
         const verb = req.kind === "warn" ? "warned" : req.kind === "kick" ? "kicked" : "banned";
-        broadcastLocal(`${req.targetName} was ${verb}${hideAdmin ? "" : ` by ${staff.Name}`}.`);
+        broadcastLocal(`${targetName} was ${verb}${hideAdmin ? "" : ` by ${staff.Name}`}.`);
       }
 
       return { ok: true, message: `${req.kind} logged (${entry.id}).`, entry };
@@ -459,7 +481,8 @@ export function startModerationService() {
       if (!hasPermission(role, "server.announce")) return { ok: false, message: "Denied." };
       const req = payload as { text?: string; global?: boolean };
       if (!req.text || req.text.size() === 0) return { ok: false, message: "Empty text." };
-      const clean = req.text.sub(1, 180);
+      const clean = filterText(req.text.sub(1, 180), staff.UserId);
+      if (clean === undefined) return { ok: false, message: "Couldn't filter that, not sent." };
       if (req.global) {
         const [ok] = pcall(() => MessagingService.PublishAsync(ANNOUNCE_TOPIC, clean));
         if (!ok) broadcastLocal(clean);

@@ -51,7 +51,8 @@ export function loadMap(): LoadedMap | undefined {
 }
 
 export function openExits() {
-  if (!current) return;
+  // opening twice would count one escape twice
+  if (!current || match.GetAttribute("ExitsOpen") === true) return;
   match.SetAttribute("ExitsOpen", true);
   banner("The exits are open!");
 
@@ -93,6 +94,10 @@ export function openExits() {
       }),
     );
   }
+}
+
+export function exitSpots(): Vector3[] {
+  return current ? parts(current.model, "ExitZones").map((zone) => zone.Position) : [];
 }
 
 export function unloadMap() {

@@ -11,7 +11,12 @@ export const SETTINGS = {
   tokensToZero: 30,
 
   lmsTime: 90,
+  // when the clock runs out the exits open for this long. get out or lose
   exitTime: 45,
+  // seconds added for each survivor the killer gets
+  killTime: 20,
+  // how often the last survivor (or the exits, in the last chance) gets pinged
+  pingEvery: 6,
 
   tokenWork: 20,
   duplicatePenalty: 5,

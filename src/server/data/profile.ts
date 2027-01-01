@@ -259,7 +259,11 @@ function claim(userId: number): LuaTuple<[boolean, unknown]> {
 
 function load(player: Player) {
   const [loaded, raw] = claim(player.UserId);
-  if (!player.Parent) return;
+  if (!player.Parent) {
+    // they left while we were reading. hand the lock back or their next server waits on it
+    if (loaded) writeStored(player.UserId, cleanProfile(raw), false);
+    return;
+  }
   profiles.set(player, cleanProfile(loaded ? raw : undefined));
   if (loaded) canSave.add(player);
   publish(player);
