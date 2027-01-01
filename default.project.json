@@ -90,8 +90,24 @@
     "Lighting": {
       "$className": "Lighting",
       "$properties": {
+        "Ambient": [0.23, 0.25, 0.35],
+        "Brightness": 1.25,
+        "ClockTime": 20.5,
+        "ColorShift_Bottom": [0.1, 0.12, 0.2],
+        "ColorShift_Top": [0.2, 0.28, 0.45],
+        "EnvironmentDiffuseScale": 0.4,
+        "EnvironmentSpecularScale": 0.35,
+        "ExposureCompensation": 0.1,
+        "FogColor": [0.12, 0.15, 0.25],
+        "FogEnd": 900,
+        "FogStart": 150,
+        "GeographicLatitude": 0,
+        "GlobalShadows": true,
         "LightingStyle": "Realistic",
-        "ClockTime": 0
+        "OutdoorAmbient": [0.22, 0.25, 0.38],
+        "PrioritizeLightingQuality": false,
+        "ShadowSoftness": 0.4,
+        "TimeOfDay": "20:30:00"
       }
     }
   }
