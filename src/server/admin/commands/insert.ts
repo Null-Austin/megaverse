@@ -22,43 +22,52 @@ export const insertCommand: AdminCommandModule = {
   spec: {
     id: "insert",
     name: "Insert Asset",
-    permission: "admin",
+    permission: "developer",
     description: "Insert a preset Marketplace asset or a raw asset ID.",
     options: {
       who: whoOption,
-      asset: { type: "enum", label: "Preset or Asset", choices: [
+      assets: { type: "assets", label: "Asset Library", choices: [
         "59524622", "6433323089", "59524676", "6418230807", "59524606", "6433272094",
         "6418221666", "6418234850", "59524699", "6418239833", "6433330180", "248210662", "125896025",
-      ], defaultValue: "59524622" },
+      ], defaultValue: ["59524622"] },
     },
   },
   execute: ({ executor, args, log }) => {
-    const raw = args.asset;
-    const id = typeIs(raw, "number") ? raw : typeIs(raw, "string") ? tonumber(raw) : undefined;
-    if (!id) {
-      log("Asset ID must be numeric.", "warn");
-      return;
-    }
-    const [ok, loaded] = pcall(() => InsertService.LoadAsset(id));
-    if (!ok) {
-      log(`Could not load asset ${id}.`, "error");
+    const rawAssets = args.assets ?? args.asset;
+    const ids: number[] = [];
+    const add = (raw: unknown) => {
+      const id = typeIs(raw, "number") ? raw : typeIs(raw, "string") ? tonumber(raw) : undefined;
+      if (id && id > 0 && !ids.includes(id)) ids.push(id);
+    };
+    if (typeIs(rawAssets, "table")) {
+      for (const [, value] of pairs(rawAssets as Record<string, unknown>) ) add(value);
+    } else add(rawAssets);
+    if (ids.size() === 0) {
+      log("Select at least one asset.", "warn");
       return;
     }
     const targets = resolveTargetPlayers(args.who, executor);
     const at = targets.size() > 0 ? targets[0].Character?.FindFirstChild("HumanoidRootPart") as BasePart | undefined : undefined;
     const cf = at?.CFrame ?? (Workspace.FindFirstChild("SpawnLocation") as BasePart | undefined)?.CFrame ?? CFrame.identity;
-    const clone = loaded.FindFirstChildOfClass("Model") ?? loaded.FindFirstChildWhichIsA("BasePart", true);
-    if (!clone) {
+    let inserted = 0;
+    for (let i = 0; i < ids.size(); i++) {
+      const id = ids[i];
+      const [ok, loaded] = pcall(() => InsertService.LoadAsset(id));
+      if (!ok) continue;
+      const clone = loaded.FindFirstChildOfClass("Model") ?? loaded.FindFirstChildWhichIsA("BasePart", true);
+      if (!clone) {
+        loaded.Destroy();
+        continue;
+      }
+      const result = clone.Clone();
+      result.Name = `Inserted_${id}`;
+      const offset = cf.add(new Vector3((i % 4) * 8, 5, math.floor(i / 4) * 8));
+      if (result.IsA("Model")) result.PivotTo(offset);
+      else result.CFrame = offset;
+      result.Parent = Workspace;
       loaded.Destroy();
-      log("Loaded asset contained no model or base part.", "warn");
-      return;
+      inserted++;
     }
-    const result = clone.Clone();
-    result.Name = `Inserted_${id}`;
-    if (result.IsA("Model")) result.PivotTo(cf.add(new Vector3(0, 5, 0)));
-    else result.CFrame = cf.add(new Vector3(0, 5, 0));
-    result.Parent = Workspace;
-    loaded.Destroy();
-    log(`Inserted asset ${id}.`, "success");
+    log(inserted > 0 ? `Inserted ${inserted} asset(s).` : "Could not load selected assets.", inserted > 0 ? "success" : "error");
   },
 };

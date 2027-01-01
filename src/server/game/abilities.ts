@@ -88,7 +88,7 @@ export function resetCooldowns(player: Player) {
 
 export function startAbilities() {
   getActionRemote().OnServerEvent.Connect((player, ...args: unknown[]) => {
-    const [kind, a, b] = args as [unknown, unknown, unknown];
+    const [kind, a, b, c] = args as [unknown, unknown, unknown, unknown];
 
     if (kind === "ability" && typeIs(a, "number") && typeIs(b, "Vector3")) {
       // NaN checks itself unequal
@@ -105,6 +105,18 @@ export function startAbilities() {
       if (!body || body.GetAttribute("Parkour") !== undefined) return;
       body.SetAttribute("ParkourTime", math.clamp(b, 0.2, 1.4));
       body.SetAttribute("Parkour", a);
+      if (typeIs(c, "number")) {
+        const stamina = math.max(0, ((player.GetAttribute("StaminaPercentage") as number | undefined) ?? 100) - c);
+        player.SetAttribute("StaminaPercentage", stamina);
+        body.SetAttribute("VaultCost", c);
+        if (stamina <= 0) {
+          const character = player.Character;
+          if (character) {
+            character.SetAttribute("SlowTo", 0.55);
+            addStatus(character, "Slow", 4);
+          }
+        }
+      }
       task.delay(math.clamp(b, 0.2, 1.4), () => body.SetAttribute("Parkour", undefined));
     }
   });

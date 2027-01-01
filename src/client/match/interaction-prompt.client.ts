@@ -79,6 +79,12 @@ const active = new Map<ProximityPrompt, BillboardGui>();
 
 // Force every prompt to render with our custom UI instead of Roblox's bulky default card
 ProximityPromptService.PromptShown.Connect((prompt, inputType) => {
+  for (const [oldPrompt, gui] of active) {
+    if (oldPrompt !== prompt) {
+      gui.Destroy();
+      active.delete(oldPrompt);
+    }
+  }
   if (prompt.Style !== Enum.ProximityPromptStyle.Custom) {
     prompt.Style = Enum.ProximityPromptStyle.Custom;
   }

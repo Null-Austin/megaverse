@@ -17,7 +17,7 @@ function onPlayers(
   description: string,
   extra: Record<string, CommandOptionSpec>,
   run: (target: Player, character: Model, args: Record<string, unknown>) => void,
-  permission: RoleName = "admin",
+  permission: RoleName = "buddy",
 ): AdminCommandModule {
   return {
     spec: { id, name, description, permission, category: "silly", options: { who: whoOption, ...extra } },
@@ -42,7 +42,7 @@ function global(
   run: (args: Record<string, unknown>) => void,
 ): AdminCommandModule {
   return {
-    spec: { id, name, description, permission: "admin", category: "silly", options },
+    spec: { id, name, description, permission: "buddy", category: "silly", options },
     execute: ({ args, log }) => {
       run(args);
       log(name, "success");
@@ -92,7 +92,7 @@ export const sillyCommands: AdminCommandModule[] = [
     }),
   onPlayers("size", "Size", "Tiny or huge. 1 is normal.",
     { size: { type: "number", label: "Size", defaultValue: 2 } },
-    (_target, character, args) => character.ScaleTo(num(args.size, 1, 0.01, 100)), "admin"),
+    (_target, character, args) => character.ScaleTo(num(args.size, 1, 0.01, 100)), "buddy"),
   onPlayers("spin", "Spin", "You spin me right round.", {}, (target) => {
     const root = rootOf(target);
     if (!root) return;
@@ -105,7 +105,7 @@ export const sillyCommands: AdminCommandModule[] = [
   onPlayers("fling", "Fling", "Bye bye.", {}, (target) => {
     allowTeleport(target, 4);
     getEffectRemote().FireClient(target, "push", new Vector3(math.random(-90, 90), 160, math.random(-90, 90)));
-  }, "admin"),
+  }, "buddy"),
   global("disco", "Disco", "Party lights for 15 seconds.", {}, () => {
     if (discoRunning) return;
     discoRunning = true;
@@ -134,7 +134,7 @@ export const sillyCommands: AdminCommandModule[] = [
       id: "announce",
       name: "Announce",
       description: "Big text on everyone's screen.",
-      permission: "admin",
+      permission: "buddy",
       category: "silly",
       options: { message: { type: "string", label: "Message" } },
     },

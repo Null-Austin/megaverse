@@ -110,7 +110,6 @@ function tryVault(): boolean {
   const stamina = (player.GetAttribute("StaminaPercentage") as number | undefined) ?? 100;
   const vaultReady = (character.GetAttribute("VaultReady") as number | undefined) ?? 0;
   if (stamina < vaultCost || Workspace.GetServerTimeNow() < vaultReady) return false;
-  player.SetAttribute("StaminaPercentage", math.max(0, stamina - vaultCost));
   character.SetAttribute("VaultReady", Workspace.GetServerTimeNow() + (kind === "vault" ? 0.15 : 0.25));
 
   let endPoint: Vector3;
@@ -168,7 +167,7 @@ function tryVault(): boolean {
   character.SetAttribute("VaultTime", length);
   character.SetAttribute("Vaulting", kind);
   // so everyone else sees the move
-  action.FireServer("parkour", kind, length);
+  action.FireServer("parkour", kind, length, vaultCost);
   return true;
 }
 

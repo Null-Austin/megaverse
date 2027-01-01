@@ -1063,6 +1063,12 @@ function update(dt: number): void {
 
   const activelySprinting = sprinting && moving && !action;
 
+  const vaultCost = character.GetAttribute("VaultCost") as number | undefined;
+  if (vaultCost !== undefined) {
+    stamina = math.max(0, stamina - vaultCost);
+    character.SetAttribute("VaultCost", undefined);
+  }
+
   if (activelySprinting) {
     stamina = math.max(
       0,
