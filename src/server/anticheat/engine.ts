@@ -158,6 +158,24 @@ registerCheck("teleport_delta", (ctx) => {
   return {};
 });
 
+registerCheck("cframe_fly", (ctx) => {
+  const expected = ctx.horizSpeed * ctx.dt;
+  const velocity = ctx.root.AssemblyLinearVelocity;
+  const velocitySpeed = new Vector3(velocity.X, 0, velocity.Z).Magnitude;
+  if (ctx.state.airSeconds > 1.2 && ctx.dist > 8 && velocitySpeed < expected * 0.25) {
+    return {
+      rubberband: true,
+      flag: {
+        check: "cframe_fly",
+        category: "movement",
+        confidence: 55,
+        evidence: `pos_delta=${math.round(ctx.dist)} velocity=${math.round(velocitySpeed)}`,
+      },
+    };
+  }
+  return {};
+});
+
 registerCheck("sustained_air", (ctx) => {
   if (ctx.state.airSeconds > 6 && ctx.root.AssemblyLinearVelocity.Y >= -1.5) {
     return {

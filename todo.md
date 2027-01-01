@@ -46,8 +46,8 @@
 - [ ] Let all slashers pull players towards them although a 25 second cooldown (also slows donw the player for about .3 seconds) but make it where survivors can block it specifically every survivor can without anything special
 - [X] Add camera shake and motion blur and better looking graphics
 - [X] accessibility options for colorblindness
-- [ ] Character levels and custom skins at certain levels
-- [ ] Skin packs
+- [X] Character levels and custom skins at certain levels
+- [X] Skin packs
 - [x] NO P2W
 - [ ] Unique executions for each slasher
 - [ ] Add a command that lets you see another player's ui and a option to render what they can see using a viewframe and what not
@@ -58,7 +58,7 @@
 - [ ] Enviromental events (load modules on a sub folder of a map)
 - [ ] Match statistics, and who survived / winner when match is over; when teleporting hide the hud smoothly (except when brought or what not)
 - [X] All time stats
-- [ ] Leaderboard: donations / kills / survivor wins / slasher wins
+- [X] Leaderboard: donations / kills / survivor wins / slasher wins
 - [ ] Private server admin panel (seperate from admin)
 - [ ] You get 1 down, the killer can execute you otherwise you live for 15 seconds; if you are revived you will die next time: also all players get a alert on their screen of where the knocked player is
 - [X] Pursuit core call outs

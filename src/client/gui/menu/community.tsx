@@ -5,7 +5,7 @@ import { DONATE_MILESTONES, DONATE_TIERS } from "shared/game/donate";
 import { BLUE, BORDER, CARD, DARK, GOLD, GREEN, GREY, PUTTY, WHITE } from "../common/theme";
 import { Button, Label } from "../common/widgets";
 
-type Tab = "notes" | "people" | "respect" | "donate";
+type Tab = "notes" | "people" | "respect" | "donate" | "leaderboard";
 
 function Scroll({ children, position, size }: React.PropsWithChildren<{ position?: UDim2; size: UDim2 }>) {
   return (
@@ -55,6 +55,7 @@ export function CommunityBoard() {
           [
             ["notes", "Changelog"],
             ["people", "People"],
+            ["leaderboard", "Leaderboard"],
             // ["respect", "Respect"],
             ["donate", "Donate"],
           ] as [Tab, string][]
@@ -162,6 +163,22 @@ export function CommunityBoard() {
                 <Label text={person.note} size={new UDim2(1, -16, 0, 18)} position={UDim2.fromOffset(10, 26)} color={PUTTY} textSize={12} />
               </frame>
             ))}
+
+          {tab === "leaderboard" &&
+            [...Players.GetPlayers()].sort((a, b) => ((b.GetAttribute("Points") as number) ?? 0) < ((a.GetAttribute("Points") as number) ?? 0)).map((p, idx) => {
+              const points = (p.GetAttribute("Points") as number) ?? 0;
+              const level = (p.GetAttribute("Level") as number) ?? 1;
+              const kills = (p.GetAttribute("StatKills") as number) ?? 0;
+              const wins = (p.GetAttribute("StatSurvivorWins") as number) ?? 0;
+              return (
+                <frame key={p.Name} LayoutOrder={idx} Size={new UDim2(1, -6, 0, 48)} BackgroundColor3={CARD} BorderSizePixel={0}>
+                  <uistroke Color={BORDER} Thickness={1} />
+                  <Label text={`#${idx + 1}  ${p.DisplayName}`} size={new UDim2(0.45, -10, 1, 0)} position={UDim2.fromOffset(10, 0)} color={idx < 3 ? GOLD : WHITE} textSize={13} />
+                  <Label text={`LV ${level}  •  ${points} Blots`} size={new UDim2(0.55, -10, 0, 18)} position={new UDim2(0.45, 0, 0, 6)} color={PUTTY} textSize={12} right />
+                  <Label text={`${kills} kills  •  ${wins} survivor wins`} size={new UDim2(0.55, -10, 0, 14)} position={new UDim2(0.45, 0, 0, 27)} color={GREY} textSize={10} mono right />
+                </frame>
+              );
+            })}
 
           {tab === "respect" && (
             <>

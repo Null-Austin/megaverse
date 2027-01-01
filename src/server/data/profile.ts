@@ -6,6 +6,7 @@ import { getSkin } from "shared/game/skins";
 import { emotes } from "shared/animations";
 import { decodeEnvelope, encodeEnvelope } from "./crypto";
 import { mayClaim, transact, type LedgerEntry, type Lock } from "shared/economy/core";
+import { getRole, hasRole } from "../admin/roles";
 
 // Saved stuff: Blots (with history), malice, characters, skins, emotes, settings.
 // Everything gets mirrored onto player attributes so the menu can just read them.
@@ -40,6 +41,9 @@ export interface Profile {
   survivorWins: number;
   slasherWins: number;
   escapes: number;
+  level: number;
+  xp: number;
+  characterLevels: { [character: string]: number };
 }
 
 const profiles = new Map<Player, Profile>();
@@ -71,6 +75,9 @@ export function freshProfile(): Profile {
     survivorWins: 0,
     slasherWins: 0,
     escapes: 0,
+    level: 1,
+    xp: 0,
+    characterLevels: {},
   };
 }
 
@@ -131,6 +138,13 @@ export function cleanProfile(raw: unknown): Profile {
   profile.survivorWins = whole(data.survivorWins, 0);
   profile.slasherWins = whole(data.slasherWins, 0);
   profile.escapes = whole(data.escapes, 0);
+  profile.level = math.max(1, whole(data.level, 1));
+  profile.xp = whole(data.xp, 0);
+  if (typeIs(data.characterLevels, "table")) {
+    for (const [character, level] of pairs(data.characterLevels as { [k: string]: unknown })) {
+      if (getCharacter(character) && typeIs(level, "number")) profile.characterLevels[character as string] = math.max(1, whole(level, 1));
+    }
+  }
   return profile;
 }
 
@@ -154,13 +168,17 @@ function publish(player: Player) {
   player.SetAttribute("EquipSurvivor", profile.survivor);
   player.SetAttribute("EquipKiller", profile.killer);
   player.SetAttribute("Skins", profile.skins.join(","));
-  player.SetAttribute("Emotes", emotes.filter((e) => hasEmote(profile, e.id)).map((e) => e.id).join(","));
-  player.SetAttribute("Wheel", profile.wheel.join(","));
+  const staffEmotes = hasRole(player, "admin");
+  player.SetAttribute("Emotes", staffEmotes ? emotes.filter((e) => hasEmote(profile, e.id)).map((e) => e.id).join(",") : "");
+  player.SetAttribute("Wheel", staffEmotes ? profile.wheel.join(",") : "");
   player.SetAttribute("StatMatches", profile.matches);
   player.SetAttribute("StatKills", profile.kills);
   player.SetAttribute("StatSurvivorWins", profile.survivorWins);
   player.SetAttribute("StatSlasherWins", profile.slasherWins);
   player.SetAttribute("StatEscapes", profile.escapes);
+  player.SetAttribute("Level", profile.level);
+  player.SetAttribute("XP", profile.xp);
+  player.SetAttribute("CharacterLevels", HttpService.JSONEncode(profile.characterLevels));
   for (const def of CHARACTERS) player.SetAttribute(`Wearing_${def.id}`, profile.wearing[def.id]);
   for (const option of OPTIONS) player.SetAttribute(`Cfg_${option.id}`, profile.settings[option.id] ?? option.def);
 }
@@ -179,6 +197,30 @@ export function edit(player: Player, change: (profile: Profile) => void) {
 
 export function award(player: Player, amount: number, why: string) {
   edit(player, (profile) => transact(profile, amount, why, os.time()));
+}
+
+export function awardXp(player: Player, amount: number, characterId?: string) {
+  edit(player, (profile) => {
+    profile.xp += math.max(0, math.floor(amount));
+    let level = profile.level;
+    while (profile.xp >= level * 1000) {
+      profile.xp -= level * 1000;
+      level++;
+    }
+    profile.level = level;
+    if (characterId) {
+      let charLevel = profile.characterLevels[characterId] ?? 1;
+      let charXp = profile.characterLevels[`${characterId}_xp`] ?? 0;
+      charXp += math.max(0, math.floor(amount));
+      profile.characterLevels[`${characterId}_xp`] = charXp;
+      while (charXp >= charLevel * 500) {
+        charXp -= charLevel * 500;
+        profile.characterLevels[`${characterId}_xp`] = charXp;
+        charLevel++;
+        profile.characterLevels[characterId] = charLevel;
+      }
+    }
+  });
 }
 
 export function spend(profile: Profile, cost: number, why: string) {

@@ -13,7 +13,7 @@ import { startDebug } from "./debug";
 import { clearTokens, fixTokens, startTokens } from "./tokens";
 import { addStatus } from "./status";
 import { startTnt } from "./tnt";
-import { award, edit, getProfile, startProfiles } from "../data/profile";
+import { award, awardXp, edit, getProfile, startProfiles } from "../data/profile";
 import { startPranks } from "../economy/pranks";
 import { payRound } from "../economy/rewards";
 import { startShop } from "../economy/shop";
@@ -418,6 +418,8 @@ function runRound(list: Player[]) {
         profile.survivorWins++;
       }
     });
+    const characterId = player.GetAttribute("Pick") as string | undefined;
+    awardXp(player, isKiller ? 150 : made ? 300 : 100, characterId);
     const profile = getProfile(player);
     effects.FireClient(player, "results", {
       headline,

@@ -66,170 +66,10 @@ export interface SkinDef {
  *   DemoBot (Rig2), Null (null), Haylo (haylo), Bacon (bacon).
  */
 export const BUILTIN_SKINS: SkinDef[] = [
-  // DemoBot (Rig2)
-  {
-    id: "SeraphimBot",
-    character: "DemoBot",
-    name: "Seraphim",
-    subtitle: "Bleached wings & porcelain shell",
-    loreNote: "Somehow looks calmer than it actually is.",
-    price: 110,
-    rarity: "signal",
-    source: "shop",
-    accentColor: [220, 232, 245],
-    swap: [],
-    materials: [{ limbs: ["UpperTorso", "Head", "LeftUpperArm", "RightUpperArm"], material: Enum.Material.SmoothPlastic }],
-    effects: { auraColor: [215, 230, 255], fxTag: "aero_bubbles" },
-  },
-  {
-    id: "JunkyardBot",
-    character: "DemoBot",
-    name: "Junkyard",
-    subtitle: "Scrapyard iron",
-    loreNote: "Welded together with whatever didn't rattle off.",
-    price: 75,
-    rarity: "standard",
-    source: "shop",
-    accentColor: [148, 108, 76],
-    swap: [],
-    materials: [{ limbs: ["UpperTorso", "LowerTorso"], material: Enum.Material.CorrodedMetal }],
-    effects: { fxTag: "scout_dust" },
-  },
-  {
-    id: "BiosError",
-    character: "DemoBot",
-    name: "BIOS Error",
-    subtitle: "Amber POST screen",
-    loreNote: "No keyboard detected. Press F1 to keep chasing.",
-    price: 95,
-    rarity: "distinct",
-    source: "shop",
-    accentColor: [240, 180, 50],
-    swap: [],
-    effects: { auraColor: [240, 180, 50], fxTag: "retro_grid" },
-  },
-
-  // Null (null)
-  {
-    id: "KernelPanic",
-    character: "Null",
-    name: "Kernel Panic",
-    subtitle: "Crimson fault line",
-    loreNote: "Someone pushed to prod at 2am.",
-    price: 120,
-    rarity: "signal",
-    source: "shop",
-    accentColor: [220, 55, 65],
-    swap: [],
-    effects: { auraColor: [220, 55, 65], trailColor: [220, 55, 65], fxTag: "scanlines" },
-  },
-  {
-    id: "VoidSuit",
-    character: "Null",
-    name: "Void Suit",
-    subtitle: "Matte charcoal & slate",
-    loreNote: "Zero reflections. Zero explanation.",
-    price: 85,
-    rarity: "distinct",
-    source: "shop",
-    accentColor: [75, 80, 95],
-    swap: [],
-    materials: [{ limbs: ["Head", "UpperTorso", "LowerTorso"], material: Enum.Material.Slate }],
-  },
-  {
-    id: "BlueScreenNull",
-    character: "Null",
-    name: "BSOD",
-    subtitle: "Classic crash blue",
-    loreNote: "Collecting error info: 100% complete.",
-    price: 95,
-    rarity: "distinct",
-    source: "shop",
-    accentColor: [55, 115, 240],
-    swap: [],
-    effects: { auraColor: [55, 115, 240], fxTag: "crt_static" },
-  },
-
-  // Haylo (haylo)
-  {
-    id: "CrtGreen",
-    character: "Haylo",
-    name: "CRT Green",
-    subtitle: "Phosphor terminal glow",
-    loreNote: "Looks like an old school library monitor.",
-    price: 70,
-    rarity: "standard",
-    source: "shop",
-    accentColor: [95, 215, 120],
-    swap: [],
-    effects: { auraColor: [95, 215, 120], fxTag: "scanlines" },
-  },
-  {
-    id: "DialUp",
-    character: "Haylo",
-    name: "Dial-Up",
-    subtitle: "56k nostalgia",
-    loreNote: "Don't pick up the phone, I'm fixing a token.",
-    price: 85,
-    rarity: "distinct",
-    source: "shop",
-    accentColor: [110, 180, 235],
-    swap: [],
-    effects: { fxTag: "crt_static" },
-  },
-  {
-    id: "LowBattery",
-    character: "Haylo",
-    name: "Low Battery",
-    subtitle: "Red 4% shell",
-    loreNote: "Still sprinting on fumes.",
-    price: 60,
-    rarity: "standard",
-    source: "shop",
-    accentColor: [215, 85, 65],
-    swap: [],
-    effects: { trailColor: [215, 85, 65] },
-  },
-
-  // Bacon (bacon)
-  {
-    id: "NightShift",
-    character: "Bacon",
-    name: "Night Shift",
-    subtitle: "2am gas station jacket",
-    loreNote: "Coffee's cold and the door buzzer won't stop.",
-    price: 65,
-    rarity: "standard",
-    source: "shop",
-    accentColor: [185, 145, 90],
-    swap: [],
-  },
-  {
-    id: "HoodieNoir",
-    character: "Bacon",
-    name: "Hoodie Noir",
-    subtitle: "Washed black street fit",
-    loreNote: "Simple, dark, doesn't stand out in corners.",
-    price: 80,
-    rarity: "distinct",
-    source: "shop",
-    accentColor: [140, 145, 155],
-    swap: [],
-    materials: [{ limbs: ["UpperTorso", "LeftUpperArm", "RightUpperArm"], material: Enum.Material.Fabric }],
-  },
-  {
-    id: "ArcadeKid",
-    character: "Bacon",
-    name: "Arcade Kid",
-    subtitle: "Token pouch & bright sneakers",
-    loreNote: "Always has one spare quarter.",
-    price: 90,
-    rarity: "signal",
-    source: "shop",
-    accentColor: [240, 190, 55],
-    swap: [],
-    effects: { trailColor: [240, 190, 55], fxTag: "retro_grid" },
-  },
+  { id: "AviatorDemo", character: "DemoBot", name: "Classic Aviators", subtitle: "Classic aviator shades", loreNote: "A clean dev-style look.", price: 0, rarity: "legacy", source: "badge", swap: [], accessories: [{ assetId: 1028826, limb: "Head" }], accentColor: [215, 70, 70] },
+  { id: "AviatorNull", character: "Null", name: "Classic Aviators", subtitle: "Classic aviator shades", loreNote: "A clean dev-style look.", price: 0, rarity: "legacy", source: "badge", swap: [], accessories: [{ assetId: 1028826, limb: "Head" }], accentColor: [180, 60, 75] },
+  { id: "AviatorHaylo", character: "Haylo", name: "Classic Aviators", subtitle: "Classic aviator shades", loreNote: "A clean dev-style look.", price: 0, rarity: "legacy", source: "badge", swap: [], accessories: [{ assetId: 1028826, limb: "Head" }], accentColor: [70, 165, 235] },
+  { id: "AviatorBacon", character: "Bacon", name: "Classic Aviators", subtitle: "Classic aviator shades", loreNote: "A clean dev-style look.", price: 0, rarity: "legacy", source: "badge", swap: [], accessories: [{ assetId: 1028826, limb: "Head" }], accentColor: [230, 180, 75] },
 ];
 
 export const SKINS: SkinDef[] = BUILTIN_SKINS;
@@ -291,6 +131,16 @@ export function applySkin(model: Instance, id: unknown) {
   }
 
   if (skin.effects?.fxTag) model.SetAttribute("SkinFx", skin.effects.fxTag);
+
+  const template = getSkinTemplate(skin.character, skin.id);
+  const definition = template?.FindFirstChild("skin.lua");
+  if (definition && definition.IsA("ModuleScript")) {
+    const [ok, module] = pcall(() => require(definition));
+    if (ok && typeIs(module, "table")) {
+      const apply = (module as { Apply?: (model: Instance, def: SkinDef) => void }).Apply;
+      if (apply) pcall(() => apply(model, skin));
+    }
+  }
 }
 
 export function skinIdentityTags(skin: SkinDef): string[] {

@@ -15,7 +15,7 @@ const LINK = Color3.fromRGB(96, 164, 240);
 const WARN_RED = Color3.fromRGB(178, 48, 48);
 const PROTECTED_BG = Color3.fromRGB(205, 86, 82);
 
-type Tab = "queue" | "user" | "ac" | "global" | "audit";
+type Tab = "queue" | "user" | "ac" | "global" | "audit" | "banland";
 
 interface BanWaveItem {
   userId: number;
@@ -202,6 +202,7 @@ export function ModerationPanel({ onClose }: { onClose: () => void }) {
         ["ac", `Anti-Cheat (${banWave.size()})`],
         ["global", "Server / Global"],
         ["audit", "Audit Log"],
+        ["banland", "Banland"],
       ]
     : [
         ["queue", `Queue (${reports.filter((r) => r.status === "open").size()})`],
@@ -442,6 +443,16 @@ export function ModerationPanel({ onClose }: { onClose: () => void }) {
               <textlabel Position={UDim2.fromOffset(0, 96)} Size={new UDim2(1, 0, 0, 16)} BackgroundTransparency={1} Font={Enum.Font.GothamBold} Text="Join Player Across Servers (Username or UserId)" TextSize={12} TextColor3={INK} TextXAlignment={Enum.TextXAlignment.Left} />
               <textbox Position={UDim2.fromOffset(0, 116)} Size={UDim2.fromOffset(260, 26)} BackgroundColor3={PANEL} BorderSizePixel={1} BorderColor3={LINE} Text={joinQuery} PlaceholderText="username or user id" TextSize={12} TextColor3={INK} Font={Enum.Font.RobotoMono} ClearTextOnFocus={false} Change={{ Text: (b) => b.Text !== joinQuery && setJoinQuery(b.Text) }} />
               <Btn text="Join Server" size={UDim2.fromOffset(96, 26)} pos={UDim2.fromOffset(268, 116)} bg={HEADER} fg={new Color3(1, 1, 1)} onClick={joinUser} />
+            </frame>
+          )}
+
+          {tab === "banland" && (
+            <frame Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1}>
+              <textlabel Size={new UDim2(1, 0, 0, 26)} BackgroundTransparency={1} Font={Enum.Font.GothamBold} Text={target ? `BANLAND // ${target.Name}` : "BANLAND // NO PLAYER"} TextSize={16} TextColor3={targetBan ? WARN_RED : INK} TextXAlignment={Enum.TextXAlignment.Left} />
+              <textlabel Position={UDim2.fromOffset(0, 34)} Size={new UDim2(1, 0, 0, 34)} BackgroundColor3={targetBan ? PROTECTED_BG : PANEL} BorderSizePixel={1} BorderColor3={LINE} Font={Enum.Font.RobotoMono} Text={targetBan ? `ACTIVE  ${targetBan.reason}  •  ${targetBan.expiresAt === 0 ? "PERMANENT" : "UNTIL " + tostring(targetBan.expiresAt)}` : "CLEAR // NO ACTIVE BAN"} TextSize={11} TextColor3={targetBan ? new Color3(1, 1, 1) : UI_ON} TextXAlignment={Enum.TextXAlignment.Left} />
+              <Btn text="Temp Ban" size={UDim2.fromOffset(120, 30)} pos={UDim2.fromOffset(0, 82)} bg={HEADER} fg={new Color3(1, 1, 1)} onClick={() => act("tempban", banDuration)} />
+              <Btn text="Permanent Ban" size={UDim2.fromOffset(120, 30)} pos={UDim2.fromOffset(128, 82)} bg={WARN_RED} fg={new Color3(1, 1, 1)} onClick={() => act("ban")} />
+              <Btn text="Unban" size={UDim2.fromOffset(120, 30)} pos={UDim2.fromOffset(256, 82)} bg={UI_ON} fg={new Color3(1, 1, 1)} onClick={() => act("unban")} />
             </frame>
           )}
 
