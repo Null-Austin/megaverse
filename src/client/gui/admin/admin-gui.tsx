@@ -414,7 +414,7 @@ export function AdminGui(props: AdminGuiProps) {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   // a bit of margin around the 720x460 window
-  const scale = useScale(750, 500, 0.3, 1.25);
+  const scale = useScale(680, 460, 0.3, 1.05);
 
   useEffect(() => {
     if (!AdminController.consumeInitFlag()) return;
@@ -523,7 +523,7 @@ export function AdminGui(props: AdminGuiProps) {
         ref={(rbx) => {
           boundWindowFrame = rbx;
         }}
-        Size={UDim2.fromOffset(720, 460)}
+        Size={UDim2.fromOffset(680, 460)}
         Position={AdminController.getWindowPosition()}
         AnchorPoint={new Vector2(0.5, 0.5)}
         BackgroundColor3={THEME.bg}
@@ -829,43 +829,51 @@ export function AdminGui(props: AdminGuiProps) {
                           )}
 
                           {spec.type === "assets" && choices.size() > 0 ? (
-                            <frame LayoutOrder={2} Size={new UDim2(1, 0, 0, 0)} AutomaticSize={Enum.AutomaticSize.Y} BackgroundTransparency={1}>
-                              <uigridlayout CellSize={UDim2.fromOffset(150, 172)} CellPadding={UDim2.fromOffset(8, 8)} />
+                            <scrollingframe
+                              LayoutOrder={2}
+                              Size={new UDim2(1, 0, 0, 188)}
+                              CanvasSize={new UDim2()}
+                              AutomaticCanvasSize={Enum.AutomaticSize.Y}
+                              BackgroundTransparency={1}
+                              BorderSizePixel={0}
+                              ScrollBarThickness={4}
+                            >
+                              <uigridlayout CellSize={UDim2.fromOffset(108, 128)} CellPadding={UDim2.fromOffset(6, 6)} />
                               {choices.map((assetId) => {
                                 const selected = selectedValues.includes(assetId);
                                 return (
-                                  <frame key={assetId} BackgroundColor3={selected ? THEME.accent : THEME.panel} Size={UDim2.fromOffset(150, 172)}>
+                                  <frame key={assetId} BackgroundColor3={selected ? THEME.accent : THEME.panel} Size={UDim2.fromOffset(108, 128)}>
                                     <uicorner CornerRadius={new UDim(0, 4)} />
                                     <imagelabel
-                                      Size={new UDim2(1, -12, 0, 112)}
-                                      Position={UDim2.fromOffset(6, 6)}
+                                      Size={new UDim2(1, -8, 0, 74)}
+                                      Position={UDim2.fromOffset(4, 4)}
                                       BackgroundColor3={THEME.card}
-                                      Image={`https://www.roblox.com/asset-thumbnail/image?assetId=${assetId}&width=420&height=420&format=png`}
+                                      Image={`https://www.roblox.com/asset-thumbnail/image?assetId=${assetId}&width=210&height=210&format=png`}
                                       ScaleType={Enum.ScaleType.Fit}
                                     />
                                     <textlabel
-                                      Position={new UDim2(0, 6, 0, 122)}
-                                      Size={new UDim2(1, -12, 0, 16)}
+                                      Position={new UDim2(0, 4, 0, 82)}
+                                      Size={new UDim2(1, -8, 0, 14)}
                                       BackgroundTransparency={1}
                                       Text={assetId}
                                       TextColor3={THEME.text}
-                                      TextSize={11}
+                                      TextSize={9}
                                       Font={Enum.Font.GothamMedium}
                                     />
                                     <textbutton
-                                      Position={new UDim2(0, 6, 0, 142)}
-                                      Size={new UDim2(1, -12, 0, 24)}
+                                      Position={new UDim2(0, 4, 0, 100)}
+                                      Size={new UDim2(1, -8, 0, 20)}
                                       BackgroundColor3={selected ? THEME.success : THEME.cardActive}
                                       Text={selected ? "Selected" : "Select"}
                                       TextColor3={selected ? THEME.bg : THEME.text}
-                                      TextSize={11}
+                                      TextSize={9}
                                       Font={Enum.Font.GothamBold}
                                       Event={{ MouseButton1Click: () => toggleMultiChoice(key, assetId) }}
                                     />
                                   </frame>
                                 );
                               })}
-                            </frame>
+                            </scrollingframe>
                           ) : (spec.type === "players" || spec.type === "tools" || spec.type === "enum") && choices.size() > 0 ? (
                             <frame LayoutOrder={2} Size={new UDim2(1, 0, 0, 0)} AutomaticSize={Enum.AutomaticSize.Y} BackgroundTransparency={1}>
                               <uigridlayout CellSize={UDim2.fromOffset(120, 30)} CellPadding={UDim2.fromOffset(6, 6)} />

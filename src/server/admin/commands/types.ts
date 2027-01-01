@@ -26,6 +26,7 @@ export type LogLevel = "info" | "success" | "warn" | "error";
 export interface CommandOptionSpec {
   type: "players" | "player" | "boolean" | "number" | "string" | "enum" | "tools" | "assets";
   label: string;
+  placeholder?: string;
   choices?: string[];
   required?: boolean;
   defaultValue?: boolean | number | string | string[];

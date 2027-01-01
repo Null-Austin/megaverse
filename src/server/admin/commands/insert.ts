@@ -30,6 +30,7 @@ export const insertCommand: AdminCommandModule = {
         "59524622", "6433323089", "59524676", "6418230807", "59524606", "6433272094",
         "6418221666", "6418234850", "59524699", "6418239833", "6433330180", "248210662", "125896025",
       ], defaultValue: ["59524622"] },
+      customAssets: { type: "string", label: "Your Asset ID(s)", placeholder: "123456789, 987654321", required: false },
     },
   },
   execute: ({ executor, args, log }) => {
@@ -42,6 +43,9 @@ export const insertCommand: AdminCommandModule = {
     if (typeIs(rawAssets, "table")) {
       for (const [, value] of pairs(rawAssets as Record<string, unknown>) ) add(value);
     } else add(rawAssets);
+    if (typeIs(args.customAssets, "string")) {
+      for (const part of (args.customAssets as string).split(",")) add(part.gsub("^%s+", "")[0].gsub("%s+$", "")[0]);
+    }
     if (ids.size() === 0) {
       log("Select at least one asset.", "warn");
       return;
