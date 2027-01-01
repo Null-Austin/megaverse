@@ -17,7 +17,7 @@ function onPlayers(
   description: string,
   extra: Record<string, CommandOptionSpec>,
   run: (target: Player, character: Model, args: Record<string, unknown>) => void,
-  permission: RoleName = "moderator",
+  permission: RoleName = "admin",
 ): AdminCommandModule {
   return {
     spec: { id, name, description, permission, category: "silly", options: { who: whoOption, ...extra } },

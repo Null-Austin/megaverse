@@ -7,7 +7,7 @@ import {
   TweenService,
   Workspace,
 } from "@rbxts/services";
-import { getRole, isStaff } from "./roles";
+import { getRole, hasRole, isStaff } from "./roles";
 
 /**
  * Server-authoritative Admin Abuse / Trolling preset service (NOT a script executor).
@@ -841,7 +841,8 @@ const lastShot = new Map<Player, number>();
 Players.PlayerRemoving.Connect((p) => lastShot.delete(p));
 
 blasterFire.OnServerEvent.Connect((shooter, aimPosRaw: unknown, modeRaw: unknown) => {
-  if (!typeIs(aimPosRaw, "Vector3")) return;
+  // NaN is never equal to itself
+  if (!typeIs(aimPosRaw, "Vector3") || aimPosRaw.Magnitude !== aimPosRaw.Magnitude) return;
   const mode = modeRaw === "special" ? "special" : "normal";
   const char = shooter.Character;
   if (!char) return;
@@ -944,8 +945,9 @@ blasterFire.OnServerEvent.Connect((shooter, aimPosRaw: unknown, modeRaw: unknown
 
 // Staff-only preset dispatcher for ';utg' GUI
 utgAction.OnServerInvoke = (caller, payloadRaw: unknown) => {
-  if (!isStaff(getRole(caller))) {
-    return { ok: false, message: "Unauthorized." };
+  // these are all trolling tools, so admins and up
+  if (!hasRole(caller, "admin")) {
+    return { ok: false, message: "Admins only." };
   }
   if (!typeIs(payloadRaw, "table")) return { ok: false, message: "Invalid request." };
 

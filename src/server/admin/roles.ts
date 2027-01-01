@@ -28,6 +28,26 @@ export function getBaseRole(player: Player): RoleName {
   return "user";
 }
 
+/** the rank of somebody who may not even be in this server */
+export function getRoleByUserId(userId: number): RoleName {
+  const online = Players.GetPlayerByUserId(userId);
+  if (online) return getBaseRole(online);
+  if ((game.CreatorId > 0 && userId === game.CreatorId) || DEVELOPER_IDS.has(userId)) return "developer";
+  return BUDDY_IDS.has(userId) ? "buddy" : "user";
+}
+
+/** staff can only punish people below them. developers can punish anyone but other developers */
+export function outranks(actor: Player, targetId: number): boolean {
+  if (actor.UserId === targetId) return false;
+  const online = Players.GetPlayerByUserId(targetId);
+  // a temp rank protects, and so does the real one underneath it
+  const theirs = math.max(
+    getRoleRank(getRoleByUserId(targetId)),
+    online ? getRoleRank(getRole(online)) : 0,
+  );
+  return getPlayerRank(actor) > theirs;
+}
+
 export function getRole(player: Player): RoleName {
   return tempRoles.get(player.UserId) ?? getBaseRole(player);
 }

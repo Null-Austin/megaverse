@@ -30,7 +30,7 @@ local SIGNALS = {
 	Died = true, Touched = true, Triggered = true, Event = true, OnServerEvent = true, Heartbeat = true,
 	PlayerAdded = true, PlayerRemoving = true, CharacterAdded = true, CharacterRemoving = true,
 	CharacterAppearanceLoaded = true, ChildAdded = true, Destroying = true, Changed = true, Ended = true,
-	Activated = true, PromptGamePassPurchaseFinished = true, AncestryChanged = true, MouseClick = true,
+	Activated = true, PromptGamePassPurchaseFinished = true, AncestryChanged = true, MouseClick = true, DescendantAdded = true,
 }
 
 local ISA = {
@@ -38,6 +38,7 @@ local ISA = {
 	SpawnLocation = { "BasePart", "Part", "PVInstance" },
 	MeshPart = { "BasePart", "PVInstance" },
 	Model = { "PVInstance" },
+	PointLight = { "Light" },
 	Tool = { "Model" },
 }
 
@@ -111,6 +112,10 @@ function Harness.new()
 			p.MoveDirection = roblox.Vector3.new()
 			p.FloorMaterial = "Plastic"
 			p.HipHeight = 2
+		elseif className == "SelectionBox" then
+			p.Visible = true
+		elseif className == "PointLight" or className == "Highlight" then
+			p.Enabled = true
 		elseif className == "ProximityPrompt" then
 			p.Enabled = true
 		elseif className == "BillboardGui" then
@@ -173,6 +178,13 @@ function Harness.new()
 				table.insert(value.__state.children, inst)
 				if value.__state.signals.ChildAdded then
 					value.__state.signals.ChildAdded:Fire(inst)
+				end
+				local at = value
+				while at do
+					if at.__state.signals.DescendantAdded then
+						at.__state.signals.DescendantAdded:Fire(inst)
+					end
+					at = at.__state.parent
 				end
 			end
 		elseif key == "Position" and state.props.CFrame then

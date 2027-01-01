@@ -19,31 +19,40 @@ export function clearStatus(character: Model, name: StatusName) {
 
 interface InvisRecord {
   token: number;
-  hidden: Map<BasePart | Decal, number>;
-  guis: BillboardGui[];
+  // puts back whatever was hidden
+  undo: (() => void)[];
+  added: RBXScriptConnection;
 }
 
 const invisRecords = new Map<Model, InvisRecord>();
+
+// everything that would give an invisible body away: limbs, but also outlines, lights and tags
+function hide(item: Instance, undo: (() => void)[]) {
+  if (item.IsA("BasePart") || item.IsA("Decal")) {
+    const was = item.Transparency;
+    if (was >= 1) return;
+    item.Transparency = 1;
+    undo.push(() => (item.Transparency = was));
+  } else if (item.IsA("SelectionBox")) {
+    item.Visible = false;
+    undo.push(() => (item.Visible = true));
+  } else if (item.IsA("BillboardGui") || item.IsA("Highlight") || item.IsA("Light") || item.IsA("ParticleEmitter") || item.IsA("Trail")) {
+    if (!item.Enabled) return;
+    item.Enabled = false;
+    undo.push(() => (item.Enabled = true));
+  }
+}
 
 export function setInvisible(character: Model, seconds: number) {
   addStatus(character, "Invis", seconds);
 
   let record = invisRecords.get(character);
   if (!record) {
-    record = {
-      token: 0,
-      hidden: new Map<BasePart | Decal, number>(),
-      guis: [],
-    };
-    for (const item of character.GetDescendants()) {
-      if ((item.IsA("BasePart") || item.IsA("Decal")) && item.Transparency < 1) {
-        record.hidden.set(item, item.Transparency);
-        item.Transparency = 1;
-      } else if (item.IsA("BillboardGui") && item.Enabled) {
-        record.guis.push(item);
-        item.Enabled = false;
-      }
-    }
+    const undo: (() => void)[] = [];
+    for (const item of character.GetDescendants()) hide(item, undo);
+    // things that turn up while you're gone (Grid's outlines, a pulled out item) are hidden too
+    const added = character.DescendantAdded.Connect((item) => hide(item, undo));
+    record = { token: 0, undo, added };
     invisRecords.set(character, record);
     character.Destroying.Once(() => invisRecords.delete(character));
   }
@@ -52,12 +61,8 @@ export function setInvisible(character: Model, seconds: number) {
   task.delay(seconds, () => {
     const current = invisRecords.get(character);
     if (!current || current.token !== token) return;
-    for (const [item, was] of current.hidden) {
-      if (item.Parent) item.Transparency = was;
-    }
-    for (const gui of current.guis) {
-      if (gui.Parent) gui.Enabled = true;
-    }
+    current.added.Disconnect();
+    for (const restore of current.undo) restore();
     invisRecords.delete(character);
   });
 }
