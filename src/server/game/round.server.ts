@@ -33,9 +33,7 @@ let forceEnd = false;
 let forcedKillers: Player[] = [];
 let timeTweenToken = 0;
 Workspace.Gravity = 205;
-Lighting.LightingStyle = Enum.LightingStyle.Realistic;
 Lighting.GlobalShadows = true;
-Lighting.PrioritizeLightingQuality = true;
 
 control.Event.Connect((action: unknown, who: unknown, extra: unknown) => {
   const inRound = match.GetAttribute("Phase") === "round";
