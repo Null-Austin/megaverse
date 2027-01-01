@@ -1,5 +1,5 @@
 import { allowTeleport } from "../anticheat/engine";
-import { Players, Workspace } from "@rbxts/services";
+import { Debris, Players, Workspace } from "@rbxts/services";
 import { attackBox, SLAM, touches } from "shared/game/hitbox";
 import { showAttack } from "./debug";
 import { hasStatus } from "shared/game/status";
@@ -12,13 +12,33 @@ export function damage(target: Player, amount: number) {
   if (!character || !humanoid || !isAlive(target)) return false;
   if (hasStatus(character, "Invincible") || character.GetAttribute("God") === true) return false;
 
+  if (character.GetAttribute("Blocking") === true) {
+    amount *= 0.25;
+  }
+
   // bacon holding the token out drops it if he gets hit
   character.SetAttribute("Interrupted", Workspace.GetServerTimeNow());
 
   const weakness = hasStatus(character, "Weakness");
   humanoid.TakeDamage(weakness ? amount * 1.5 : amount);
   const root = rootOf(target);
-  if (root) playSound(root, "rbxasset://sounds/swordslash.wav", 0.5, 0.8);
+  if (root) {
+    playSound(root, "rbxasset://sounds/swordslash.wav", 0.5, 0.8);
+    for (let i = 0; i < 3; i++) {
+      const drop = new Instance("Part");
+      drop.Name = "BloodTrail";
+      drop.Shape = Enum.PartType.Ball;
+      drop.Size = new Vector3(0.35, 0.35, 0.35);
+      drop.Color = Color3.fromRGB(130, 20, 20);
+      drop.Material = Enum.Material.SmoothPlastic;
+      drop.Anchored = true;
+      drop.CanCollide = false;
+      drop.CanQuery = false;
+      drop.Position = root.Position.add(new Vector3(math.random(-2, 2) / 10, -2.5, math.random(-2, 2) / 10));
+      drop.Parent = Workspace;
+      Debris.AddItem(drop, 12);
+    }
+  }
   return true;
 }
 

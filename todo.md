@@ -29,13 +29,13 @@
 - [X] Add a stun ability to survivors
 - [X] Add flashbangs, increase haylo's flash duration a bit and make the flashbangs about 2x long as haylos and make it a meaningful length but not broken
 - [X] Freezeray: a one time use tool that freezes the slasher into a block of ice for 3 seconds
-- [ ] Add a blood trail
-- [ ] Add stagger when you jump from a high place (1.3x your player height and based on chance although increase higher you jump; killers do NOT get this effect)
+- [X] Add a blood trail
+- [X] Add stagger when you jump from a high place (1.3x your player height and based on chance although increase higher you jump; killers do NOT get this effect)
 - [X] Whenever anyone gets stunned ragdol them
 - [X] if you hold jump you jump a bit further
-- [ ] Crouching
-- [ ] Ways to block hits
-- [ ] fix picking up items
+- [X] Crouching
+- [X] Ways to block hits
+- [X] fix picking up items
 - [ ] fix tasks for mobile and console
   - [ ] For proximity prompts make sure dont show coregui one (it does sometimes) and add a way and a new button for console and mobile (insert ids here for both)
 - [ ] when running into a wall automatically vault it; but make sure they are trying to do so.  taller walls can wall jump

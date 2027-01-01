@@ -22,6 +22,7 @@ let lastWall: Vector3 | undefined;
 let gripUntil = 0;
 let gripNormal: Vector3 | undefined;
 let ragdolled = false;
+let fallStart = 0;
 
 // vaulting and climbing: a scripted path from here over (or up onto) a ledge
 const DEFAULT_MAX_CLIMB = 12.5;
@@ -104,6 +105,12 @@ function tryVault(): boolean {
   const beyond = down(2.8, top + 0.5, height + 5);
   const thin = beyond !== undefined && beyond.Position.Y < top - 1;
   const kind = thin && height <= 5 ? "vault" : "climb";
+  const vaultCost = kind === "vault" ? 10 : 3;
+  const stamina = (player.GetAttribute("StaminaPercentage") as number | undefined) ?? 100;
+  const vaultReady = (character.GetAttribute("VaultReady") as number | undefined) ?? 0;
+  if (stamina < vaultCost || Workspace.GetServerTimeNow() < vaultReady) return false;
+  player.SetAttribute("StaminaPercentage", math.max(0, stamina - vaultCost));
+  character.SetAttribute("VaultReady", Workspace.GetServerTimeNow() + (kind === "vault" ? 0.15 : 0.25));
 
   let endPoint: Vector3;
   if (thin) {
@@ -289,8 +296,20 @@ function onCharacter(model: Model) {
   vault = undefined;
 
   humanoid.StateChanged.Connect((_, state) => {
-    if (state === Enum.HumanoidStateType.Jumping) jumpedAt = os.clock();
+    if (state === Enum.HumanoidStateType.Jumping) {
+      jumpedAt = os.clock();
+      fallStart = root!.Position.Y;
+    }
+    if (state === Enum.HumanoidStateType.Freefall && fallStart === 0) fallStart = root!.Position.Y;
     if (state === Enum.HumanoidStateType.Landed || state === Enum.HumanoidStateType.Running) {
+      if (fallStart > 0 && root && def()?.side !== "killer") {
+        const drop = math.max(0, fallStart - root.Position.Y);
+        const playerHeight = root.Size.Y + 3;
+        if (drop > playerHeight * 1.3 && math.random() < math.clamp(drop / (playerHeight * 4), 0.15, 0.8)) {
+          action.FireServer("stagger");
+        }
+      }
+      fallStart = 0;
       doubleUsed = 0;
       lastWall = undefined;
       gripNormal = undefined;

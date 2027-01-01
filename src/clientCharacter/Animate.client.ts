@@ -181,12 +181,28 @@ let jumpWasEnabled = true;
 
 let sprintToggle = false;
 let wasMoving = false;
+let crouching = false;
 
 let stamina = CONFIG.MaxStamina;
 let staminaExhausted = false;
 let lastMeterPercentage = -1;
 
 player.SetAttribute("StaminaPercentage", 100);
+
+UserInputService.InputBegan.Connect((input) => {
+  if (input.KeyCode === Enum.KeyCode.LeftControl || input.KeyCode === Enum.KeyCode.ButtonL3) {
+    crouching = true;
+    character.SetAttribute("Crouching", true);
+    character.SetAttribute("Blocking", true);
+  }
+});
+UserInputService.InputEnded.Connect((input) => {
+  if (input.KeyCode === Enum.KeyCode.LeftControl || input.KeyCode === Enum.KeyCode.ButtonL3) {
+    crouching = false;
+    character.SetAttribute("Crouching", undefined);
+    character.SetAttribute("Blocking", undefined);
+  }
+});
 
 // ============================================================
 // ANIMATION TRACKS
@@ -1085,6 +1101,7 @@ function update(dt: number): void {
   let walkSpeed = sprinting
     ? info?.sprint ?? CONFIG.SprintSpeed
     : info?.walk ?? CONFIG.WalkSpeed;
+  if (crouching) walkSpeed = math.min(walkSpeed, 8);
   if (Players.LocalPlayer.Team === Teams.FindFirstChild("Slasher")) {
     walkSpeed *= CONFIG.killerSpeedMult;
   }

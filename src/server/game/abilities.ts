@@ -7,6 +7,7 @@ import { haylo } from "./kits/haylo";
 import { nullKit } from "./kits/null";
 import type { AbilityFn } from "./kits/types";
 import { damage, slamTargets } from "./combat";
+import { addStatus } from "./status";
 import { canAct, fighters, match, playSound, rootOf, survivors } from "./state";
 
 const KITS: Record<string, AbilityFn[]> = { DemoBot: demobot, Null: nullKit, Haylo: haylo, Bacon: bacon };
@@ -95,6 +96,9 @@ export function startAbilities() {
       useAbility(player, a, b.Unit);
     } else if (kind === "pound") {
       groundPound(player);
+    } else if (kind === "stagger") {
+      const character = player.Character;
+      if (character) addStatus(character, "Ragdoll", 1.2);
     } else if (kind === "parkour" && (a === "vault" || a === "climb") && typeIs(b, "number") && b === b) {
       // only for show: lets other players see the climbing pose
       const body = player.Character;
